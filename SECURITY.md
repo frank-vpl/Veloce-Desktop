@@ -14,7 +14,7 @@
 
 ## Supported versions
 
-Veloce Desktop is at version **0.2.1**. Security
+Veloce Desktop is at version **0.2.2**. Security
 fixes land on the `main` branch and in the next release; older builds are not maintained.
 
 ## Reporting a vulnerability

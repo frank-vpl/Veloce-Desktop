@@ -11,7 +11,7 @@ if (
     not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", v)
     or max(map(int, v.split("."))) > 65535
 ):
-    raise SystemExit("Expected a semantic version such as 0.2.1 or v0.2.1")
+    raise SystemExit("Expected a semantic version such as 0.2.2 or v0.2.2")
 if os.environ.get("GITHUB_OUTPUT"):
     with open(os.environ["GITHUB_OUTPUT"], "a") as f:
         print("version=" + v, file=f)
