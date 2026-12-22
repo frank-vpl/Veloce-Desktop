@@ -66,12 +66,6 @@ def install(root, system):
                 print("Installed", name, VERSION)
 
 
-if __name__ == "__main__":
-    resources = Path(__file__).resolve().parents[1] / "src-tauri/resources"
-    install(resources, platform.system())
-    install_aether(resources, platform.system())
-
-
 AETHER_VERSION = "v2.5.0"
 # system -> [(archive, sha256, member)] ; macOS merges both arches.
 AETHER_ASSETS = {
@@ -164,3 +158,11 @@ def install_aether(root, system):
             shutil.copyfile(binaries[0], dest)
             dest.chmod(0o755)
     print("Installed", dest.name, AETHER_VERSION)
+
+
+if __name__ == "__main__":
+    resources = Path(__file__).resolve().parents[1] / "src-tauri/resources"
+    install(resources, platform.system())
+    install_aether(resources, platform.system())
+
+
