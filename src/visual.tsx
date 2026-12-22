@@ -3,7 +3,11 @@ import { memo } from "react";
 import { ArrowDown, ArrowUp, Globe2, Timer } from "lucide-react";
 import dots from "./earth.json";
 import { flag, bytes } from "./model";
-export const Earth = memo(function Earth() {
+export const Earth = memo(function Earth({
+  motion = true,
+}: {
+  motion?: boolean;
+}) {
   return (
     <svg className="earth" viewBox="0 0 640 520" fill="none" aria-hidden>
       <defs>
@@ -32,7 +36,18 @@ export const Earth = memo(function Earth() {
           stroke="url(#edge)"
           strokeWidth="1.5"
         />
-        <g stroke="url(#edge)" opacity=".37">
+        <g>
+          {motion && (
+            <animateTransform
+              attributeName="transform"
+              type="rotate"
+              from="0 250 250"
+              to="360 250 250"
+              dur="45s"
+              repeatCount="indefinite"
+            />
+          )}
+          <g stroke="url(#edge)" opacity=".37">
           {[85, 160, 217].map((rx) => (
             <ellipse key={rx} cx="250" cy="250" rx={rx} ry="248" />
           ))}
@@ -56,6 +71,7 @@ export const Earth = memo(function Earth() {
               opacity={a * 0.79}
             />
           ))}
+          </g>
         </g>
       </g>
       <g stroke="url(#edge)" strokeWidth="1.3">

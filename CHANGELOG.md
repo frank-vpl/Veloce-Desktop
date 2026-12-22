@@ -4,6 +4,15 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- The browser right-click menu no longer appears in the app; text fields
+  keep their menu so paste still works.
+- The dotted globe behind the connect button now visibly rotates when
+  Motion is enabled, and stays still when it is off.
+
 ## [0.2.1] - 2026-12-22
 
 ### Fixed

@@ -122,6 +122,17 @@ function App() {
     checking = useRef(false),
     action = useRef<() => void>(() => {}),
     started = useRef(false);
+  // No browser context menu in the app; keep it in text fields so
+  // paste still works there.
+  useEffect(() => {
+    const block = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.closest('input, textarea, [contenteditable="true"]'))
+        e.preventDefault();
+    };
+    document.addEventListener("contextmenu", block);
+    return () => document.removeEventListener("contextmenu", block);
+  }, []);
   // Keep the native (Windows) title bar in sync with the app theme.
   useEffect(() => {
     if (!preview)
@@ -752,7 +763,7 @@ function App() {
                     </button>
                   </div>
                   <div className="space">
-                    <Earth />
+                    <Earth motion={s.motion} />
                     <div className="dial">
                       <button
                         className="power"
