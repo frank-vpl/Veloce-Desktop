@@ -6,13 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
 ### Added
 
-- TUN mode asks for administrator permission only once per app session: the elevated
-  core helper stays alive in the background and connect, disconnect and server
-  switches are sent to it as commands, with no repeated UAC/polkit/macOS prompt.
-  It exits with the app, and is re-elevated only if it died.
-
+- About developer section in Settings with labeled rows: Telegram, Email and
+  GitHub, each named beside its value and translated in all interface languages.
+- Close-to-tray: closing the window hides Veloce to the system tray near the
+  clock and keeps the connection running in the background; clicking the tray
+  icon reopens the window. Full exit is available from the tray menu and from a
+  new Exit option in the sidebar, guarded by a confirmation dialog.
 - Windows application manifest (`src-tauri/app.manifest`) embedded via tauri-build:
   Windows 10/11 supportedOS, PerMonitorV2 DPI awareness, long-path awareness, UTF-8
   active code page and Common Controls v6 visual styles. The app stays `asInvoker`;
@@ -20,6 +23,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Documentation set matching the Android version: README in English, Persian, Chinese and
   Russian, `docs/` guides, issue/PR templates, SECURITY, PRIVACY, CONTRIBUTING and a
   third-party licenses page.
+
+### Changed
+
+- The native Windows title bar now follows the app theme (dark by default, synced
+  live when the theme is toggled) instead of always being drawn white.
+- The tray menu Connect/Disconnect item is a single entry whose label follows the
+  connection state: Disconnect while connected, Connect while disconnected; the
+  whole tray menu follows the selected interface language.
+- Home page motion is now visible when the Animation/Motion setting is on: the
+  globe floats gently, its light points pulse, the ring around the connect button
+  rotates at a visible speed and the connect button has a soft glowing pulse.
+  Turning Motion off still disables all animation.
+- TUN mode asks for administrator permission only once per app session: the elevated
+  core helper stays alive in the background and connect, disconnect and server
+  switches are sent to it as commands, with no repeated UAC/polkit/macOS prompt.
+  It exits with the app, and is re-elevated only if it died.
 
 ## [0.1.0] - 2026-12-22
 

@@ -1,7 +1,7 @@
 # FAQ
 
 **Is there a downloadable release?**
-Version 0.1.0 source is published, but the release workflow has not yet been run in this
+Version 0.2.0 source is published, but the release workflow has not yet been run in this
 repository. When published, packages appear on
 [GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases).
 
