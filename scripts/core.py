@@ -76,10 +76,12 @@ AETHER_ASSETS = {
             "aether.exe",
         )
     ],
+    # The musl build on Linux: the glibc build needs GLIBC 2.38+ and
+    # does not start on Ubuntu 22.04 / Debian 12, which Veloce targets.
     "Linux": [
         (
-            "aether-linux-x86_64.tar.gz",
-            "9568f2a608bc8807edd8e9730199905748b45cf4751d460570fa99045db74ca3",
+            "aether-linux-x86_64-musl.tar.gz",
+            "83e4461c42ce063cfa89e0c3ba4bebfbd9509fae539ca9b234c32bc3a574d465",
             "aether",
         )
     ],
