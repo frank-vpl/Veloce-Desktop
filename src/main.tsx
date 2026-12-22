@@ -42,6 +42,7 @@ import {
   Ellipsis,
   FilePlus2,
   Inbox,
+  LogOut,
   X,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
@@ -651,6 +652,14 @@ function App() {
               </button>
             );
           })}
+          <button
+            aria-label={t("Exit")}
+            title={t("Exit")}
+            onClick={() => dialog("exit")}
+          >
+            <LogOut size={19} />
+            <span>{t("Exit")}</span>
+          </button>
         </nav>
         <div className="sideBottom">
           {preview && <span className="preview">{t("Preview")}</span>}
@@ -1014,6 +1023,27 @@ function App() {
               }}
             >
               {t("Remove")}
+            </button>
+          </footer>
+        </Modal>
+      )}
+      {modal === "exit" && (
+        <Modal t={t} close={() => dialog("")} title="Exit Veloce">
+          <p>
+            {t(
+              "Exit Veloce completely? The connection will be disconnected.",
+            )}
+          </p>
+          <footer>
+            <button onClick={() => dialog("")}>{t("Cancel")}</button>
+            <button
+              className="danger"
+              onClick={() => {
+                dialog("");
+                if (!preview) void invoke("quit");
+              }}
+            >
+              {t("Exit")}
             </button>
           </footer>
         </Modal>

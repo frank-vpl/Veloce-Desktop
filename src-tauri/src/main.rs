@@ -114,6 +114,10 @@ fn stop(app: &App) -> Result<()> {
     result
 }
 #[tauri::command]
+fn quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+#[tauri::command]
 async fn disconnect(state: State<'_, Shared>) -> Result<()> {
     let app = state.inner().clone();
     blocking(move || stop(&app)).await
@@ -292,17 +296,31 @@ fn main() {
                 vault,
                 portable,
             }));
-            use tauri::{menu::MenuBuilder, tray::TrayIconBuilder};
+            use tauri::{
+                menu::MenuBuilder,
+                tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+            };
             let menu = MenuBuilder::new(app)
-                .text("open", "Veloce")
+                .text("open", "Open")
                 .text("toggle", "Connect / Disconnect")
                 .separator()
-                .text("quit", "Quit")
+                .text("quit", "Exit")
                 .build()?;
             let _tray = TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("Veloce")
                 .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show(tray.app_handle());
+                    }
+                })
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => show(app),
                     "toggle" => {
@@ -314,7 +332,17 @@ fn main() {
                 .build(app);
             Ok(())
         })
+        .on_window_event(|window, event| {
+            // Closing the window only hides it to the system tray; the app
+            // and any active connection keep running in the background.
+            // Real exit happens from the tray menu or the sidebar Exit.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            quit,
             load,
             save,
             connect,
