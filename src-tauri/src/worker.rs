@@ -13,7 +13,10 @@ use std::{
     net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{self, Child, Command, Stdio},
-    sync::{Mutex, OnceLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex, OnceLock,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -538,7 +541,10 @@ fn bind() -> Result<TcpListener> {
     TcpListener::bind(("127.0.0.1", 0)).map_err(err)
 }
 impl Session {
-    pub fn start(req: &Request, probe: bool, base: &Path) -> Result<Self> {
+    pub fn is_aether(&self) -> bool {
+        self.aether.is_some()
+    }
+    pub fn start(req: &Request, probe: bool, base: &Path, cancel: &AtomicBool) -> Result<Self> {
         let mut owned = req.clone();
         let req = &mut owned;
         let tun = !probe && req.settings["mode"] == "tun";
@@ -575,12 +581,15 @@ impl Session {
         // before the system proxy is set (Proxy::start runs after
         // Session::start returns), with a cleaned proxy environment.
         let aether = if crate::aether::is_aether(&req.node) {
-            let started = crate::aether::start(&root, base, &req.node, probe)?;
+            let started = crate::aether::start(&root, base, &req.node, probe, cancel)?;
             req.aether_port = Some(started.port);
             Some(started)
         } else {
             None
         };
+        if cancel.load(Ordering::SeqCst) {
+            return Err(crate::aether::CANCELLED.into());
+        }
         config::build(req, &root, port, api, &secret, probe)?;
         drop(port_socket);
         let (control, helper) = if tun {
@@ -659,6 +668,9 @@ impl Session {
             aether,
         };
         while session.started.elapsed() < Duration::from_secs(15) {
+            if cancel.load(Ordering::SeqCst) {
+                return Err(crate::aether::CANCELLED.into());
+            }
             if !session.alive() {
                 return Err(
                     "Hiddify Core stopped. Check server, DNS, permissions and network support."

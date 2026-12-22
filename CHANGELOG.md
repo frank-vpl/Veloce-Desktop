@@ -24,6 +24,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   killed on disconnect, server switch and exit. Identity state lives
   in the vault data directory. Delay tests for Aether always use the
   URL test. Packages grow by roughly 25 MB for the bundled core.
+- Aether editor tools, like PattNG: a Scan endpoint button runs the
+  core with the form's settings and fills the manual peer with the
+  gateway it finds, and Generate WARP keys registers fresh
+  WireGuard/MASQUE identities (per protocol or all) — existing keys
+  stay in place until the new ones are ready. Both are cancellable,
+  and neither runs while an Aether session is connected.
+- Connecting is cancellable: while a connection is in flight (for
+  example during Aether's gateway scan) the power button stays
+  clickable and tapping it again stops the attempt.
+- The About page no longer shows an Aether source-code button; only
+  the core name, version and status remain.
 
 ## [0.2.3] - 2026-12-22
 

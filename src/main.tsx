@@ -104,7 +104,8 @@ function App() {
     [testing, testingNow] = useState(false),
     [delays, measure] = useState<Record<string, number>>({}),
     [refreshing, updating] = useState(false),
-    [connecting, connectingType] = useState("");
+    [connecting, connectingType] = useState(""),
+    [cancelling, cancellingNow] = useState(false);
   const [filter, search] = useState(""),
     [stars, star] = useState(false),
     [sorted, sort] = useState(false),
@@ -147,10 +148,12 @@ function App() {
     if (!preview)
       invoke("tray_labels", {
         open: t("Open"),
-        toggle: t(online || held ? "Disconnect" : "Connect"),
+        toggle: t(
+          online || held || (busy && connecting) ? "Disconnect" : "Connect",
+        ),
         exit: t("Exit"),
       }).catch(() => {});
-  }, [online, held, s.lang]);
+  }, [online, held, busy, connecting, s.lang]);
   const visible = list.filter(
     (n) =>
       (!group || d.sources.find((x) => x.id === group)?.nodes.includes(n)) &&
@@ -258,7 +261,17 @@ function App() {
     }
   }
   async function toggle(n = current, store = d, switching = false) {
-    if (busy) return;
+    if (busy) {
+      // Connecting (Aether's gateway scan can take minutes) stays
+      // cancellable: the power button remains clickable and flags
+      // the in-flight connect to stop instead of being disabled.
+      if (connecting && !cancelling && !preview) {
+        cancellingNow(true);
+        record(t("Cancel connection"));
+        invoke("disconnect").catch(() => {});
+      }
+      return;
+    }
     if (!n && !online && !held) {
       list.length ? go(1) : open();
       return;
@@ -299,10 +312,14 @@ function App() {
       checking.current = false;
     } catch (e) {
       state(false);
-      fail(e);
+      if (String(e).includes("Connection cancelled")) {
+        note(t("Connection cancelled"));
+        record(t("Connection cancelled"));
+      } else fail(e);
     } finally {
       wait(false);
       connectingType("");
+      cancellingNow(false);
     }
   }
   action.current = () => {
@@ -536,17 +553,19 @@ function App() {
       </div>
     );
   const status = t(
-    busy
-      ? connecting === "aether"
-        ? "Aether is scanning for a gateway…"
-        : online
-          ? "Disconnecting"
-          : "Connecting"
-      : held
-        ? "Release proxy"
-        : online
-          ? "Connected"
-          : "Disconnected",
+    cancelling
+      ? "Disconnecting"
+      : busy
+        ? connecting === "aether"
+          ? "Aether is scanning for a gateway…"
+          : online
+            ? "Disconnecting"
+            : "Connecting"
+        : held
+          ? "Release proxy"
+          : online
+            ? "Connected"
+            : "Disconnected",
   );
   const mode = (
     <div className="mode">
@@ -792,9 +811,21 @@ function App() {
                     <div className="dial">
                       <button
                         className="power"
-                        aria-label={t(online ? "Disconnect" : "Connect")}
-                        title={t(online ? "Disconnect" : "Connect")}
-                        disabled={busy}
+                        aria-label={t(
+                          busy && connecting
+                            ? "Cancel connection"
+                            : online
+                              ? "Disconnect"
+                              : "Connect",
+                        )}
+                        title={t(
+                          busy && connecting
+                            ? "Cancel connection"
+                            : online
+                              ? "Disconnect"
+                              : "Connect",
+                        )}
+                        disabled={(busy && !connecting) || cancelling}
                         onClick={() => toggle()}
                       >
                         {busy ? (
@@ -827,6 +858,11 @@ function App() {
                   />
                 </div>
               </section>
+              {busy && connecting && !cancelling && (
+                <small className="hint">
+                  {t("Tap the power button again to cancel.")}
+                </small>
+              )}
               {s.mode === "tun" && !online && (
                 <small className="hint">
                   {t("VPN requires administrator permission.")}
@@ -1076,9 +1112,7 @@ function App() {
       {modal === "exit" && (
         <Modal t={t} close={() => dialog("")} title="Exit Veloce">
           <p>
-            {t(
-              "Exit Veloce completely? The connection will be disconnected.",
-            )}
+            {t("Exit Veloce completely? The connection will be disconnected.")}
           </p>
           <footer>
             <button onClick={() => dialog("")}>{t("Cancel")}</button>

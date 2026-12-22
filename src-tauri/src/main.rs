@@ -11,7 +11,10 @@ use std::{
     io::Read,
     net::{TcpStream, ToSocketAddrs},
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, TryLockError,
+    },
     time::{Duration, Instant},
 };
 use tauri::{Emitter, Manager, State};
@@ -25,6 +28,13 @@ struct App {
     vault: Vault,
     session: Mutex<Option<Session>>,
     portable: bool,
+    // Set by disconnect while a connect is still in flight (Aether's
+    // gateway scan can take minutes): the connect loop sees it, kills
+    // the core and unwinds, so the power button can cancel connecting
+    // instead of staying disabled until the scan ends.
+    cancel: Arc<AtomicBool>,
+    // Same idea for the Aether editor's endpoint scan / key generation.
+    op_cancel: Arc<AtomicBool>,
 }
 type Shared = Arc<App>;
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
@@ -138,16 +148,20 @@ fn tray_labels(items: State<'_, TrayItems>, open: String, toggle: String, exit: 
 #[tauri::command]
 async fn disconnect(state: State<'_, Shared>) -> Result<()> {
     let app = state.inner().clone();
+    // Flag first, synchronously: a connect still scanning holds the
+    // session lock, and stop() below only proceeds once it unwinds.
+    app.cancel.store(true, Ordering::SeqCst);
     blocking(move || stop(&app)).await
 }
 #[tauri::command]
 async fn connect(state: State<'_, Shared>, request: Request) -> Result<()> {
     let app = state.inner().clone();
+    app.cancel.store(false, Ordering::SeqCst);
     blocking(move || {
         let mut lock = app.session.lock().map_err(err)?;
         Proxy::restore(&app.vault.base)?;
         *lock = None;
-        let session = Session::start(&request, false, &app.vault.base)?;
+        let session = Session::start(&request, false, &app.vault.base, &app.cancel)?;
         if session.proxy {
             Proxy::start(&app.vault.base, session.port)?;
         }
@@ -155,6 +169,55 @@ async fn connect(state: State<'_, Shared>, request: Request) -> Result<()> {
         Ok(())
     })
     .await
+}
+// Endpoint scan and WARP key generation run the bundled Aether core
+// beside the app; they must not disturb a live Aether session (same
+// identity files) or a connect still in flight (session lock held).
+fn guard_aether_op(app: &App) -> Result<()> {
+    match app.session.try_lock() {
+        Ok(lock) if lock.as_ref().is_some_and(|s| s.is_aether()) => {
+            Err("Disconnect Aether before scanning or generating keys.".into())
+        }
+        Ok(_) => Ok(()),
+        Err(TryLockError::WouldBlock) => Err("Please disconnect first".into()),
+        Err(TryLockError::Poisoned(e)) => Err(err(e)),
+    }
+}
+#[tauri::command]
+async fn aether_scan(state: State<'_, Shared>, node: Value) -> Result<String> {
+    let app = state.inner().clone();
+    app.op_cancel.store(false, Ordering::SeqCst);
+    blocking(move || {
+        guard_aether_op(&app)?;
+        aether::scan(&worker::root()?, &app.vault.base, &node, &app.op_cancel)
+    })
+    .await
+}
+#[tauri::command]
+async fn aether_keys(
+    state: State<'_, Shared>,
+    kind: String,
+    fragment: bool,
+    ech: bool,
+) -> Result<()> {
+    let app = state.inner().clone();
+    app.op_cancel.store(false, Ordering::SeqCst);
+    blocking(move || {
+        guard_aether_op(&app)?;
+        aether::register_keys(
+            &worker::root()?,
+            &app.vault.base,
+            &kind,
+            fragment,
+            ech,
+            &app.op_cancel,
+        )
+    })
+    .await
+}
+#[tauri::command]
+fn aether_cancel(state: State<'_, Shared>) {
+    state.inner().op_cancel.store(true, Ordering::SeqCst);
 }
 #[tauri::command]
 async fn stats(state: State<'_, Shared>) -> Result<Value> {
@@ -239,7 +302,7 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
         }
         _ => {
             let url = checked_url(s["target"].as_str().unwrap_or(""), true)?;
-            let session = Session::start(&req, true, base)?;
+            let session = Session::start(&req, true, base, &AtomicBool::new(false))?;
             let client = reqwest::blocking::Client::builder()
                 .no_proxy()
                 .proxy(
@@ -320,6 +383,8 @@ fn main() {
             let _ = Proxy::restore(&vault.base);
             app.manage(Arc::new(App {
                 session: Mutex::new(None),
+                cancel: Arc::new(AtomicBool::new(false)),
+                op_cancel: Arc::new(AtomicBool::new(false)),
                 vault,
                 portable,
             }));
@@ -383,6 +448,9 @@ fn main() {
             save,
             connect,
             disconnect,
+            aether_scan,
+            aether_keys,
+            aether_cancel,
             stats,
             probe,
             update,

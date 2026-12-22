@@ -42,13 +42,25 @@ on reconnect; editing the connected profile asks you to disconnect first, like o
 profiles. Delay tests for Aether always run the URL test through the tunnel, since
 there is no fixed server to ping.
 
+The form also has two tools, like PattNG's Aether editor. **Scan endpoint** runs
+the core with the form's current settings, lets it scan for and validate a
+gateway, and fills the manual peer with the endpoint it selected — save the
+profile to keep it, and later connections skip the scan. **Generate WARP keys**
+registers fresh WARP identities (WireGuard/MASQUE keys, per protocol or all
+five) through the core's `--register` run; registration happens in a scratch
+folder and the new identity files replace the old ones only once it succeeds,
+so a failed or cancelled run leaves the keys in use untouched. Both tools are
+cancellable and refuse to run while an Aether session is connected. Connecting
+itself is cancellable too: while a connection is in flight the power button
+stays clickable, and tapping it again stops the attempt.
+
 In TUN mode sing-box routes the `aether` process itself direct, before sniffing and
 DNS hijack, so Aether's gateway traffic never loops into its own tunnel; in System
 Proxy mode Aether starts before the proxy is set, with a cleaned proxy environment.
 It is killed on disconnect, server switch and app exit (job object on Windows,
 process group + watchdog on Linux/macOS). The WARP identity Aether registers is
 stored in the app data directory (`aether/` beside the profile vault), so it
-survives updates; delete that folder to register a fresh identity. Aether is not
+survives updates; use Generate WARP keys in the form to register fresh identities. Aether is not
 affiliated with Cloudflare, and WARP use is subject to Cloudflare's terms.
 
 ## Protocols

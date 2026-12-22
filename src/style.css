@@ -1404,3 +1404,13 @@ dialog .line select {
     padding-bottom: 18px;
   }
 }
+.aetherTools {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.aetherTools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}

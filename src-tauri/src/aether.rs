@@ -17,7 +17,10 @@ use std::{
     net::{IpAddr, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -296,6 +299,13 @@ impl Aether {
             .unwrap_or(false)
     }
 
+    fn lines(&self) -> Vec<String> {
+        self.tail
+            .lock()
+            .map(|t| t.iter().cloned().collect())
+            .unwrap_or_default()
+    }
+
     fn last_log(&self) -> String {
         self.tail
             .lock()
@@ -392,24 +402,10 @@ fn state_dir(base: &Path, probe: bool) -> Result<(PathBuf, Option<PathBuf>)> {
     Ok((copy.clone(), Some(copy)))
 }
 
-pub fn start(root: &Path, base: &Path, node: &Value, probe: bool) -> Result<Aether> {
-    let settings = Settings::parse(node)?;
-    let bin = binary(root)?;
-    let (dir, probe_dir) = state_dir(base, probe)?;
-    let port = TcpListener::bind(("127.0.0.1", 0))
-        .map_err(err)?
-        .local_addr()
-        .map_err(err)?
-        .port();
-    let mut cmd = Command::new(&bin);
-    cmd.args(settings.args(port, &dir.join("aether.toml")))
-        .current_dir(&dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    // A clean environment: no inherited system-proxy variables (our own
-    // proxy may already be set when probing) and no AETHER_* overrides
-    // that could silently change the profile's settings.
+// A clean environment for every Aether run: no inherited system-proxy
+// variables (our own proxy may already be set when probing) and no
+// AETHER_* overrides that could silently change the profile's settings.
+fn prepare(cmd: &mut Command) {
     for (key, _) in env::vars_os() {
         let name = key.to_string_lossy().to_uppercase();
         if name.starts_with("AETHER_")
@@ -426,7 +422,7 @@ pub fn start(root: &Path, base: &Path, node: &Value, probe: bool) -> Result<Aeth
             cmd.env_remove(&key);
         }
     }
-    crate::worker::quiet(&mut cmd);
+    crate::worker::quiet(cmd);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -439,6 +435,32 @@ pub fn start(root: &Path, base: &Path, node: &Value, probe: bool) -> Result<Aeth
             });
         }
     }
+}
+
+pub const CANCELLED: &str = "Connection cancelled";
+
+pub fn start(
+    root: &Path,
+    base: &Path,
+    node: &Value,
+    probe: bool,
+    cancel: &AtomicBool,
+) -> Result<Aether> {
+    let settings = Settings::parse(node)?;
+    let bin = binary(root)?;
+    let (dir, probe_dir) = state_dir(base, probe)?;
+    let port = TcpListener::bind(("127.0.0.1", 0))
+        .map_err(err)?
+        .local_addr()
+        .map_err(err)?
+        .port();
+    let mut cmd = Command::new(&bin);
+    cmd.args(settings.args(port, &dir.join("aether.toml")))
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    prepare(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| {
         format!("Aether core could not start ({e}). Check that the bundled binary is present and executable.")
     })?;
@@ -465,6 +487,10 @@ pub fn start(root: &Path, base: &Path, node: &Value, probe: bool) -> Result<Aeth
     // successful greeting means traffic can flow.
     let started = Instant::now();
     loop {
+        if cancel.load(Ordering::SeqCst) {
+            stop_child(aether.child.get_mut().map_err(err)?);
+            return Err(CANCELLED.into());
+        }
         if !aether.alive() {
             let log = aether.last_log();
             return Err(if log.is_empty() {
@@ -489,6 +515,218 @@ pub fn start(root: &Path, base: &Path, node: &Value, probe: bool) -> Result<Aeth
             ));
         }
         thread::sleep(Duration::from_millis(250));
+    }
+}
+
+// Endpoint scan, like PattNG's Aether editor: run the core with the
+// profile's own settings and no manual peer, let it scan for and
+// validate a gateway (SOCKS5 only opens once traffic flows), read the
+// endpoint it selected from its log, then stop it. The caller fills
+// the manual-peer field with the result, so later connections skip
+// the scan. Cancellable through the same flag as a connection.
+pub fn scan(root: &Path, base: &Path, node: &Value, cancel: &AtomicBool) -> Result<String> {
+    let settings = Settings::parse(node)?;
+    let mut scanned = node.clone();
+    scanned["raw"]["aether"]["peer"] = Value::String(String::new());
+    let aether = start(root, base, &scanned, false, cancel)?;
+    let lines = aether.lines();
+    drop(aether);
+    scanned_endpoint(&settings.protocol, &lines)
+        .ok_or_else(|| "Aether scan did not report an endpoint".into())
+}
+
+fn endpoint_token(text: &str) -> Option<String> {
+    let token = text
+        .split_whitespace()
+        .next()?
+        .trim_matches(|c| matches!(c, '(' | ')' | ',' | ';'));
+    peer(token).ok()?;
+    Some(token.to_owned())
+}
+
+// The endpoint lines the bundled core logs per protocol (upstream
+// modes/{masque,wireguard,gool,mim}.rs at v2.5.0). The last matching
+// line wins: with an exit-location rule the core can name an endpoint,
+// reject its exit and scan again.
+fn scanned_endpoint(protocol: &str, lines: &[String]) -> Option<String> {
+    let mut found = None;
+    for line in lines {
+        let hit = match protocol {
+            "masque" => line
+                .split_once("selected MASQUE gateway ")
+                .and_then(|(_, rest)| endpoint_token(rest))
+                .or_else(|| {
+                    line.split_once("using cloudflare edge ")
+                        .and_then(|(_, rest)| endpoint_token(rest))
+                }),
+            "wg" => line
+                .split_once("selected WireGuard endpoint ")
+                .and_then(|(_, rest)| endpoint_token(rest))
+                .or_else(|| {
+                    line.split_once("using cloudflare edge ")
+                        .and_then(|(_, rest)| endpoint_token(rest))
+                }),
+            // The manual peer of gool is the inner WireGuard endpoint
+            // (--gool-peer); the MASQUE gateway is scanned each time.
+            "gool" => line
+                .split_once("gool ready: masque ")
+                .and_then(|(_, rest)| rest.split_once(" carries wireguard "))
+                .and_then(|(_, rest)| endpoint_token(rest)),
+            "gool-classic" => line
+                .split_once("using cloudflare edge ")
+                .and_then(|(_, rest)| rest.split_once(" (outer) and "))
+                .and_then(|(outer, rest)| {
+                    Some(format!(
+                        "{},{}",
+                        endpoint_token(outer)?,
+                        endpoint_token(rest)?
+                    ))
+                }),
+            "mim" => line
+                .split_once("masque-in-masque ready: ")
+                .and_then(|(_, rest)| rest.split_once(" (outer) and "))
+                .and_then(|(outer, rest)| {
+                    Some(format!(
+                        "{},{}",
+                        endpoint_token(outer)?,
+                        endpoint_token(rest)?
+                    ))
+                }),
+            _ => None,
+        };
+        if hit.is_some() {
+            found = hit;
+        }
+    }
+    found
+}
+
+// Identity files each --register kind writes beside aether.toml
+// (upstream provision.rs at v2.5.0).
+fn key_files(kind: &str) -> Option<&'static [&'static str]> {
+    Some(match kind {
+        "wg" => &["aether.toml"],
+        "masque" => &["aether-masque.toml"],
+        "gool" => &["aether-masque.toml", "aether-masque-gool.toml"],
+        "gool-classic" => &["aether.toml", "aether-secondary.toml"],
+        "mim" => &["aether-masque.toml", "aether-masque-secondary.toml"],
+        "all" => &[
+            "aether.toml",
+            "aether-secondary.toml",
+            "aether-masque.toml",
+            "aether-masque-secondary.toml",
+            "aether-masque-gool.toml",
+        ],
+        _ => return None,
+    })
+}
+
+// Generate/renew WARP keys, like PattNG's WARP keys page: the core's
+// --register run registers fresh identities and exits without a scan
+// or tunnel. It never replaces an existing identity file, so the run
+// happens in a scratch directory and the new files are moved over the
+// old ones only once registration has fully succeeded — a failed or
+// cancelled run leaves the keys in use untouched.
+pub fn register_keys(
+    root: &Path,
+    base: &Path,
+    kind: &str,
+    fragment: bool,
+    ech: bool,
+    cancel: &AtomicBool,
+) -> Result<()> {
+    let files = key_files(kind).ok_or("Invalid Aether key kind")?;
+    let bin = binary(root)?;
+    let (dir, _) = state_dir(base, false)?;
+    let scratch = base.join(format!(
+        "aether-keys-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::create_dir_all(&scratch).map_err(err)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&scratch, std::fs::Permissions::from_mode(0o700));
+    }
+    let outcome = register_into(&bin, &scratch, kind, fragment, ech, cancel);
+    let result = outcome.and_then(|()| {
+        for file in files {
+            if !scratch.join(file).is_file() {
+                return Err("WARP key generation did not produce every identity".into());
+            }
+        }
+        for file in files {
+            let target = dir.join(file);
+            // rename replaces on Unix; Windows refuses over an
+            // existing file, so clear the target first there.
+            #[cfg(windows)]
+            let _ = std::fs::remove_file(&target);
+            std::fs::rename(scratch.join(file), &target).map_err(err)?;
+        }
+        Ok(())
+    });
+    let _ = std::fs::remove_dir_all(&scratch);
+    result
+}
+
+fn register_into(
+    bin: &Path,
+    scratch: &Path,
+    kind: &str,
+    fragment: bool,
+    ech: bool,
+    cancel: &AtomicBool,
+) -> Result<()> {
+    let mut cmd = Command::new(bin);
+    cmd.args(["--register", kind, "--config"])
+        .arg(scratch.join("aether.toml"));
+    if fragment {
+        cmd.arg("--fragment");
+    }
+    if ech {
+        cmd.args(["--ech", "auto"]);
+    }
+    cmd.current_dir(scratch)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    prepare(&mut cmd);
+    let mut child = cmd.spawn().map_err(|e| {
+        format!("Aether core could not start ({e}). Check that the bundled binary is present and executable.")
+    })?;
+    let tail: LogTail = Arc::new(Mutex::new(VecDeque::new()));
+    if let Some(out) = child.stdout.take() {
+        drain(out, tail.clone());
+    }
+    if let Some(out) = child.stderr.take() {
+        drain(out, tail);
+    }
+    #[cfg(windows)]
+    let _job = Job::attach(&child);
+    #[cfg(unix)]
+    watch(child.id());
+    let started = Instant::now();
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            stop_child(&mut child);
+            return Err(CANCELLED.into());
+        }
+        if let Some(status) = child.try_wait().map_err(err)? {
+            return if status.success() {
+                Ok(())
+            } else {
+                Err("WARP key generation failed. Check the network and try again.".into())
+            };
+        }
+        if started.elapsed() > READY_TIMEOUT {
+            stop_child(&mut child);
+            return Err("WARP key generation timed out".into());
+        }
+        thread::sleep(Duration::from_millis(200));
     }
 }
 
@@ -695,5 +933,70 @@ mod tests {
         }
         assert!(Settings::parse(&node(json!({}))).is_ok());
         assert!(Settings::parse(&json!({"raw": {"type": "aether"}})).is_err());
+    }
+    #[test]
+    fn scan_reads_the_selected_endpoint_per_protocol() {
+        let lines = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            scanned_endpoint(
+                "masque",
+                &lines(&["[+] selected MASQUE gateway 162.159.198.1:443 (rtt 40ms)"])
+            )
+            .as_deref(),
+            Some("162.159.198.1:443")
+        );
+        assert_eq!(
+            scanned_endpoint(
+                "wg",
+                &lines(&["[+] selected WireGuard endpoint 162.159.192.1:2408 (rtt 40ms)"])
+            )
+            .as_deref(),
+            Some("162.159.192.1:2408")
+        );
+        assert_eq!(
+            scanned_endpoint(
+                "gool",
+                &lines(&["[+] gool ready: masque 162.159.198.1:443 carries wireguard 188.114.96.1:2408 through the NAT64 2a00::/96"])
+            )
+            .as_deref(),
+            Some("188.114.96.1:2408")
+        );
+        assert_eq!(
+            scanned_endpoint(
+                "gool-classic",
+                &lines(&["[+] using cloudflare edge 162.159.192.1:2408 (outer) and 188.114.96.1:2408 (inner)"])
+            )
+            .as_deref(),
+            Some("162.159.192.1:2408,188.114.96.1:2408")
+        );
+        assert_eq!(
+            scanned_endpoint(
+                "mim",
+                &lines(&["[+] masque-in-masque ready: 162.159.198.1:443 (outer) and 188.114.97.1:443 (inner)"])
+            )
+            .as_deref(),
+            Some("162.159.198.1:443,188.114.97.1:443")
+        );
+        // A later selection wins over an exit-rejected earlier one.
+        assert_eq!(
+            scanned_endpoint(
+                "wg",
+                &lines(&[
+                    "[+] selected WireGuard endpoint 162.159.192.1:2408 (rtt 40ms)",
+                    "[-] exit location IR rejected (block IR)",
+                    "[+] selected WireGuard endpoint 162.159.195.1:500 (rtt 55ms)",
+                ])
+            )
+            .as_deref(),
+            Some("162.159.195.1:500")
+        );
+        assert!(scanned_endpoint("wg", &lines(&["[*] scanning"])).is_none());
+    }
+
+    #[test]
+    fn key_files_match_register_kinds() {
+        assert_eq!(key_files("wg"), Some(&["aether.toml"][..]));
+        assert_eq!(key_files("all").map(|f| f.len()), Some(5));
+        assert!(key_files("everything").is_none());
     }
 }

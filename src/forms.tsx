@@ -14,6 +14,8 @@ import {
   Check,
   ArrowUpRight,
   Copy,
+  Radar,
+  KeyRound,
 } from "lucide-react";
 import {
   type Obj,
@@ -369,6 +371,53 @@ function AetherForm({
     </Label>
   );
   const masqueFamily = ["masque", "gool", "mim"].includes(value.protocol);
+  const [op, setOp] = useState(""),
+    [kind, setKind] = useState(""),
+    [opNote, setOpNote] = useState(""),
+    [opError, setOpError] = useState("");
+  // Endpoint scan and WARP key generation, like PattNG's Aether
+  // editor: scan runs the core with these settings and fills the
+  // manual peer with the gateway it finds; key generation registers
+  // fresh WireGuard/MASQUE identities. Both stay cancellable.
+  async function runOp(which: "scan" | "keys") {
+    setOpNote("");
+    setOpError("");
+    if (preview) {
+      setOpError(t("Download the desktop build for live network actions."));
+      return;
+    }
+    if (which === "scan") {
+      const problem = aetherError({ ...value, peer: "" });
+      if (problem) {
+        setOpError(t(problem));
+        return;
+      }
+    }
+    setOp(which);
+    try {
+      if (which === "scan") {
+        const peer = await invoke<string>("aether_scan", {
+          node: { raw: { type: "aether", tag: "Aether", aether: value } },
+        });
+        put("peer", peer);
+        setOpNote(t("Endpoint found and filled in. Save to keep it."));
+      } else {
+        await invoke("aether_keys", {
+          kind: kind || value.protocol,
+          fragment: value.fragment,
+          ech: value.ech,
+        });
+        setOpNote(t("WARP keys generated. They apply on the next connection."));
+      }
+    } catch (e) {
+      const message = String(e).replace(/^Error:\s*/, "");
+      if (message.includes("Connection cancelled"))
+        setOpNote(t("Connection cancelled"));
+      else setOpError(t(message));
+    } finally {
+      setOp("");
+    }
+  }
   return (
     <>
       <p>
@@ -436,6 +485,33 @@ function AetherForm({
           ? "Empty scans automatically. One peer, or outer,inner for both hops."
           : "Empty scans automatically. A fixed ip:port skips scanning.",
       )}
+      <div className="aetherTools">
+        <button
+          className="subtle"
+          disabled={!!op}
+          onClick={() => runOp("scan")}
+        >
+          {op === "scan" ? (
+            <LoaderCircle size={16} className="spin" />
+          ) : (
+            <Radar size={16} />
+          )}
+          {t(op === "scan" ? "Scanning endpoint…" : "Scan endpoint")}
+        </button>
+        {!!op && (
+          <button
+            className="subtle"
+            onClick={() => invoke("aether_cancel").catch(() => {})}
+          >
+            {t("Cancel")}
+          </button>
+        )}
+      </div>
+      <p>
+        {t(
+          "Scan runs Aether with your current settings and fills the manual peer with the gateway it finds.",
+        )}
+      </p>
       {text(
         "exitLoc",
         "Exit location (optional)",
@@ -465,6 +541,51 @@ function AetherForm({
           onChange={(e) => put("keepalive", Number(e.target.value))}
         />
       </Label>
+      <Label
+        title={t("WARP keys")}
+        desc={t(
+          "Register fresh WARP identities (WireGuard / MASQUE keys). Existing keys stay in place until the new ones are ready.",
+        )}
+      >
+        <select
+          value={kind || value.protocol}
+          onChange={(e) => setKind(e.target.value)}
+          disabled={!!op}
+        >
+          <option value="all">{t("All keys")}</option>
+          <option value="masque">{t("MASQUE (recommended)")}</option>
+          <option value="wg">{t("WireGuard")}</option>
+          <option value="gool">{t("Gool · WireGuard in MASQUE")}</option>
+          <option value="gool-classic">
+            {t("Gool classic · WireGuard in WireGuard")}
+          </option>
+          <option value="mim">{t("MASQUE-in-MASQUE")}</option>
+        </select>
+      </Label>
+      <div className="aetherTools">
+        <button
+          className="subtle"
+          disabled={!!op}
+          onClick={() => runOp("keys")}
+        >
+          {op === "keys" ? (
+            <LoaderCircle size={16} className="spin" />
+          ) : (
+            <KeyRound size={16} />
+          )}
+          {t(op === "keys" ? "Generating WARP keys…" : "Generate WARP keys")}
+        </button>
+        {!!op && (
+          <button
+            className="subtle"
+            onClick={() => invoke("aether_cancel").catch(() => {})}
+          >
+            {t("Cancel")}
+          </button>
+        )}
+      </div>
+      {opNote && <p>{opNote}</p>}
+      {opError && <p className="error">{opError}</p>}
       <p>{t("Settings apply on reconnect.")}</p>
     </>
   );
@@ -1234,15 +1355,6 @@ export function Settings({
                       {info.aether ? <Check size={16} /> : t("Missing core")}
                     </span>
                   </Label>
-                  <button
-                    className="link"
-                    onClick={() =>
-                      open("https://github.com/CluvexStudio/Aether/tree/v2.5.0")
-                    }
-                  >
-                    {t("Aether source code")}
-                    <ArrowUpRight size={16} />
-                  </button>
                   <button className="primary" onClick={updates}>
                     {t("Check updates")}
                   </button>
