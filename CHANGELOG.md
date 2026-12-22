@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
+- TUN mode asks for administrator permission only once per app session: the elevated
+  core helper stays alive in the background and connect, disconnect and server
+  switches are sent to it as commands, with no repeated UAC/polkit/macOS prompt.
+  It exits with the app, and is re-elevated only if it died.
+
 - Windows application manifest (`src-tauri/app.manifest`) embedded via tauri-build:
   Windows 10/11 supportedOS, PerMonitorV2 DPI awareness, long-path awareness, UTF-8
   active code page and Common Controls v6 visual styles. The app stays `asInvoker`;

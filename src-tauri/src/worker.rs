@@ -13,6 +13,7 @@ use std::{
     net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{self, Child, Command, Stdio},
+    sync::{Mutex, OnceLock},
     thread,
     time::{Duration, Instant},
 };
@@ -85,6 +86,7 @@ pub fn dispatch() {
         }
         Some("--core-version") => engine(&["veloce".into(), "version".into()]),
         Some("--supervise") if args.len() == 3 => supervise(&args[1], &args[2]),
+        Some("--helper") if args.len() == 3 => helper(&args[1], &args[2]),
         _ => return,
     };
     if let Err(e) = r {
@@ -185,23 +187,7 @@ fn supervise(port: &str, key: &str) -> Result<()> {
     stream.read_exact(&mut data).map_err(err)?;
     let (req, port, api, secret, probe): (Request, u16, u16, String, bool) =
         serde_json::from_slice(&data).map_err(err)?;
-    let root = root()?;
-    let config = config::build(&req, &root, port, api, &secret, probe)?;
-    let mut core = Core(
-        quiet(Command::new(env::current_exe().map_err(err)?).arg("--srun"))
-            .current_dir(root)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(err)?,
-    );
-    core.0
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(config.to_string().as_bytes())
-        .map_err(err)?;
+    let mut core = spawn_core(&req, port, api, &secret, probe)?;
     stream
         .set_read_timeout(Some(Duration::from_millis(250)))
         .map_err(err)?;
@@ -223,6 +209,183 @@ fn supervise(port: &str, key: &str) -> Result<()> {
     }
     Ok(())
 }
+fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> Result<Core> {
+    let root = root()?;
+    let config = config::build(req, &root, port, api, secret, probe)?;
+    let mut core = Core(
+        quiet(Command::new(env::current_exe().map_err(err)?).arg("--srun"))
+            .current_dir(root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(err)?,
+    );
+    core.0
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(config.to_string().as_bytes())
+        .map_err(err)?;
+    Ok(core)
+}
+fn write_frame(stream: &mut TcpStream, value: &Value) -> Result<()> {
+    let bytes = serde_json::to_vec(value).map_err(err)?;
+    stream
+        .write_all(&(bytes.len() as u32).to_be_bytes())
+        .map_err(err)?;
+    stream.write_all(&bytes).map_err(err)
+}
+// Ok(None) means the peer closed the connection at a frame boundary.
+fn read_frame(stream: &mut TcpStream) -> Result<Option<Value>> {
+    let mut len = [0; 4];
+    match stream.read_exact(&mut len) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(e) => return Err(err(e)),
+    }
+    let size = u32::from_be_bytes(len) as usize;
+    if size > 16 * 1024 * 1024 {
+        return Err("Profile too large".into());
+    }
+    let mut data = vec![0; size];
+    stream.read_exact(&mut data).map_err(err)?;
+    serde_json::from_slice(&data).map(Some).map_err(err)
+}
+// Persistent elevated helper for TUN mode. It is started (and the admin
+// prompt shown) once per app session, then stays alive in the background:
+// connect, disconnect and server switches are commands over the same
+// authenticated loopback connection, so no further prompt appears. It exits
+// when the app sends "exit" or the connection closes (app quit/crash).
+fn helper(port: &str, key: &str) -> Result<()> {
+    if key.len() != 64 {
+        return Err("Invalid session".into());
+    }
+    let mut stream =
+        TcpStream::connect(("127.0.0.1", port.parse::<u16>().map_err(err)?)).map_err(err)?;
+    stream.write_all(key.as_bytes()).map_err(err)?;
+    let mut core: Option<Core> = None;
+    loop {
+        let command = match read_frame(&mut stream) {
+            Ok(Some(command)) => command,
+            _ => break,
+        };
+        let reply = match command["cmd"].as_str() {
+            Some("start") => {
+                core = None;
+                match serde_json::from_value::<(Request, u16, u16, String, bool)>(
+                    command["data"].clone(),
+                )
+                .map_err(err)
+                .and_then(|(req, port, api, secret, probe)| {
+                    spawn_core(&req, port, api, &secret, probe)
+                }) {
+                    Ok(started) => {
+                        core = Some(started);
+                        json!({"ok": true})
+                    }
+                    Err(e) => json!({"ok": false, "error": e}),
+                }
+            }
+            Some("stop") => {
+                core = None;
+                json!({"ok": true})
+            }
+            Some("status") => {
+                let running = match core.as_mut() {
+                    Some(core) => matches!(core.0.try_wait(), Ok(None)),
+                    None => false,
+                };
+                json!({"ok": true, "running": running})
+            }
+            Some("exit") => {
+                let _ = write_frame(&mut stream, &json!({"ok": true}));
+                break;
+            }
+            _ => json!({"ok": false, "error": "Unknown command"}),
+        };
+        if write_frame(&mut stream, &reply).is_err() {
+            break;
+        }
+    }
+    Ok(())
+}
+struct Helper {
+    stream: TcpStream,
+    // Kept so the elevated child is reaped on Linux/macOS; Windows
+    // ShellExecuteW gives no handle.
+    _child: Option<Child>,
+}
+fn helper_slot() -> &'static Mutex<Option<Helper>> {
+    static SLOT: OnceLock<Mutex<Option<Helper>>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(None))
+}
+fn helper_command(command: &Value) -> Result<Value> {
+    let mut slot = helper_slot().lock().map_err(err)?;
+    let helper = slot.as_mut().ok_or("TUN helper is not running")?;
+    let reply = write_frame(&mut helper.stream, command)
+        .and_then(|()| read_frame(&mut helper.stream))
+        .and_then(|reply| reply.ok_or_else(|| "TUN helper closed the connection".into()));
+    if reply.is_err() {
+        // Dead or wedged helper: drop it (closing the socket makes it exit)
+        // so the next TUN connect elevates a fresh one.
+        *slot = None;
+    }
+    reply
+}
+fn ensure_helper() -> Result<()> {
+    if helper_command(&json!({"cmd": "status"})).is_ok() {
+        return Ok(());
+    }
+    let listener = bind()?;
+    let control = listener.local_addr().map_err(err)?.port().to_string();
+    let key = format!(
+        "{:032x}{:032x}",
+        rand::thread_rng().gen::<u128>(),
+        rand::thread_rng().gen::<u128>()
+    );
+    let exe = env::current_exe().map_err(err)?;
+    listener.set_nonblocking(true).map_err(err)?;
+    let mut child = elevate(&exe, &control, &key)?;
+    let start = Instant::now();
+    let stream = loop {
+        if start.elapsed() > Duration::from_secs(60) {
+            return Err("Core startup timed out".into());
+        }
+        if let Some(h) = child.as_mut() {
+            if h.try_wait().map_err(err)?.is_some() {
+                return Err("Core could not start. Check permissions.".into());
+            }
+        }
+        if let Ok((mut conn, _)) = listener.accept() {
+            conn.set_read_timeout(Some(Duration::from_secs(1)))
+                .map_err(err)?;
+            let mut challenge = [0; 64];
+            if conn.read_exact(&mut challenge).is_ok() && challenge == key.as_bytes() {
+                break conn;
+            }
+        }
+        thread::sleep(Duration::from_millis(35));
+    };
+    stream
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .map_err(err)?;
+    stream
+        .set_write_timeout(Some(Duration::from_secs(5)))
+        .map_err(err)?;
+    *helper_slot().lock().map_err(err)? = Some(Helper {
+        stream,
+        _child: child,
+    });
+    Ok(())
+}
+// Called on real app exit so the elevated helper does not linger.
+pub fn shutdown_helper() {
+    let _ = helper_command(&json!({"cmd": "exit"}));
+    if let Ok(mut slot) = helper_slot().lock() {
+        *slot = None;
+    }
+}
 #[cfg(windows)]
 fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
     use std::os::windows::ffi::OsStrExt;
@@ -232,7 +395,7 @@ fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
     }
     let action = wide("runas".as_ref());
     let path = wide(exe.as_os_str());
-    let params = wide(format!("--supervise {port} {key}").as_ref());
+    let params = wide(format!("--helper {port} {key}").as_ref());
     let result = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),
@@ -253,18 +416,21 @@ fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
 fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
     Command::new("/usr/bin/pkexec")
         .arg(exe)
-        .args(["--supervise", port, key])
+        .args(["--helper", port, key])
         .spawn()
         .map(Some)
         .map_err(|_| "TUN requires polkit (pkexec)".into())
 }
 #[cfg(target_os = "macos")]
 fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
-    Command::new("/usr/bin/osascript").args(["-e","on run argv","-e","do shell script (quoted form of (item 1 of argv) & \" --supervise \" & item 2 of argv & \" \" & item 3 of argv) with administrator privileges","-e","end run"]).arg(exe).args([port,key]).spawn().map(Some).map_err(err)
+    Command::new("/usr/bin/osascript").args(["-e","on run argv","-e","do shell script (quoted form of (item 1 of argv) & \" --helper \" & item 2 of argv & \" \" & item 3 of argv) with administrator privileges","-e","end run"]).arg(exe).args([port,key]).spawn().map(Some).map_err(err)
 }
 pub struct Session {
-    control: TcpStream,
+    // One-shot supervisor connection for non-TUN sessions; TUN sessions use
+    // the persistent elevated helper instead.
+    control: Option<TcpStream>,
     helper: Option<Child>,
+    tun: bool,
     pub port: u16,
     api: u16,
     secret: String,
@@ -274,10 +440,18 @@ pub struct Session {
 }
 impl Drop for Session {
     fn drop(&mut self) {
-        let _ = self.control.shutdown(std::net::Shutdown::Write);
-        let _ = self.control.set_nonblocking(false);
-        let _ = self.control.set_read_timeout(Some(Duration::from_secs(2)));
-        let _ = self.control.read(&mut [0]);
+        if self.tun {
+            // Stop the core but keep the elevated helper alive, so the next
+            // connect or server switch needs no new admin prompt.
+            let _ = helper_command(&json!({"cmd": "stop"}));
+            return;
+        }
+        if let Some(control) = self.control.as_ref() {
+            let _ = control.shutdown(std::net::Shutdown::Write);
+            let _ = control.set_nonblocking(false);
+            let _ = control.set_read_timeout(Some(Duration::from_secs(2)));
+            let _ = control.read(&mut [0]);
+        }
         if let Some(mut helper) = self.helper.take() {
             thread::spawn(move || {
                 let _ = helper.wait();
@@ -291,8 +465,6 @@ fn bind() -> Result<TcpListener> {
 impl Session {
     pub fn start(req: &Request, probe: bool) -> Result<Self> {
         let tun = !probe && req.settings["mode"] == "tun";
-        let listener = bind()?;
-        let control = listener.local_addr().map_err(err)?.port().to_string();
         let port_socket = if probe {
             bind()?
         } else {
@@ -304,54 +476,72 @@ impl Session {
         };
         let api = bind()?.local_addr().map_err(err)?.port();
         let port = port_socket.local_addr().map_err(err)?.port();
-        let key = format!(
-            "{:032x}{:032x}",
-            rand::thread_rng().gen::<u128>(),
-            rand::thread_rng().gen::<u128>()
-        );
         let secret = format!("{:032x}", rand::thread_rng().gen::<u128>());
         config::build(req, &root()?, port, api, &secret, probe)?;
-        let exe = env::current_exe().map_err(err)?;
-        listener.set_nonblocking(true).map_err(err)?;
-        let mut helper = if tun {
-            elevate(&exe, &control, &key)?
+        drop(port_socket);
+        let (control, helper) = if tun {
+            // Reuses the already-elevated helper when one is running; the
+            // admin prompt appears only for the first TUN connect of this
+            // app session (or after the helper died).
+            ensure_helper()?;
+            let reply = helper_command(&json!({
+                "cmd": "start",
+                "data": (req, port, api, &secret, probe),
+            }))?;
+            if reply["ok"] != true {
+                return Err(reply["error"]
+                    .as_str()
+                    .unwrap_or("Core could not start. Check permissions.")
+                    .into());
+            }
+            (None, None)
         } else {
-            Some(
+            let listener = bind()?;
+            let control = listener.local_addr().map_err(err)?.port().to_string();
+            let key = format!(
+                "{:032x}{:032x}",
+                rand::thread_rng().gen::<u128>(),
+                rand::thread_rng().gen::<u128>()
+            );
+            let exe = env::current_exe().map_err(err)?;
+            listener.set_nonblocking(true).map_err(err)?;
+            let mut helper = Some(
                 quiet(Command::new(exe).args(["--supervise", &control, &key]))
                     .spawn()
                     .map_err(err)?,
-            )
-        };
-        let start = Instant::now();
-        let mut stream = loop {
-            if start.elapsed() > Duration::from_secs(if tun { 60 } else { 10 }) {
-                return Err("Core startup timed out".into());
-            }
-            if let Some(h) = helper.as_mut() {
-                if h.try_wait().map_err(err)?.is_some() {
-                    return Err("Core could not start. Check permissions.".into());
+            );
+            let start = Instant::now();
+            let mut stream = loop {
+                if start.elapsed() > Duration::from_secs(10) {
+                    return Err("Core startup timed out".into());
                 }
-            }
-            if let Ok((mut conn, _)) = listener.accept() {
-                conn.set_read_timeout(Some(Duration::from_secs(1)))
-                    .map_err(err)?;
-                let mut challenge = [0; 64];
-                if conn.read_exact(&mut challenge).is_ok() && challenge == key.as_bytes() {
-                    break conn;
+                if let Some(h) = helper.as_mut() {
+                    if h.try_wait().map_err(err)?.is_some() {
+                        return Err("Core could not start. Check permissions.".into());
+                    }
                 }
-            }
-            thread::sleep(Duration::from_millis(35))
+                if let Ok((mut conn, _)) = listener.accept() {
+                    conn.set_read_timeout(Some(Duration::from_secs(1)))
+                        .map_err(err)?;
+                    let mut challenge = [0; 64];
+                    if conn.read_exact(&mut challenge).is_ok() && challenge == key.as_bytes() {
+                        break conn;
+                    }
+                }
+                thread::sleep(Duration::from_millis(35))
+            };
+            let bytes = serde_json::to_vec(&(req, port, api, &secret, probe)).map_err(err)?;
+            stream
+                .write_all(&(bytes.len() as u32).to_be_bytes())
+                .map_err(err)?;
+            stream.write_all(&bytes).map_err(err)?;
+            stream.set_nonblocking(true).map_err(err)?;
+            (Some(stream), helper)
         };
-        drop(port_socket);
-        let bytes = serde_json::to_vec(&(req, port, api, &secret, probe)).map_err(err)?;
-        stream
-            .write_all(&(bytes.len() as u32).to_be_bytes())
-            .map_err(err)?;
-        stream.write_all(&bytes).map_err(err)?;
-        stream.set_nonblocking(true).map_err(err)?;
         let session = Self {
-            control: stream,
+            control,
             helper,
+            tun,
             port,
             api,
             secret,
@@ -374,7 +564,17 @@ impl Session {
         Err("Hiddify Core did not become ready".into())
     }
     pub fn alive(&self) -> bool {
-        matches!(self.control.peek(&mut [0]),Err(e) if e.kind()==std::io::ErrorKind::WouldBlock)
+        if self.tun {
+            return helper_command(&json!({"cmd": "status"}))
+                .map(|reply| reply["running"] == true)
+                .unwrap_or(false);
+        }
+        match self.control.as_ref() {
+            Some(control) => {
+                matches!(control.peek(&mut [0]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
+            }
+            None => false,
+        }
     }
     pub fn stats(&self) -> Option<Value> {
         let resp = reqwest::blocking::Client::builder()

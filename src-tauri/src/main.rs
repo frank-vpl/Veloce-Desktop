@@ -379,6 +379,9 @@ fn main() {
     app.run(|handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {
             let _ = stop(&handle.state::<Shared>());
+            // Real exit also ends the persistent elevated TUN helper;
+            // disconnects and server switches keep it for reuse.
+            worker::shutdown_helper();
         }
     });
 }

@@ -51,5 +51,7 @@ awareness, the UTF-8 active code page and Common Controls v6 visual styles.
 
 The requested execution level is `asInvoker`: the main application never
 requires administrator rights. TUN mode elevates only the separate core
-helper process through ShellExecuteW `runas`, so the UAC prompt appears
-only when TUN is started.
+helper process through ShellExecuteW `runas`. The helper stays alive for
+the whole app session and receives connect/disconnect/server-switch
+commands over an authenticated loopback connection, so the UAC prompt
+appears only for the first TUN connect (or if the helper died).

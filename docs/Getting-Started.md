@@ -28,7 +28,9 @@ Veloce data, not OS-managed WebView caches.
      Disable existing PAC scripts first. A snapshot enables restoration on normal shutdown and
      next startup.
    - **TUN Mode** — captures traffic through a virtual interface and needs administrator
-     permission (UAC, polkit or macOS authorization). Linux requires `/dev/net/tun` and `pkexec`.
+     permission (UAC, polkit or macOS authorization), asked once per app session:
+     disconnecting or switching servers does not prompt again. Linux requires
+     `/dev/net/tun` and `pkexec`.
      Approve only a build in a trusted directory.
 4. Press the power button. Changing servers while connected reconnects automatically.
    The active status means the local core and controller are ready; use a URL test to check the
