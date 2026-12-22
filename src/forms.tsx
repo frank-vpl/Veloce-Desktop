@@ -1,3 +1,4 @@
+// Form components: modals, tabs, protocol editors and settings controls.
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";

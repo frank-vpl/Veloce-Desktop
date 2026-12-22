@@ -1,3 +1,4 @@
+// Visual components: earth backdrop, flags and traffic indicators.
 import { memo } from "react";
 import { ArrowDown, ArrowUp, Globe2, Timer } from "lucide-react";
 import dots from "./earth.json";

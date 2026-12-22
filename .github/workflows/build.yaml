@@ -5,7 +5,7 @@ on:
     inputs:
       version:
         description: Version such as 0.1.0 or v0.1.0
-        default: '0.1.0'
+        default: "0.1.0"
         required: true
         type: string
       publish:
@@ -53,19 +53,19 @@ jobs:
     timeout-minutes: 75
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      MACOSX_DEPLOYMENT_TARGET: '11.0'
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-      CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -117,7 +117,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
   installer:
-    needs: [prepare,build]
+    needs: [prepare, build]
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -142,7 +142,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
   assemble:
-    needs: [prepare,build,installer]
+    needs: [prepare, build, installer]
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -168,7 +168,7 @@ jobs:
           path: out/*
           compression-level: 0
   publish:
-    needs: [prepare,assemble]
+    needs: [prepare, assemble]
     runs-on: ubuntu-24.04
     if: inputs.publish
     permissions:

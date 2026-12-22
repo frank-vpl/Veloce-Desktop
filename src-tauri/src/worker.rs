@@ -1,3 +1,4 @@
+//! Hiddify core worker: library loading and tunnel lifecycle.
 use crate::{
     config::{self, Request},
     err, Result,

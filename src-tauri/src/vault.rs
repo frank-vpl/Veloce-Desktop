@@ -1,3 +1,4 @@
+//! Encrypted vault for profiles and secrets at rest.
 use crate::{err, Result};
 use aes_gcm::{
     aead::{Aead, KeyInit},

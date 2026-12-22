@@ -1,3 +1,4 @@
+// Domain model: servers, sources, settings store and share-link parsing.
 export type Obj = Record<string, any>;
 export interface Server {
   id: string;

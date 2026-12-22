@@ -1,3 +1,4 @@
+// Internationalization: language registry and UI string lookup.
 import locales from "./locales.json";
 export const languages: Record<string, string> = {
   en: "English",

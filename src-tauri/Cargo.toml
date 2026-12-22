@@ -16,9 +16,15 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-autostart = "2"
-serde = {version = "1", features = ["derive"]}
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-reqwest = {version = "0.12", default-features = false, features = ["rustls-tls","blocking","json","gzip","socks"]}
+reqwest = { version = "0.12", default-features = false, features = [
+  "rustls-tls",
+  "blocking",
+  "json",
+  "gzip",
+  "socks",
+] }
 rand = "0.8"
 libloading = "0.8"
 tempfile = "3"
@@ -32,7 +38,14 @@ url = "2"
 semver = "1"
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.10"
-windows-sys = {version = "0.59", features=["Win32_UI_Shell","Win32_UI_WindowsAndMessaging","Win32_System_Threading","Win32_Foundation","Win32_Security","Win32_System_JobObjects"]}
+windows-sys = { version = "0.59", features = [
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_System_Threading",
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

@@ -1,19 +1,37 @@
+"""Stamp the release version into project metadata."""
+
+import json
+import os
+import re
+import sys
 from pathlib import Path
-import sys, re, json, os
-v=sys.argv[1].removeprefix('v')
-if not re.fullmatch(r'(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}',v) or max(map(int,v.split('.')))>65535:
- raise SystemExit('Expected a semantic version such as 0.1.0 or v0.1.0')
-if os.environ.get('GITHUB_OUTPUT'):
- with open(os.environ['GITHUB_OUTPUT'],'a') as f:print('version='+v,file=f)
-if '--check' in sys.argv:sys.exit(0)
-for name in ['package.json','package-lock.json','src-tauri/tauri.conf.json']:
- path=Path(name)
- data=json.loads(path.read_text())
- data['version']=v
- if name=='package-lock.json':data['packages']['']['version']=v
- path.write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n')
-for name in ['src-tauri/Cargo.toml','src-tauri/Cargo.lock']:
- path=Path(name)
- text,count=re.subn(r'(name = "veloce"\nversion = ")[^"]+(")',lambda m:m[1]+v+m[2],path.read_text(),count=1)
- if count!=1: raise ValueError('Package name not found')
- path.write_text(text)
+
+v = sys.argv[1].removeprefix("v")
+if (
+    not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", v)
+    or max(map(int, v.split("."))) > 65535
+):
+    raise SystemExit("Expected a semantic version such as 0.1.0 or v0.1.0")
+if os.environ.get("GITHUB_OUTPUT"):
+    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+        print("version=" + v, file=f)
+if "--check" in sys.argv:
+    sys.exit(0)
+for name in ["package.json", "package-lock.json", "src-tauri/tauri.conf.json"]:
+    path = Path(name)
+    data = json.loads(path.read_text())
+    data["version"] = v
+    if name == "package-lock.json":
+        data["packages"][""]["version"] = v
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+for name in ["src-tauri/Cargo.toml", "src-tauri/Cargo.lock"]:
+    path = Path(name)
+    text, count = re.subn(
+        r'(name = "veloce"\nversion = ")[^"]+(")',
+        lambda m: m[1] + v + m[2],
+        path.read_text(),
+        count=1,
+    )
+    if count != 1:
+        raise ValueError("Package name not found")
+    path.write_text(text)

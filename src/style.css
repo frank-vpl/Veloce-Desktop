@@ -1,3 +1,4 @@
+/* Global styles for the Veloce desktop interface. */
 @font-face {
   font-family: Vazir;
   src: url("/vazirmatn_regular.ttf");
@@ -689,10 +690,9 @@ footer button,
 }
 .server {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(106px, 21%) minmax(
-      90px,
-      18%
-    ) 36px;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(106px, 21%) minmax(90px, 18%)
+    36px;
   align-items: center;
   min-height: 58px;
   gap: 8px;

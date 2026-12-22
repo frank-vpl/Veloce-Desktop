@@ -1,50 +1,97 @@
 """Validate release layouts and architecture, including the bundled core."""
+
+import hashlib
+import struct
+import sys
+import tarfile
+import zipfile
 from pathlib import Path
-import struct, tarfile, zipfile, hashlib, subprocess, sys
-root=Path(sys.argv[1])
-expected={
- 'Veloce-windows-setup.exe':b'MZ','Veloce-windows-portable.zip':b'PK',
- 'Veloce-linux-x86_64.deb':b'!<arch>\n','Veloce-linux-x86_64.rpm':b'\xed\xab\xee\xdb',
- 'Veloce-linux-x86_64.AppImage':b'\x7fELF','Veloce-linux.tar.gz':b'\x1f\x8b',
- 'Veloce-macos-universal.dmg':b'', 'Veloce-macos-universal.zip':b'PK'
+
+root = Path(sys.argv[1])
+expected = {
+    "Veloce-windows-setup.exe": b"MZ",
+    "Veloce-windows-portable.zip": b"PK",
+    "Veloce-linux-x86_64.deb": b"!<arch>\n",
+    "Veloce-linux-x86_64.rpm": b"\xed\xab\xee\xdb",
+    "Veloce-linux-x86_64.AppImage": b"\x7fELF",
+    "Veloce-linux.tar.gz": b"\x1f\x8b",
+    "Veloce-macos-universal.dmg": b"",
+    "Veloce-macos-universal.zip": b"PK",
 }
-local='--without-mac' in sys.argv
-def verify(value,label):
- if not value: raise ValueError(label)
+local = "--without-mac" in sys.argv
+
+
+def verify(value, label):
+    if not value:
+        raise ValueError(label)
+
+
 def pe(stream):
- verify(stream.read(2)==b'MZ','Invalid Windows image')
- stream.seek(60);pos=struct.unpack('<I',stream.read(4))[0]
- stream.seek(pos);verify(stream.read(6)==b'PE\x00\x00\x64\x86','Not x64')
+    verify(stream.read(2) == b"MZ", "Invalid Windows image")
+    stream.seek(60)
+    pos = struct.unpack("<I", stream.read(4))[0]
+    stream.seek(pos)
+    verify(stream.read(6) == b"PE\x00\x00\x64\x86", "Not x64")
+
+
 def universal(buf):
- magic,count=struct.unpack_from('>II',buf)
- verify(magic in (0xcafebabe,0xcafebabf) and count==2,'Not a universal image')
- stride=20 if magic==0xcafebabe else 32
- verify({struct.unpack_from('>I',buf,8+i*stride)[0] for i in range(2)}=={0x1000007,0x100000c},'Missing macOS architecture')
-for name,magic in expected.items():
- if 'macos' in name and local:continue
- path=root/name
- verify(path.stat().st_size>30_000_000,name)
- with path.open('rb') as f:
-  verify(f.read(len(magic))==magic,name)
-  if name.endswith('.dmg'):
-   f.seek(-512,2);verify(f.read(4)==b'koly',name)
-  if name.endswith('.AppImage'):
-   f.seek(8);verify(f.read(3)==b'AI\x02',name)
- print('OK',name)
-with zipfile.ZipFile(root/'Veloce-windows-portable.zip') as archive:
- verify(archive.testzip() is None,'damaged portable ZIP')
- verify('portable.flag' in archive.namelist(),'no portable marker')
- for name in ['Veloce.exe','resources/hiddify-core.dll','resources/libcronet.dll']:
-  with archive.open(name) as f:pe(f)
- verify(hashlib.sha256(archive.read('resources/hiddify-core.dll')).hexdigest()=='075ddce5084024402ad11588585a989e7e063595f737f9871985edd207110fd5','Windows core')
-with tarfile.open(root/'Veloce-linux.tar.gz') as archive:
- for name in ['Veloce/AppRun','Veloce/usr/bin/veloce']:verify(archive.getmember(name).mode&0o111,name)
- f=archive.extractfile('Veloce/usr/lib/veloce/resources/hiddify-core.so')
- verify(hashlib.file_digest(f,'sha256').hexdigest()=='943abcefa97b0bda215a3253ded43f58f217f74ef617d7d098c901e9fdbec7f7','Linux core')
+    magic, count = struct.unpack_from(">II", buf)
+    verify(magic in (0xCAFEBABE, 0xCAFEBABF) and count == 2, "Not a universal image")
+    stride = 20 if magic == 0xCAFEBABE else 32
+    verify(
+        {struct.unpack_from(">I", buf, 8 + i * stride)[0] for i in range(2)}
+        == {0x1000007, 0x100000C},
+        "Missing macOS architecture",
+    )
+
+
+for name, magic in expected.items():
+    if "macos" in name and local:
+        continue
+    path = root / name
+    verify(path.stat().st_size > 30_000_000, name)
+    with path.open("rb") as f:
+        verify(f.read(len(magic)) == magic, name)
+        if name.endswith(".dmg"):
+            f.seek(-512, 2)
+            verify(f.read(4) == b"koly", name)
+        if name.endswith(".AppImage"):
+            f.seek(8)
+            verify(f.read(3) == b"AI\x02", name)
+    print("OK", name)
+with zipfile.ZipFile(root / "Veloce-windows-portable.zip") as archive:
+    verify(archive.testzip() is None, "damaged portable ZIP")
+    verify("portable.flag" in archive.namelist(), "no portable marker")
+    for name in ["Veloce.exe", "resources/hiddify-core.dll", "resources/libcronet.dll"]:
+        with archive.open(name) as f:
+            pe(f)
+    verify(
+        hashlib.sha256(archive.read("resources/hiddify-core.dll")).hexdigest()
+        == "075ddce5084024402ad11588585a989e7e063595f737f9871985edd207110fd5",
+        "Windows core",
+    )
+with tarfile.open(root / "Veloce-linux.tar.gz") as archive:
+    for name in ["Veloce/AppRun", "Veloce/usr/bin/veloce"]:
+        verify(archive.getmember(name).mode & 0o111, name)
+    f = archive.extractfile("Veloce/usr/lib/veloce/resources/hiddify-core.so")
+    verify(
+        hashlib.file_digest(f, "sha256").hexdigest()
+        == "943abcefa97b0bda215a3253ded43f58f217f74ef617d7d098c901e9fdbec7f7",
+        "Linux core",
+    )
 if not local:
- with zipfile.ZipFile(root/'Veloce-macos-universal.zip') as archive:
-  verify('Veloce.portable' in archive.namelist() and archive.testzip() is None,'macOS portable layout')
-  binary=next(n for n in archive.namelist() if n.startswith('Veloce.app/Contents/MacOS/') and n.lower().endswith('/veloce'))
-  for n in [binary,'Veloce.app/Contents/Resources/resources/hiddify-core.dylib']:
-   with archive.open(n) as f:universal(f.read(96))
-print('Passed all package checks')
+    with zipfile.ZipFile(root / "Veloce-macos-universal.zip") as archive:
+        verify(
+            "Veloce.portable" in archive.namelist() and archive.testzip() is None,
+            "macOS portable layout",
+        )
+        binary = next(
+            n
+            for n in archive.namelist()
+            if n.startswith("Veloce.app/Contents/MacOS/")
+            and n.lower().endswith("/veloce")
+        )
+        for n in [binary, "Veloce.app/Contents/Resources/resources/hiddify-core.dylib"]:
+            with archive.open(n) as f:
+                universal(f.read(96))
+print("Passed all package checks")

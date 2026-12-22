@@ -1,3 +1,4 @@
+//! Core configuration building and validation.
 use crate::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as V};
