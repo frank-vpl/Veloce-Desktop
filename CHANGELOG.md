@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+### Fixed
+
+- TUN mode on Windows no longer fails after the administrator prompt with
+  `A non-blocking socket operation could not be completed immediately.
+  (os error 10035)`: sockets accepted from the nonblocking loopback listener
+  are switched back to blocking mode, and helper IPC reads/writes retry on
+  WouldBlock instead of treating it as fatal.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

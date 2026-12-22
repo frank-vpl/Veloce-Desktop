@@ -229,17 +229,80 @@ fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> 
         .map_err(err)?;
     Ok(core)
 }
+// Windows: a socket accepted from a nonblocking listener inherits
+// nonblocking mode, so plain read_exact/write_all can fail instantly with
+// WSAEWOULDBLOCK (os error 10035) even though the peer is healthy. These
+// helpers treat WouldBlock/TimedOut as "wait and retry" (bounded), tracking
+// the offset so partial transfers are never corrupted or duplicated.
+fn read_exact_retry(stream: &mut TcpStream, buf: &mut [u8]) -> std::io::Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut filled = 0;
+    while filled < buf.len() {
+        match stream.read(&mut buf[filled..]) {
+            Ok(0) => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "connection closed",
+                ))
+            }
+            Ok(n) => filled += n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                if Instant::now() >= deadline {
+                    return Err(e);
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+fn write_all_retry(stream: &mut TcpStream, buf: &[u8]) -> std::io::Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut written = 0;
+    while written < buf.len() {
+        match stream.write(&buf[written..]) {
+            Ok(0) => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::WriteZero,
+                    "connection closed",
+                ))
+            }
+            Ok(n) => written += n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                if Instant::now() >= deadline {
+                    return Err(e);
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
 fn write_frame(stream: &mut TcpStream, value: &Value) -> Result<()> {
     let bytes = serde_json::to_vec(value).map_err(err)?;
-    stream
-        .write_all(&(bytes.len() as u32).to_be_bytes())
-        .map_err(err)?;
-    stream.write_all(&bytes).map_err(err)
+    write_all_retry(stream, &(bytes.len() as u32).to_be_bytes()).map_err(err)?;
+    write_all_retry(stream, &bytes).map_err(err)
 }
 // Ok(None) means the peer closed the connection at a frame boundary.
 fn read_frame(stream: &mut TcpStream) -> Result<Option<Value>> {
     let mut len = [0; 4];
-    match stream.read_exact(&mut len) {
+    match read_exact_retry(stream, &mut len) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
         Err(e) => return Err(err(e)),
@@ -249,7 +312,7 @@ fn read_frame(stream: &mut TcpStream) -> Result<Option<Value>> {
         return Err("Profile too large".into());
     }
     let mut data = vec![0; size];
-    stream.read_exact(&mut data).map_err(err)?;
+    read_exact_retry(stream, &mut data).map_err(err)?;
     serde_json::from_slice(&data).map(Some).map_err(err)
 }
 // Persistent elevated helper for TUN mode. It is started (and the admin
@@ -358,10 +421,14 @@ fn ensure_helper() -> Result<()> {
             }
         }
         if let Ok((mut conn, _)) = listener.accept() {
+            // Accepted sockets inherit the listener nonblocking mode on
+            // Windows; without this the first frame read fails instantly
+            // with WSAEWOULDBLOCK (os error 10035).
+            let _ = conn.set_nonblocking(false);
             conn.set_read_timeout(Some(Duration::from_secs(1)))
                 .map_err(err)?;
             let mut challenge = [0; 64];
-            if conn.read_exact(&mut challenge).is_ok() && challenge == key.as_bytes() {
+            if read_exact_retry(&mut conn, &mut challenge).is_ok() && challenge == key.as_bytes() {
                 break conn;
             }
         }
@@ -521,20 +588,24 @@ impl Session {
                     }
                 }
                 if let Ok((mut conn, _)) = listener.accept() {
+                    // Accepted sockets inherit the listener nonblocking mode on
+                    // Windows; without this the first frame read fails instantly
+                    // with WSAEWOULDBLOCK (os error 10035).
+                    let _ = conn.set_nonblocking(false);
                     conn.set_read_timeout(Some(Duration::from_secs(1)))
                         .map_err(err)?;
                     let mut challenge = [0; 64];
-                    if conn.read_exact(&mut challenge).is_ok() && challenge == key.as_bytes() {
+                    if read_exact_retry(&mut conn, &mut challenge).is_ok()
+                        && challenge == key.as_bytes()
+                    {
                         break conn;
                     }
                 }
                 thread::sleep(Duration::from_millis(35))
             };
             let bytes = serde_json::to_vec(&(req, port, api, &secret, probe)).map_err(err)?;
-            stream
-                .write_all(&(bytes.len() as u32).to_be_bytes())
-                .map_err(err)?;
-            stream.write_all(&bytes).map_err(err)?;
+            write_all_retry(&mut stream, &(bytes.len() as u32).to_be_bytes()).map_err(err)?;
+            write_all_retry(&mut stream, &bytes).map_err(err)?;
             stream.set_nonblocking(true).map_err(err)?;
             (Some(stream), helper)
         };
