@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   LayoutGrid,
   Globe2,
@@ -120,6 +121,13 @@ function App() {
     checking = useRef(false),
     action = useRef<() => void>(() => {}),
     started = useRef(false);
+  // Keep the native (Windows) title bar in sync with the app theme.
+  useEffect(() => {
+    if (!preview)
+      getCurrentWindow()
+        .setTheme(s.theme === "light" ? "light" : "dark")
+        .catch(() => {});
+  }, [s.theme]);
   const visible = list.filter(
     (n) =>
       (!group || d.sources.find((x) => x.id === group)?.nodes.includes(n)) &&
