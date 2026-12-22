@@ -377,6 +377,7 @@
   "Android revoked VPN access.": "اندروید دسترسی VPN را لغو کرد.",
   "CPU architecture": "معماری پردازنده",
   "Changing the URL keeps saved servers until the next refresh.": "تغییر آدرس، سرورهای ذخیره‌شده را تا به‌روزرسانی بعدی نگه می‌دارد.",
+  "Open": "باز کردن",
   "Exit": "خروج",
   "Exit Veloce": "خروج از ولوچه",
   "Exit Veloce completely? The connection will be disconnected.": "کاملاً از ولوچه خارج می‌شوی؟ اتصال قطع خواهد شد."
@@ -759,6 +760,7 @@
   "Android revoked VPN access.": "ألغى Android الوصول إلى VPN.",
   "CPU architecture": "بنية وحدة المعالجة",
   "Changing the URL keeps saved servers until the next refresh.": "تغيير الرابط يُبقي الخوادم المحفوظة حتى التحديث التالي.",
+  "Open": "فتح",
   "Exit": "خروج",
   "Exit Veloce": "الخروج من Veloce",
   "Exit Veloce completely? The connection will be disconnected.": "هل تريد الخروج من Veloce بالكامل؟ سيتم قطع الاتصال."
@@ -1141,6 +1143,7 @@
   "Android revoked VPN access.": "Android 已撤销 VPN 访问权限。",
   "CPU architecture": "CPU 架构",
   "Changing the URL keeps saved servers until the next refresh.": "更改链接后，已保存的服务器会保留到下次刷新。",
+  "Open": "打开",
   "Exit": "退出",
   "Exit Veloce": "退出 Veloce",
   "Exit Veloce completely? The connection will be disconnected.": "完全退出 Veloce？连接将断开。"
@@ -1523,6 +1526,7 @@
   "Android revoked VPN access.": "Android отозвал доступ к VPN.",
   "CPU architecture": "Архитектура процессора",
   "Changing the URL keeps saved servers until the next refresh.": "Изменение URL сохраняет серверы до следующего обновления.",
+  "Open": "Открыть",
   "Exit": "Выход",
   "Exit Veloce": "Выйти из Veloce",
   "Exit Veloce completely? The connection will be disconnected.": "Полностью выйти из Veloce? Соединение будет разорвано."
@@ -1905,6 +1909,7 @@
   "Android revoked VPN access.": "Android hat den VPN-Zugriff widerrufen.",
   "CPU architecture": "CPU-Architektur",
   "Changing the URL keeps saved servers until the next refresh.": "Das Ändern der URL behält gespeicherte Server bis zur nächsten Aktualisierung.",
+  "Open": "Öffnen",
   "Exit": "Beenden",
   "Exit Veloce": "Veloce beenden",
   "Exit Veloce completely? The connection will be disconnected.": "Veloce vollständig beenden? Die Verbindung wird getrennt."
@@ -2287,6 +2292,7 @@
   "Android revoked VPN access.": "Android VPN erişimini iptal etti.",
   "CPU architecture": "CPU mimarisi",
   "Changing the URL keeps saved servers until the next refresh.": "URL'yi değiştirmek, kayıtlı sunucuları sonraki yenilemeye kadar korur.",
+  "Open": "Aç",
   "Exit": "Çıkış",
   "Exit Veloce": "Veloce'dan çık",
   "Exit Veloce completely? The connection will be disconnected.": "Veloce'dan tamamen çıkılsın mı? Bağlantı kesilecek."

@@ -129,6 +129,16 @@ function App() {
         .setTheme(s.theme === "light" ? "light" : "dark")
         .catch(() => {});
   }, [s.theme]);
+  // Keep the tray menu in sync: Disconnect while connected, Connect
+  // otherwise, in the selected language.
+  useEffect(() => {
+    if (!preview)
+      invoke("tray_labels", {
+        open: t("Open"),
+        toggle: t(online || held ? "Disconnect" : "Connect"),
+        exit: t("Exit"),
+      }).catch(() => {});
+  }, [online, held, s.lang]);
   const visible = list.filter(
     (n) =>
       (!group || d.sources.find((x) => x.id === group)?.nodes.includes(n)) &&

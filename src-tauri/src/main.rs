@@ -117,6 +117,19 @@ fn stop(app: &App) -> Result<()> {
 fn quit(app: tauri::AppHandle) {
     app.exit(0);
 }
+// Tray menu items kept so their labels can follow the connection state
+// and the selected language.
+struct TrayItems {
+    open: tauri::menu::MenuItem<tauri::Wry>,
+    toggle: tauri::menu::MenuItem<tauri::Wry>,
+    quit: tauri::menu::MenuItem<tauri::Wry>,
+}
+#[tauri::command]
+fn tray_labels(items: State<'_, TrayItems>, open: String, toggle: String, exit: String) {
+    let _ = items.open.set_text(open);
+    let _ = items.toggle.set_text(toggle);
+    let _ = items.quit.set_text(exit);
+}
 #[tauri::command]
 async fn disconnect(state: State<'_, Shared>) -> Result<()> {
     let app = state.inner().clone();
@@ -297,15 +310,23 @@ fn main() {
                 portable,
             }));
             use tauri::{
-                menu::MenuBuilder,
+                menu::{MenuBuilder, MenuItemBuilder},
                 tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
             };
+            let items = TrayItems {
+                open: MenuItemBuilder::with_id("open", "Open").build(app)?,
+                // Starts disconnected; the frontend switches this label to
+                // Disconnect while connected (see tray_labels).
+                toggle: MenuItemBuilder::with_id("toggle", "Connect").build(app)?,
+                quit: MenuItemBuilder::with_id("quit", "Exit").build(app)?,
+            };
             let menu = MenuBuilder::new(app)
-                .text("open", "Open")
-                .text("toggle", "Connect / Disconnect")
+                .item(&items.open)
+                .item(&items.toggle)
                 .separator()
-                .text("quit", "Exit")
+                .item(&items.quit)
                 .build()?;
+            app.manage(items);
             let _tray = TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("Veloce")
@@ -343,6 +364,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             quit,
+            tray_labels,
             load,
             save,
             connect,
