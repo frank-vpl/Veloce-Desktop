@@ -34,6 +34,7 @@ No separate Hiddify installation is needed; release packages include the core.
 ## Features
 
 - **Embedded Hiddify core v6.1.1** — downloaded and SHA-256-verified at build time, shipped in packages
+- **Aether WARP profiles** — Add profile → Aether: connect through Cloudflare WARP with no server or config file; the bundled [Aether core](https://github.com/CluvexStudio/Aether) v2.5.0 (AGPL-3.0) registers a free identity and scans for a gateway (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), editable any time from the pencil on its server row
 - **Subscriptions & import** — subscription URL, share links, local text file, QR image, sing-box JSON; `Ctrl/Cmd+N` opens import
 - **Manual servers** — full form covering 15 outbound and 7 endpoint types (see [Protocols](#protocols))
 - **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings
@@ -52,6 +53,7 @@ No separate Hiddify installation is needed; release packages include the core.
 | --- | --- |
 | Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | VPN endpoints | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Bundled core | Aether (Cloudflare WARP) |
 | Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Security | TLS · REALITY · uTLS fingerprinting |
 
@@ -102,9 +104,9 @@ python3 scripts/core.py   # Windows: python scripts/core.py
 npm run tauri dev
 ```
 
-`scripts/core.py` downloads Hiddify's matching shared library and checks the published archive
-digest before extracting only the expected files. For an offline build, supply the original
-tarball as `VELOCE_CORE_TAR`. Running Vite alone does not provide the native bridge.
+`scripts/core.py` downloads Hiddify's matching shared library and the Aether core binary and
+checks the published archive digests before extracting only the expected files. For an offline
+build, supply the original tarballs as `VELOCE_CORE_TAR` and `VELOCE_AETHER_ARCHIVE`. Running Vite alone does not provide the native bridge.
 
 ```sh
 npm test

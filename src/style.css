@@ -734,6 +734,11 @@ footer button,
 .server.active + .server:before {
   visibility: hidden;
 }
+.server.editable {
+  grid-template-columns:
+    minmax(0, 1fr) minmax(106px, 21%) minmax(90px, 18%)
+    36px 36px;
+}
 .server.active {
   background: var(--shade);
   border-color: color-mix(in srgb, var(--accent), transparent 76%);
@@ -1318,6 +1323,9 @@ footer {
     grid-template-columns: minmax(0, 1fr) 70px 32px;
     padding: 0 6px;
     gap: 4px;
+  }
+  .server.editable {
+    grid-template-columns: minmax(0, 1fr) 70px 32px 32px;
   }
   .type {
     display: none;

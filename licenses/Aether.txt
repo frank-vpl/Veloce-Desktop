@@ -1,0 +1,26 @@
+Aether Core
+===========
+
+Veloce Desktop bundles the Aether core as a separate, unmodified
+executable (`resources/aether` / `resources/aether.exe`) and runs it
+as a child process when an Aether profile is selected. Aether is a
+Cloudflare WARP client: it registers a free WARP identity, scans for a
+reachable gateway and serves a local SOCKS5 proxy.
+
+  Project:        Aether by CluvexStudio
+  Version:        v2.5.0
+  License:        GNU Affero General Public License v3.0 (AGPL-3.0)
+  Source code:    https://github.com/CluvexStudio/Aether/tree/v2.5.0
+  Release:        https://github.com/CluvexStudio/Aether/releases/tag/v2.5.0
+  License text:   AGPL-3.0-Aether.txt (in this folder)
+
+The corresponding source code for the bundled binary is the upstream
+repository at the v2.5.0 tag above; Veloce Desktop does not modify
+Aether. At build time `scripts/core.py` downloads the official
+release archive for the target platform, verifies its published
+SHA-256 digest, and extracts only the `aether` executable plus its
+license notices (shipped in `resources/aether-licenses/`, including
+the third-party notices for Aether's own dependencies).
+
+Aether is not affiliated with Cloudflare. WARP is a Cloudflare
+service; using it is subject to Cloudflare's terms.

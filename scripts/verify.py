@@ -62,7 +62,12 @@ for name, magic in expected.items():
 with zipfile.ZipFile(root / "Veloce-windows-portable.zip") as archive:
     verify(archive.testzip() is None, "damaged portable ZIP")
     verify("portable.flag" in archive.namelist(), "no portable marker")
-    for name in ["Veloce.exe", "resources/hiddify-core.dll", "resources/libcronet.dll"]:
+    for name in [
+        "Veloce.exe",
+        "resources/hiddify-core.dll",
+        "resources/libcronet.dll",
+        "resources/aether.exe",
+    ]:
         with archive.open(name) as f:
             pe(f)
     verify(
@@ -70,8 +75,20 @@ with zipfile.ZipFile(root / "Veloce-windows-portable.zip") as archive:
         == "075ddce5084024402ad11588585a989e7e063595f737f9871985edd207110fd5",
         "Windows core",
     )
+    verify(
+        archive.getinfo("resources/aether.exe").file_size > 10_000_000,
+        "Windows Aether core size",
+    )
+    verify(
+        "resources/aether-licenses/aether-LICENSE.txt" in archive.namelist(),
+        "Aether license notices",
+    )
 with tarfile.open(root / "Veloce-linux.tar.gz") as archive:
-    for name in ["Veloce/AppRun", "Veloce/usr/bin/veloce"]:
+    for name in [
+        "Veloce/AppRun",
+        "Veloce/usr/bin/veloce",
+        "Veloce/usr/lib/veloce/resources/aether",
+    ]:
         verify(archive.getmember(name).mode & 0o111, name)
     f = archive.extractfile("Veloce/usr/lib/veloce/resources/hiddify-core.so")
     verify(
@@ -79,6 +96,8 @@ with tarfile.open(root / "Veloce-linux.tar.gz") as archive:
         == "943abcefa97b0bda215a3253ded43f58f217f74ef617d7d098c901e9fdbec7f7",
         "Linux core",
     )
+    aether = archive.extractfile("Veloce/usr/lib/veloce/resources/aether")
+    verify(aether.read(4) == b"\x7fELF", "Linux Aether core")
 if not local:
     with zipfile.ZipFile(root / "Veloce-macos-universal.zip") as archive:
         verify(
@@ -91,7 +110,11 @@ if not local:
             if n.startswith("Veloce.app/Contents/MacOS/")
             and n.lower().endswith("/veloce")
         )
-        for n in [binary, "Veloce.app/Contents/Resources/resources/hiddify-core.dylib"]:
+        for n in [
+            binary,
+            "Veloce.app/Contents/Resources/resources/hiddify-core.dylib",
+            "Veloce.app/Contents/Resources/resources/aether",
+        ]:
             with archive.open(n) as f:
                 universal(f.read(96))
 print("Passed all package checks")

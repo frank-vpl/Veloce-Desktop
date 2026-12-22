@@ -1,10 +1,19 @@
-"""Install only verified shared libraries from Veloce Android's pinned core."""
+"""Install only verified cores: Hiddify (shared library) and Aether.
+
+Both are pinned to an exact upstream release and verified against the
+archive SHA-256 published with that release before anything is
+extracted. Aether (CluvexStudio/Aether, AGPL-3.0) ships as a separate
+bundled binary; only the `aether` executable and its license notices
+are installed — the Tor/Psiphon helpers in the archive are not used.
+"""
 
 import hashlib
 import os
 import platform
 import shutil
+import subprocess
 import tarfile
+import zipfile
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -58,6 +67,100 @@ def install(root, system):
 
 
 if __name__ == "__main__":
-    install(
-        Path(__file__).resolve().parents[1] / "src-tauri/resources", platform.system()
+    resources = Path(__file__).resolve().parents[1] / "src-tauri/resources"
+    install(resources, platform.system())
+    install_aether(resources, platform.system())
+
+
+AETHER_VERSION = "v2.5.0"
+# system -> [(archive, sha256, member)] ; macOS merges both arches.
+AETHER_ASSETS = {
+    "Windows": [
+        (
+            "aether-windows-x86_64.zip",
+            "5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e",
+            "aether.exe",
+        )
+    ],
+    "Linux": [
+        (
+            "aether-linux-x86_64.tar.gz",
+            "9568f2a608bc8807edd8e9730199905748b45cf4751d460570fa99045db74ca3",
+            "aether",
+        )
+    ],
+    "Darwin": [
+        (
+            "aether-macos-arm64.tar.gz",
+            "5fc34b2d784584434363870ed80532a73c075f9cb8408613cf664ebf42816158",
+            "aether",
+        ),
+        (
+            "aether-macos-x86_64.tar.gz",
+            "0658c11e825fa57c08476575c26ac6b8b612f9e122e863ff79dc4351796b69a4",
+            "aether",
+        ),
+    ],
+}
+AETHER_NOTICES = ["LICENSES/aether-LICENSE.txt", "LICENSES/THIRD-PARTY-NOTICES.txt"]
+
+
+def obtain_aether(archive, dest):
+    url = (
+        "https://github.com/CluvexStudio/Aether/releases/download/"
+        f"{AETHER_VERSION}/{archive}"
     )
+    with urllib.request.urlopen(url, timeout=300) as src, dest.open("wb") as out:
+        shutil.copyfileobj(src, out)
+
+
+def extract_member(archive_path, member):
+    if archive_path.suffix == ".zip":
+        with zipfile.ZipFile(archive_path) as archive:
+            return archive.read(member)
+    with tarfile.open(archive_path, "r:gz") as archive:
+        (item,) = [m for m in archive if m.isfile() and m.name == member]
+        return archive.extractfile(item).read()
+
+
+def install_aether(root, system):
+    assets = AETHER_ASSETS[system]
+    root.mkdir(parents=True, exist_ok=True)
+    notices = root / "aether-licenses"
+    notices.mkdir(exist_ok=True)
+    binaries = []
+    with tempfile.TemporaryDirectory() as t:
+        for index, (archive, digest, member) in enumerate(assets):
+            path = Path(t) / archive
+            override = os.getenv("VELOCE_AETHER_ARCHIVE")
+            if override and len(assets) == 1:
+                path = Path(override)
+            else:
+                obtain_aether(archive, path)
+            with path.open("rb") as f:
+                if hashlib.file_digest(f, "sha256").hexdigest() != digest:
+                    raise ValueError(f"Aether archive checksum mismatch: {archive}")
+            binary = Path(t) / f"aether-{index}"
+            binary.write_bytes(extract_member(path, member))
+            binary.chmod(0o755)
+            binaries.append(binary)
+            if index == 0:
+                for notice in AETHER_NOTICES:
+                    (notices / Path(notice).name).write_bytes(
+                        extract_member(path, notice)
+                    )
+        dest = root / ("aether.exe" if system == "Windows" else "aether")
+        if len(binaries) > 1:
+            # Universal macOS binary, ad-hoc signed like the app itself.
+            subprocess.run(
+                ["lipo", "-create", *map(str, binaries), "-output", str(dest)],
+                check=True,
+            )
+            dest.chmod(0o755)
+            subprocess.run(
+                ["codesign", "--force", "--sign", "-", str(dest)], check=True
+            )
+        else:
+            shutil.copyfile(binaries[0], dest)
+            dest.chmod(0o755)
+    print("Installed", dest.name, AETHER_VERSION)

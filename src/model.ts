@@ -88,6 +88,10 @@ export const supported = [
   "sudoku",
   "mieru",
   "shadowquic",
+  // Aether is not a sing-box outbound: the desktop app runs the bundled
+  // Aether core (Cloudflare WARP) itself and points sing-box at its local
+  // SOCKS5 listener. It rides along in profiles like any other node.
+  "aether",
   ...endpoints,
 ];
 export const protocols: Record<string, string> = {
@@ -98,6 +102,7 @@ export const protocols: Record<string, string> = {
   anytls: "AnyTLS",
   trojan: "Trojan",
   shadowtls: "ShadowTLS",
+  aether: "Aether",
 };
 export const protocol = (type: string) =>
   protocols[type] || type.replace("-client", "").toUpperCase();
@@ -436,7 +441,10 @@ export function unpack(cfg: Obj, sourceId: string): Server[] {
       raw.type,
       raw.server,
       raw.server_port,
-      name,
+      // Aether profiles carry a stable id so renaming or editing the
+      // settings keeps the node (and the selection) instead of
+      // silently becoming a different server.
+      raw.type === "aether" ? raw.aether_id || name : name,
       raw.peers?.[0]?.address,
     ]);
     let hash = 2166136261;
@@ -537,3 +545,161 @@ export const clock = (num: number) =>
   [Math.floor(num / 3600), Math.floor(num / 60) % 60, num % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
+
+// ---- Aether (bundled Cloudflare WARP core) ----
+// A named profile with no server or config file: Aether registers a free
+// WARP identity itself, scans for a reachable Cloudflare gateway and
+// serves SOCKS5 on loopback; the Rust side spawns it and rewrites the
+// node to a plain socks outbound. Settings mirror the upstream CLI
+// (CluvexStudio/Aether v2.5.0, aether/src/cli.rs) and are re-validated
+// in Rust before any of them reaches the command line.
+export interface AetherSettings {
+  protocol: string; // masque | wg | gool | gool-classic | mim
+  scan: string; // turbo | balanced | thorough | verified | ironclad
+  ip: string; // v4 | v6 | both
+  transport: string; // h3 | h2 (MASQUE-family protocols)
+  noize: string; // "" (upstream default) | off | light | firewall | balanced | gfw | aggressive
+  ech: boolean;
+  fragment: boolean;
+  peer: string; // "" = auto scan; ip:port (outer,inner for gool-classic/mim)
+  exitLoc: string; // "" | DE,SE | !IR,AZ
+  nat64: string; // gool only: auto | off | NL,GB | /96 prefix
+  dns: string; // resolvers inside the tunnel, comma separated IPs
+  keepalive: number; // WireGuard persistent keepalive seconds
+}
+export const aetherDefaults: AetherSettings = {
+  protocol: "masque",
+  scan: "balanced",
+  ip: "v4",
+  transport: "h3",
+  noize: "",
+  ech: false,
+  fragment: false,
+  peer: "",
+  exitLoc: "",
+  nat64: "auto",
+  dns: "",
+  keepalive: 5,
+};
+const aetherIp = (v: string) =>
+  (/^\d{1,3}(\.\d{1,3}){3}$/.test(v) &&
+    v.split(".").every((x) => Number(x) <= 255)) ||
+  (/^[0-9a-f:]+$/i.test(v) && v.includes(":"));
+// Returns a translated-message key, or "" when the settings are valid.
+export function aetherError(a: AetherSettings): string {
+  if (!["masque", "wg", "gool", "gool-classic", "mim"].includes(a.protocol))
+    return "Invalid Aether protocol";
+  if (
+    !["turbo", "balanced", "thorough", "verified", "ironclad"].includes(a.scan)
+  )
+    return "Invalid Aether scan mode";
+  if (!["v4", "v6", "both"].includes(a.ip)) return "Invalid Aether IP version";
+  if (!["h3", "h2"].includes(a.transport)) return "Invalid Aether transport";
+  if (
+    !["", "off", "light", "firewall", "balanced", "gfw", "aggressive"].includes(
+      a.noize,
+    )
+  )
+    return "Invalid Aether obfuscation";
+  const peer = a.peer.trim();
+  if (peer) {
+    const hops = peer.split(",").map((x) => x.trim());
+    const pair = ["gool-classic", "mim"].includes(a.protocol);
+    if (hops.length > (pair ? 2 : 1)) return "Invalid Aether peer";
+    for (const hop of hops) {
+      const m = hop.match(/^(?:\[([^\]]+)\]|([^:]+)):(\d{1,5})$/);
+      if (
+        !m ||
+        !aetherIp(m[1] || m[2]) ||
+        Number(m[3]) < 1 ||
+        Number(m[3]) > 65535
+      )
+        return "Invalid Aether peer";
+    }
+    if (hops.length === 2 && hops[0] === hops[1]) return "Invalid Aether peer";
+  }
+  const exit = a.exitLoc.trim().toUpperCase();
+  if (exit && !/^!?[A-Z]{2}(,[A-Z]{2})*$/.test(exit))
+    return "Invalid Aether exit location";
+  const nat = a.nat64.trim();
+  if (
+    nat &&
+    !/^(auto|off)$/i.test(nat) &&
+    !/^[A-Za-z]{2}(,[A-Za-z]{2})*$/.test(nat) &&
+    !/^[0-9a-f:]+\/96$/i.test(nat)
+  )
+    return "Invalid Aether NAT64";
+  const dns = a.dns.trim();
+  if (
+    dns &&
+    !dns
+      .split(",")
+      .map((x) => x.trim())
+      .every((x) => x && aetherIp(x))
+  )
+    return "Invalid Aether DNS";
+  if (!Number.isInteger(a.keepalive) || a.keepalive < 0 || a.keepalive > 3600)
+    return "Invalid Aether keepalive";
+  return "";
+}
+export function aetherSettings(raw: Obj): AetherSettings {
+  const a = raw?.aether || {};
+  return {
+    ...aetherDefaults,
+    ...Object.fromEntries(
+      Object.entries(a).filter(([k]) => k in aetherDefaults),
+    ),
+  };
+}
+export function aetherRaw(
+  name: string,
+  settings: AetherSettings,
+  id = "",
+): Obj {
+  const clean = (v: string) => v.trim();
+  return {
+    type: "aether",
+    tag:
+      name
+        .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+        .trim()
+        .slice(0, 60) || "Aether",
+    ...(id ? { aether_id: id } : {}),
+    aether: {
+      ...settings,
+      peer: clean(settings.peer),
+      exitLoc: clean(settings.exitLoc).toUpperCase(),
+      nat64: clean(settings.nat64) || "auto",
+      dns: clean(settings.dns),
+    },
+  };
+}
+// Native Aether JSON (an exported/shared Aether profile) is kept local,
+// like native WireGuard JSON: the core parser knows nothing about it.
+export function nativeAether(raw: string): Obj | null {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw.trim());
+  } catch {
+    return null;
+  }
+  const entries = Array.isArray(parsed)
+    ? parsed
+    : parsed?.type === "aether"
+      ? [parsed]
+      : Array.isArray(parsed?.outbounds) && !(parsed.endpoints?.length > 0)
+        ? parsed.outbounds
+        : null;
+  if (
+    !entries?.length ||
+    !entries.every(
+      (e: Obj) =>
+        e?.type === "aether" &&
+        e.aether &&
+        typeof e.aether === "object" &&
+        !aetherError(aetherSettings(e)),
+    )
+  )
+    return null;
+  return { outbounds: entries };
+}

@@ -43,12 +43,15 @@ def docs(path):
 
 def core(dst, system):
     files(src / "resources/geo", dst / "geo")
+    files(resource / "aether-licenses", dst / "aether-licenses")
     for f in (
-        ["hiddify-core.dll", "libcronet.dll"]
+        ["hiddify-core.dll", "libcronet.dll", "aether.exe"]
         if system == "win"
-        else ["hiddify-core.so"]
+        else ["hiddify-core.so", "aether"]
     ):
         copy(resource / f, dst / f)
+        if f == "aether":
+            (dst / f).chmod(0o755)
 
 
 def windows(stage):
@@ -187,6 +190,7 @@ def macos(temp):
     dest = app / "Contents/Resources"
     docs(dest)
     lib = dest / "resources/hiddify-core.dylib"
+    aether = dest / "resources/aether"
     binary = (
         app
         / "Contents/MacOS"
@@ -194,7 +198,7 @@ def macos(temp):
             "CFBundleExecutable"
         ]
     )
-    for f in [lib, binary]:
+    for f in [lib, aether, binary]:
         run("lipo", f, "-verify_arch", "arm64", "x86_64")
         run("codesign", "--force", "--sign", "-", f)
     run("codesign", "--force", "--sign", "-", app)

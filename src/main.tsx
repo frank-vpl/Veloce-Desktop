@@ -103,7 +103,8 @@ function App() {
     [data, setData] = useState(emptyStats),
     [testing, testingNow] = useState(false),
     [delays, measure] = useState<Record<string, number>>({}),
-    [refreshing, updating] = useState(false);
+    [refreshing, updating] = useState(false),
+    [connecting, connectingType] = useState("");
   const [filter, search] = useState(""),
     [stars, star] = useState(false),
     [sorted, sort] = useState(false),
@@ -268,6 +269,8 @@ function App() {
       !down &&
       n &&
       !preview &&
+      // Aether is absent on purpose: its SOCKS5 hop is loopback-only
+      // inside an encrypted WARP tunnel, not a plain proxy server.
       ["socks", "http", "vless", "trojan"].includes(n.raw.type) &&
       !n.raw.tls?.enabled &&
       !window.confirm(
@@ -278,6 +281,7 @@ function App() {
     )
       return;
     wait(true);
+    connectingType(down ? "" : n?.raw.type || "");
     try {
       if (preview) await new Promise((r) => setTimeout(r, 400));
       else if (down) await invoke("disconnect");
@@ -298,6 +302,7 @@ function App() {
       fail(e);
     } finally {
       wait(false);
+      connectingType("");
     }
   }
   action.current = () => {
@@ -532,9 +537,11 @@ function App() {
     );
   const status = t(
     busy
-      ? online
-        ? "Disconnecting"
-        : "Connecting"
+      ? connecting === "aether"
+        ? "Aether is scanning for a gateway…"
+        : online
+          ? "Disconnecting"
+          : "Connecting"
       : held
         ? "Release proxy"
         : online
@@ -571,7 +578,14 @@ function App() {
       sel = d.selected === n.id,
       delay = delays[n.id];
     return (
-      <div key={n.id} className={"server " + (sel ? "active" : "")}>
+      <div
+        key={n.id}
+        className={
+          "server " +
+          (sel ? "active " : "") +
+          (n.raw.type === "aether" ? "editable" : "")
+        }
+      >
         <button
           className="serverName"
           disabled={busy}
@@ -610,6 +624,17 @@ function App() {
                 ? t("Test failed")
                 : t("Test")}
         </button>
+        {n.raw.type === "aether" && (
+          <button
+            title={t("Edit Aether settings")}
+            aria-label={t("Edit Aether settings")}
+            className="icon"
+            disabled={busy}
+            onClick={() => open(d.sources.find((x) => x.nodes.includes(n)))}
+          >
+            <Pencil size={16} />
+          </button>
+        )}
         <button
           title={t(fav ? "Unfavorite" : "Favorite")}
           className={"icon " + (fav ? "fav" : "")}

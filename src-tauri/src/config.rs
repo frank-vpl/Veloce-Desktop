@@ -11,6 +11,12 @@ use std::{
 pub struct Request {
     pub node: V,
     pub settings: V,
+    // Set by the main process after it spawns the bundled Aether core:
+    // the loopback SOCKS5 port sing-box should dial. Never sent by the
+    // frontend; the elevated TUN helper only receives the finished
+    // port, Aether itself always runs unelevated.
+    #[serde(default)]
+    pub aether_port: Option<u16>,
 }
 pub fn lan() -> Option<String> {
     let sock = UdpSocket::bind("0.0.0.0:0").ok()?;
@@ -149,7 +155,22 @@ pub fn build(
         .as_str()
         .ok_or("Missing outbound")?
         .to_owned();
-    if !proxy_kind(&kind) {
+    if kind == "aether" {
+        // Validate the profile again here: the helper/supervisor that
+        // builds this config must not trust the request blindly.
+        crate::aether::Settings::parse(n)?;
+        let port = req
+            .aether_port
+            .filter(|p| *p != 0)
+            .ok_or("Aether core is not running")?;
+        selected = json!({
+            "type": "socks",
+            "tag": "v-selected",
+            "server": "127.0.0.1",
+            "server_port": port,
+            "version": "5",
+        });
+    } else if !proxy_kind(&kind) {
         return Err("Unsupported proxy type".into());
     }
     selected["tag"] = json!("v-selected");
@@ -175,7 +196,7 @@ pub fn build(
     }
     let mut out = vec![json!({"type":"direct","tag":"v-direct"})];
     let mut ep = vec![];
-    if n["endpoint"] == true {
+    if n["endpoint"] == true && kind != "aether" {
         ep.push(selected)
     } else {
         out.push(selected)
@@ -258,6 +279,16 @@ pub fn build(
         json!({"action":"sniff"}),
         json!({"protocol":"dns","action":"hijack-dns"}),
     ];
+    if tun && kind == "aether" {
+        // Critical loop guard, before sniff/hijack-dns and every other
+        // rule: Aether's own gateway traffic must leave directly, or
+        // the TUN would capture it and feed it back into the tunnel
+        // Aether itself provides.
+        rules.insert(
+            0,
+            json!({"process_name":["aether","aether.exe"],"outbound":"v-direct"}),
+        );
+    }
     let mut dr = vec![];
     let mut sets = vec![];
     if !probe {
@@ -324,8 +355,11 @@ pub fn build(
     "experimental":{"clash_api":{"external_controller":format!("127.0.0.1:{api}"),"secret":secret}}
     });
     if (s["strategy"] == "ipv4_only" || s["strategy"] == "ipv6_only") && tun {
+        // Keep the Aether process rule first so its gateway traffic
+        // is never rejected by the IP-version guard either.
+        let at = usize::from(tun && kind == "aether");
         cfg["route"]["rules"].as_array_mut().unwrap().insert(
-            0,
+            at,
             json!({"ip_version":if s["strategy"]=="ipv4_only" {6}else{4},"action":"reject"}),
         );
     }
@@ -338,6 +372,7 @@ mod tests {
         Request {
             settings: json!({"mode":"tun","dns":"https://dns.example/dns-query","stack":"mixed","bootstrap":"1.1.1.1","mtu":1500,"strategy":"prefer_ipv6","apps":"only","processes":"foo.exe, bar","regional":"custom","region":"ir","geoIp":true,"geoSite":false,"fakeDns":true,"mux":"off","fragment":"off","noCache":false,"log":"warn"}),
             node: json!({"raw":{"type":"socks","tag":"foo","server":"127.0.0.1","server_port":9889}}),
+            aether_port: None,
         }
     }
     #[test]
@@ -374,6 +409,40 @@ mod tests {
         assert_eq!(remote["server"], "10.2.0.1");
         assert_eq!(remote["detour"], "v-selected");
         r.node["raw"]["dns"] = json!(["not-an-ip"]);
+        assert!(build(&r, Path::new("resources"), 12334, 12335, "secret", false).is_err());
+    }
+    #[test]
+    fn aether_becomes_loopback_socks_with_tun_loop_guard() {
+        let mut r = request();
+        r.node = json!({"raw":{"type":"aether","tag":"Warp","aether":{"protocol":"masque","scan":"balanced"}}});
+        // Without a running Aether core there is nothing to dial.
+        assert!(build(&r, Path::new("resources"), 12334, 12335, "secret", false).is_err());
+        r.aether_port = Some(18199);
+        let cfg = build(&r, Path::new("resources"), 12334, 12335, "secret", false).unwrap();
+        let selected = cfg["outbounds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["tag"] == "v-selected")
+            .unwrap();
+        assert_eq!(selected["type"], "socks");
+        assert_eq!(selected["server"], "127.0.0.1");
+        assert_eq!(selected["server_port"], 18199);
+        // The process rule is first: before sniff and hijack-dns.
+        let rules = cfg["route"]["rules"].as_array().unwrap();
+        assert_eq!(rules[0]["process_name"], json!(["aether", "aether.exe"]));
+        assert_eq!(rules[0]["outbound"], "v-direct");
+        assert_eq!(rules[1]["action"], "sniff");
+        assert_eq!(rules[2]["action"], "hijack-dns");
+        // A probe never creates a TUN, so it needs no process rule.
+        let probe = build(&r, Path::new("resources"), 2345, 3456, "secret", true).unwrap();
+        assert!(probe["route"]["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|rule| rule.get("process_name").is_none()));
+        // Invalid profile settings are rejected even with a port.
+        r.node["raw"]["aether"]["protocol"] = json!("warp");
         assert!(build(&r, Path::new("resources"), 12334, 12335, "secret", false).is_err());
     }
     #[test]

@@ -20,10 +20,22 @@ shared library for the target platform, verifies the published archive digest, a
 the expected files; release packages ship that library and run it in a dedicated worker process.
 Hiddify Core is GPL-3.0 and is itself based on [sing-box](https://github.com/sagernet/sing-box).
 
+## The WARP core: Aether
+
+Aether profiles run the bundled [Aether](https://github.com/CluvexStudio/Aether) core
+**v2.5.0** by CluvexStudio — an unmodified, separate executable, downloaded and
+SHA-256-verified at build time by `scripts/core.py` and spawned as a child process.
+Aether is **AGPL-3.0**; the corresponding source is the upstream repository at the
+[v2.5.0 tag](https://github.com/CluvexStudio/Aether/tree/v2.5.0). See
+[Aether.txt](Aether.txt) and [AGPL-3.0-Aether.txt](AGPL-3.0-Aether.txt); the
+third-party notices for Aether's own dependencies ship in
+`resources/aether-licenses/` inside every package.
+
 ## Components
 
 | Component | Version | License | Upstream | Role | Local text |
 | --- | --- | --- | --- | --- | --- |
+| Aether Core | v2.5.0 | AGPL-3.0 | [CluvexStudio/Aether](https://github.com/CluvexStudio/Aether/tree/v2.5.0) | Cloudflare WARP core (separate process) | [Aether.txt](Aether.txt) |
 | Hiddify Core | v6.1.1 | GPL-3.0 | [hiddify/hiddify-core](https://github.com/hiddify/hiddify-core/tree/v6.1.1) | Proxy core (sing-box based) | [Hiddify-Core.txt](Hiddify-Core.txt) |
 | sing-box | via Hiddify Core | GPL-3.0 | [SagerNet/sing-box](https://github.com/sagernet/sing-box) | Core engine | [GPL-3.0-sing-box.txt](GPL-3.0-sing-box.txt) |
 | Region rule sets | bundled `.srs` | GPL-3.0 | [hiddify/hiddify-geo](https://github.com/hiddify/hiddify-geo/tree/rule-set) | GeoIP/GeoSite region routing | [GPL-3.0-Iran-sing-box-rules.txt](GPL-3.0-Iran-sing-box-rules.txt) |

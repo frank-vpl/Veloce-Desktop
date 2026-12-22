@@ -17,10 +17,15 @@ python3 scripts/core.py   # Windows: python scripts/core.py
 npm run tauri dev
 ```
 
-`scripts/core.py` downloads Hiddify Core v6.1.1's matching shared library from the official
-release, checks the published archive digest, and extracts only the expected files. For an
-offline build, supply the original tarball as `VELOCE_CORE_TAR`. The Rust worker loads the
-shared library in a dedicated process; no separate Hiddify installation is needed. Running Vite
+`scripts/core.py` downloads Hiddify Core v6.1.1's matching shared library and the
+Aether core v2.5.0 binary (CluvexStudio/Aether, AGPL-3.0) from their official
+releases, checks the published archive digests, and extracts only the expected
+files into `src-tauri/resources/` (gitignored). On macOS both Aether architectures
+are merged with `lipo` into a universal binary and ad-hoc signed. For an offline
+build, supply the original tarballs as `VELOCE_CORE_TAR` and `VELOCE_AETHER_ARCHIVE`
+(single-archive platforms). The Rust worker loads the Hiddify library in a dedicated
+process and spawns Aether as a child of the main process; no separate installation
+of either core is needed. Packages grow by roughly 25 MB for the Aether binary. Running Vite
 alone (`npm run dev`) does not provide the native bridge; `node scripts/preview.mjs` produces a
 standalone interface preview with simulated traffic — never enter private credentials into it.
 

@@ -4,6 +4,9 @@ src-tauri/target
 src-tauri/gen
 src-tauri/resources/hiddify-core.*
 src-tauri/resources/libcronet.dll
+src-tauri/resources/aether
+src-tauri/resources/aether.exe
+src-tauri/resources/aether-licenses/
 !src-tauri/resources/.gitkeep
 out
 *.log

@@ -23,8 +23,14 @@ import {
   normalize,
   isWireGuard,
   nativeWireGuard,
+  nativeAether,
   wireguard,
   protocol,
+  aetherDefaults,
+  aetherError,
+  aetherRaw,
+  aetherSettings,
+  type AetherSettings,
 } from "./model";
 import protocolData from "./protocols.json";
 import extra from "./fields.json";
@@ -315,6 +321,154 @@ function Manual({
     </>
   );
 }
+
+// Aether profile form: no server, link or config file — the bundled
+// Aether core registers a free Cloudflare WARP identity and scans for a
+// gateway itself. The same form adds a profile and edits an existing
+// one (the pencil on its server row), prefilled with every setting.
+function AetherForm({
+  value,
+  set,
+  t,
+}: {
+  value: AetherSettings;
+  set: (v: AetherSettings) => void;
+  t: T;
+}) {
+  const put = (k: keyof AetherSettings, v: string | number | boolean) =>
+    set({ ...value, [k]: v });
+  const select = (
+    k: keyof AetherSettings,
+    title: string,
+    options: Record<string, string>,
+    desc?: string,
+  ) => (
+    <Label title={t(title)} desc={desc ? t(desc) : ""}>
+      <select value={String(value[k])} onChange={(e) => put(k, e.target.value)}>
+        {Object.entries(options).map(([v, label]) => (
+          <option value={v} key={v}>
+            {t(label)}
+          </option>
+        ))}
+      </select>
+    </Label>
+  );
+  const text = (
+    k: keyof AetherSettings,
+    title: string,
+    placeholder: string,
+    desc?: string,
+  ) => (
+    <Label title={t(title)} desc={desc ? t(desc) : ""}>
+      <input
+        dir="ltr"
+        placeholder={placeholder}
+        value={String(value[k])}
+        onChange={(e) => put(k, e.target.value)}
+      />
+    </Label>
+  );
+  const masqueFamily = ["masque", "gool", "mim"].includes(value.protocol);
+  return (
+    <>
+      <p>
+        {t(
+          "Aether connects through Cloudflare WARP with no server or config file. It registers a free identity and finds a working gateway automatically; the first connection can take a while.",
+        )}
+      </p>
+      {select("protocol", "Aether protocol", {
+        masque: "MASQUE (recommended)",
+        wg: "WireGuard",
+        gool: "Gool · WireGuard in MASQUE",
+        "gool-classic": "Gool classic · WireGuard in WireGuard",
+        mim: "MASQUE-in-MASQUE",
+      })}
+      {select(
+        "scan",
+        "Gateway scan",
+        {
+          turbo: "Turbo · first answer",
+          balanced: "Balanced (default)",
+          thorough: "Thorough · sweep ranges",
+          verified: "Verified edges only",
+          ironclad: "Ironclad · real traffic check",
+        },
+        "How Aether searches for a reachable Cloudflare gateway.",
+      )}
+      {select("ip", "IP version", {
+        v4: "IPv4 only",
+        v6: "IPv6 only",
+        both: "IPv4 and IPv6",
+      })}
+      {masqueFamily &&
+        select("transport", "MASQUE transport", {
+          h3: "HTTP/3 · QUIC (default)",
+          h2: "HTTP/2 · TCP",
+        })}
+      {select("noize", "Obfuscation (noize)", {
+        "": "Default",
+        off: "Off",
+        light: "Light",
+        firewall: "Firewall",
+        balanced: "Balanced",
+        gfw: "GFW",
+        aggressive: "Aggressive",
+      })}
+      <Label
+        title={t("Encrypted Client Hello (ECH)")}
+        desc={t("Hide the MASQUE server name; the key is looked up over DNS.")}
+      >
+        <Switch value={value.ech} set={(v) => put("ech", v)} />
+      </Label>
+      <Label
+        title={t("Fragment ClientHello")}
+        desc={t(
+          "Split the TLS ClientHello on HTTP/2 and WARP API calls, for networks that reset it.",
+        )}
+      >
+        <Switch value={value.fragment} set={(v) => put("fragment", v)} />
+      </Label>
+      {text(
+        "peer",
+        "Manual peer (optional)",
+        "162.159.198.1:443",
+        ["gool-classic", "mim"].includes(value.protocol)
+          ? "Empty scans automatically. One peer, or outer,inner for both hops."
+          : "Empty scans automatically. A fixed ip:port skips scanning.",
+      )}
+      {text(
+        "exitLoc",
+        "Exit location (optional)",
+        "!IR  ·  DE,SE",
+        "Refuse exits outside these countries, or block listed ones with !.",
+      )}
+      {value.protocol === "gool" &&
+        text(
+          "nat64",
+          "NAT64 (Gool)",
+          "auto",
+          "auto, off, a country list such as NL,GB, or your own /96 prefix.",
+        )}
+      {text(
+        "dns",
+        "Tunnel DNS (optional)",
+        "1.1.1.1,1.0.0.1",
+        "Resolvers Aether uses inside the tunnel.",
+      )}
+      <Label title={t("WireGuard keepalive (seconds)")}>
+        <input
+          dir="ltr"
+          type="number"
+          min={0}
+          max={3600}
+          value={value.keepalive}
+          onChange={(e) => put("keepalive", Number(e.target.value))}
+        />
+      </Label>
+      <p>{t("Settings apply on reconnect.")}</p>
+    </>
+  );
+}
 export async function receive(
   text: string,
   url: boolean,
@@ -329,6 +483,8 @@ export async function receive(
     if (wg) return unpack({ endpoints: [wg] }, id);
     const native = nativeWireGuard(text);
     if (native) return unpack(native, id);
+    const aether = nativeAether(text);
+    if (aether) return unpack(aether, id);
   }
   const data = await invoke<Obj>("import_profiles", {
     text: url ? text : normalize(text, name),
@@ -350,7 +506,16 @@ export function Import({
   close: () => void;
   submit: (value: Source) => void;
 }) {
-  const [tab, go] = useState(source && !source.url ? "text" : "url");
+  const editingAether =
+    source &&
+    !source.url &&
+    source.nodes.length === 1 &&
+    source.nodes[0].raw.type === "aether"
+      ? source.nodes[0]
+      : undefined;
+  const [tab, go] = useState(
+    editingAether ? "aether" : source && !source.url ? "text" : "url",
+  );
   const [name, setName] = useState(source?.name || "");
   const [url, setURL] = useState(source?.url || link || "");
   const [text, setText] = useState(
@@ -366,6 +531,9 @@ export function Import({
           2,
         )
       : "",
+  );
+  const [aether, setAether] = useState<AetherSettings>(
+    editingAether ? aetherSettings(editingAether.raw) : aetherDefaults,
   );
   const [manual, setManual] = useState(""),
     [wg, setWG] = useState(""),
@@ -387,6 +555,23 @@ export function Import({
       const a = isUrl ? incoming(url) : null;
       if (a?.http && !allow) throw Error(t("Allow HTTP for this subscription"));
       const id = source?.id || crypto.randomUUID();
+      if (tab === "aether") {
+        const problem = aetherError(aether);
+        if (problem) throw Error(problem);
+        const raw = aetherRaw(
+          name.trim() || "Aether",
+          aether,
+          editingAether?.raw.aether_id || crypto.randomUUID(),
+        );
+        submit({
+          id,
+          name: raw.tag,
+          url: "",
+          nodes: unpack({ outbounds: [raw] }, id),
+          updated: Date.now(),
+        });
+        return;
+      }
       const nodes = await receive(
         a?.url || (tab === "manual" ? manual : tab === "wireguard" ? wg : text),
         isUrl,
@@ -468,6 +653,7 @@ export function Import({
           text: "Text",
           file: "File",
           wireguard: "WireGuard",
+          aether: "Aether",
           manual: "Manual",
         }}
         value={tab}
@@ -482,7 +668,9 @@ export function Import({
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        {isUrl ? (
+        {tab === "aether" ? (
+          <AetherForm t={t} value={aether} set={setAether} />
+        ) : isUrl ? (
           <>
             <input
               dir="ltr"
@@ -577,15 +765,16 @@ export function Import({
           onClick={submitForm}
           disabled={
             busy ||
-            !(
-              isUrl
-                ? url
-                : tab === "manual"
-                  ? manual
-                  : tab === "wireguard"
-                    ? wg
-                    : text
-            ).trim() ||
+            (tab !== "aether" &&
+              !(
+                isUrl
+                  ? url
+                  : tab === "manual"
+                    ? manual
+                    : tab === "wireguard"
+                      ? wg
+                      : text
+              ).trim()) ||
             (isUrl && http && !allow)
           }
         >
@@ -1037,6 +1226,23 @@ export function Settings({
                       {info.core ? <Check size={16} /> : t("Missing core")}
                     </span>
                   </Label>
+                  <Label
+                    title={"Aether Core " + (info.aetherVersion || "2.5.0")}
+                    desc={t("Cloudflare WARP core by CluvexStudio · AGPL-3.0")}
+                  >
+                    <span>
+                      {info.aether ? <Check size={16} /> : t("Missing core")}
+                    </span>
+                  </Label>
+                  <button
+                    className="link"
+                    onClick={() =>
+                      open("https://github.com/CluvexStudio/Aether/tree/v2.5.0")
+                    }
+                  >
+                    {t("Aether source code")}
+                    <ArrowUpRight size={16} />
+                  </button>
                   <button className="primary" onClick={updates}>
                     {t("Check updates")}
                   </button>

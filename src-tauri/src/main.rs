@@ -1,4 +1,5 @@
 #![cfg_attr(all(not(debug_assertions), windows), windows_subsystem = "windows")]
+mod aether;
 mod config;
 mod proxy;
 mod vault;
@@ -43,6 +44,10 @@ async fn load(state: State<'_, Shared>, pass: Option<String>) -> Result<Value> {
             .find(|a| a.starts_with("veloce://")));
         v["lan"] = json!(config::lan());
         v["core"] = json!(worker::root().is_ok());
+        v["aetherVersion"] = json!(aether::VERSION);
+        v["aether"] = json!(worker::root()
+            .map(|r| r.join(aether::BIN).is_file())
+            .unwrap_or(false));
         Ok(v)
     })
     .await
@@ -142,7 +147,7 @@ async fn connect(state: State<'_, Shared>, request: Request) -> Result<()> {
         let mut lock = app.session.lock().map_err(err)?;
         Proxy::restore(&app.vault.base)?;
         *lock = None;
-        let session = Session::start(&request, false)?;
+        let session = Session::start(&request, false, &app.vault.base)?;
         if session.proxy {
             Proxy::start(&app.vault.base, session.port)?;
         }
@@ -173,7 +178,7 @@ async fn stats(state: State<'_, Shared>) -> Result<Value> {
     })
     .await
 }
-fn measure(req: Request) -> Result<u64> {
+fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
     let s = &req.settings;
     let timeout = Duration::from_secs(config::number(s, "timeout", 2, 30)?);
     let raw = &req.node["raw"];
@@ -186,8 +191,16 @@ fn measure(req: Request) -> Result<u64> {
         .or_else(|| raw["peers"][0]["port"].as_u64())
         .unwrap_or(0);
     let ms = |t: Instant| t.elapsed().as_millis().max(1) as u64;
-    match s["test"].as_str() {
-        Some("tcp") | Some("icmp") => {
+    // Aether has no fixed server to ping: its delay test is always a
+    // real URL request through the tunnel it scans for, whatever test
+    // type is selected in Settings.
+    let test_kind = if aether::is_aether(&req.node) {
+        "url"
+    } else {
+        s["test"].as_str().unwrap_or("url")
+    };
+    match test_kind {
+        "tcp" | "icmp" => {
             let addr = (host, port as u16)
                 .to_socket_addrs()
                 .map_err(err)?
@@ -226,7 +239,7 @@ fn measure(req: Request) -> Result<u64> {
         }
         _ => {
             let url = checked_url(s["target"].as_str().unwrap_or(""), true)?;
-            let session = Session::start(&req, true)?;
+            let session = Session::start(&req, true, base)?;
             let client = reqwest::blocking::Client::builder()
                 .no_proxy()
                 .proxy(
@@ -262,8 +275,9 @@ fn measure(req: Request) -> Result<u64> {
     }
 }
 #[tauri::command]
-async fn probe(request: Request) -> Result<u64> {
-    blocking(move || measure(request)).await
+async fn probe(state: State<'_, Shared>, request: Request) -> Result<u64> {
+    let app = state.inner().clone();
+    blocking(move || measure(request, &app.vault.base)).await
 }
 fn location(handle: &tauri::AppHandle) -> Result<(PathBuf, bool)> {
     let exe = std::env::current_exe().map_err(err)?;

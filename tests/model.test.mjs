@@ -168,3 +168,68 @@ test("native WireGuard JSON keeps its DNS list locally", async () => {
   assert.equal(nativeWireGuard('{"type":"wireguard"}'), null);
   assert.equal(nativeWireGuard("not json"), null);
 });
+
+test("Aether profile: defaults, validation and stable identity", async () => {
+  const {
+    aetherDefaults,
+    aetherError,
+    aetherRaw,
+    aetherSettings,
+    nativeAether,
+  } = await import("../src/model.ts");
+  assert.equal(aetherError(aetherDefaults), "");
+  const raw = aetherRaw(
+    "My WARP",
+    { ...aetherDefaults, protocol: "gool", nat64: "NL,GB" },
+    "id-1",
+  );
+  assert.equal(raw.type, "aether");
+  assert.equal(raw.tag, "My WARP");
+  const nodes = unpack({ outbounds: [raw] }, "src");
+  assert.equal(nodes.length, 1);
+  assert.equal(nodes[0].name, "My WARP");
+  assert.equal(nodes[0].endpoint, false);
+  // Editing (rename + settings) keeps the node id, so the selection
+  // and favorites survive a save from the pencil form.
+  const edited = aetherRaw(
+    "Renamed",
+    { ...aetherSettings(raw), scan: "turbo" },
+    "id-1",
+  );
+  assert.equal(unpack({ outbounds: [edited] }, "src")[0].id, nodes[0].id);
+  assert.equal(aetherSettings(edited).scan, "turbo");
+  assert.equal(aetherSettings(edited).nat64, "NL,GB");
+  // Exported JSON re-imports locally, never through the core parser.
+  assert.deepEqual(nativeAether(JSON.stringify({ outbounds: [raw] })), {
+    outbounds: [raw],
+  });
+  assert.equal(nativeAether('{"type":"vless"}'), null);
+  assert.equal(
+    nativeAether(JSON.stringify({ ...raw, aether: { protocol: "warp" } })),
+    null,
+  );
+  for (const bad of [
+    { protocol: "warp" },
+    { scan: "fast" },
+    { peer: "example.com:443" },
+    { peer: "1.2.3.4:443,5.6.7.8:443" },
+    { protocol: "mim", peer: "1.2.3.4:443,1.2.3.4:443" },
+    { exitLoc: "IRAN" },
+    { nat64: "example.com" },
+    { dns: "dns.example" },
+    { keepalive: 99999 },
+  ])
+    assert.notEqual(
+      aetherError({ ...aetherDefaults, ...bad }),
+      "",
+      JSON.stringify(bad),
+    );
+  assert.equal(
+    aetherError({
+      ...aetherDefaults,
+      protocol: "gool-classic",
+      peer: "1.2.3.4:2408,5.6.7.8:2408",
+    }),
+    "",
+  );
+});

@@ -77,6 +77,10 @@ fn engine(args: &[String]) -> Result<()> {
 }
 pub fn dispatch() {
     let args = env::args().skip(1).collect::<Vec<_>>();
+    #[cfg(unix)]
+    if crate::aether::watchdog(&args) {
+        process::exit(0);
+    }
     let r = match args.first().map(String::as_str) {
         Some("--parse") if args.len() == 2 => {
             engine(&["veloce".into(), "parse".into(), args[1].clone()])
@@ -504,6 +508,10 @@ pub struct Session {
     pub started: Instant,
     pub hold: bool,
     pub proxy: bool,
+    // The bundled Aether core when the selected profile is Aether.
+    // Owned here so disconnect, server switch and app exit all drop
+    // (and therefore kill) it with the session.
+    aether: Option<crate::aether::Aether>,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -530,7 +538,9 @@ fn bind() -> Result<TcpListener> {
     TcpListener::bind(("127.0.0.1", 0)).map_err(err)
 }
 impl Session {
-    pub fn start(req: &Request, probe: bool) -> Result<Self> {
+    pub fn start(req: &Request, probe: bool, base: &Path) -> Result<Self> {
+        let mut owned = req.clone();
+        let req = &mut owned;
         let tun = !probe && req.settings["mode"] == "tun";
         let port_socket = if probe {
             bind()?
@@ -544,16 +554,43 @@ impl Session {
         let api = bind()?.local_addr().map_err(err)?.port();
         let port = port_socket.local_addr().map_err(err)?.port();
         let secret = format!("{:032x}", rand::thread_rng().gen::<u128>());
-        config::build(req, &root()?, port, api, &secret, probe)?;
+        let root = root()?;
+        // Validate everything up front (with a placeholder Aether
+        // port) so a bad profile fails before the admin prompt and
+        // before a potentially minutes-long gateway scan.
+        {
+            let mut check = req.clone();
+            if crate::aether::is_aether(&check.node) {
+                check.aether_port = Some(1);
+            }
+            config::build(&check, &root, port, api, &secret, probe)?;
+        }
+        if tun {
+            // Elevate first so the admin prompt appears immediately,
+            // not after Aether's gateway scan. Aether itself is
+            // spawned below, from this unelevated main process.
+            ensure_helper()?;
+        }
+        // Aether starts before sing-box and, in system-proxy mode,
+        // before the system proxy is set (Proxy::start runs after
+        // Session::start returns), with a cleaned proxy environment.
+        let aether = if crate::aether::is_aether(&req.node) {
+            let started = crate::aether::start(&root, base, &req.node, probe)?;
+            req.aether_port = Some(started.port);
+            Some(started)
+        } else {
+            None
+        };
+        config::build(req, &root, port, api, &secret, probe)?;
         drop(port_socket);
         let (control, helper) = if tun {
-            // Reuses the already-elevated helper when one is running; the
-            // admin prompt appears only for the first TUN connect of this
-            // app session (or after the helper died).
-            ensure_helper()?;
+            // The helper was ensured above (before any Aether scan);
+            // it stays alive across sessions, so the admin prompt
+            // appears only for the first TUN connect of this app
+            // session (or after the helper died).
             let reply = helper_command(&json!({
                 "cmd": "start",
-                "data": (req, port, api, &secret, probe),
+                "data": (&*req, port, api, &secret, probe),
             }))?;
             if reply["ok"] != true {
                 return Err(reply["error"]
@@ -603,7 +640,7 @@ impl Session {
                 }
                 thread::sleep(Duration::from_millis(35))
             };
-            let bytes = serde_json::to_vec(&(req, port, api, &secret, probe)).map_err(err)?;
+            let bytes = serde_json::to_vec(&(&*req, port, api, &secret, probe)).map_err(err)?;
             write_all_retry(&mut stream, &(bytes.len() as u32).to_be_bytes()).map_err(err)?;
             write_all_retry(&mut stream, &bytes).map_err(err)?;
             stream.set_nonblocking(true).map_err(err)?;
@@ -619,6 +656,7 @@ impl Session {
             started: Instant::now(),
             hold: req.settings["hold"] == true && !tun,
             proxy: !tun && !probe,
+            aether,
         };
         while session.started.elapsed() < Duration::from_secs(15) {
             if !session.alive() {
@@ -635,6 +673,9 @@ impl Session {
         Err("Hiddify Core did not become ready".into())
     }
     pub fn alive(&self) -> bool {
+        if self.aether.as_ref().is_some_and(|a| !a.alive()) {
+            return false;
+        }
         if self.tun {
             return helper_command(&json!({"cmd": "status"}))
                 .map(|reply| reply["running"] == true)

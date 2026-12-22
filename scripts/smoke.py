@@ -44,6 +44,15 @@ with tempfile.TemporaryDirectory() as tmp:
     if json.loads(parsed.splitlines()[-1])["outbounds"][0]["type"] != "socks":
         raise RuntimeError("parse failed")
 print("Parsed a SOCKS link")
+# The bundled Aether core (installed by scripts/core.py) must run and
+# report the pinned version; it is not started here (that needs a
+# network scan), only its CLI surface is checked.
+aether = Path(exe).resolve().parents[2] / "resources" / "aether"
+if aether.is_file():
+    version = subprocess.check_output([str(aether), "--version"], timeout=15)
+    if b"2.5.0" not in version:
+        raise RuntimeError(f"Unexpected Aether version: {version!r}")
+    print("Verified bundled Aether core", version.decode().strip())
 if "--parse-only" in sys.argv:
     sys.exit()
 with http.server.HTTPServer(("127.0.0.1", 0), Target) as httpd:

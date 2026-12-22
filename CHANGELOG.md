@@ -4,6 +4,27 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Aether core support: Add profile → Aether creates a named Cloudflare
+  WARP profile with no server, link or config file — the bundled
+  Aether core (CluvexStudio/Aether v2.5.0, AGPL-3.0, SHA-256-verified
+  at build time) registers a free identity, scans for a gateway and
+  serves loopback SOCKS5 that sing-box dials. The form covers protocol
+  (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), scan
+  mode, IP version, MASQUE HTTP/3 or HTTP/2, noize obfuscation, ECH,
+  ClientHello fragmentation, manual peer, exit location, NAT64 (Gool),
+  tunnel DNS and WireGuard keepalive, translated in all interface
+  languages. A pencil button on the Aether server row reopens the form
+  with every setting prefilled. Aether runs unelevated from the main
+  process; in TUN mode its own process is routed direct before
+  sniff/DNS hijack so it cannot loop into its own tunnel, and it is
+  killed on disconnect, server switch and exit. Identity state lives
+  in the vault data directory. Delay tests for Aether always use the
+  URL test. Packages grow by roughly 25 MB for the bundled core.
+
 ## [0.2.3] - 2026-12-22
 
 ### Added
