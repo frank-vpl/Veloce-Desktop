@@ -9,9 +9,10 @@ Press `Ctrl/Cmd+N` to open the import dialog. Veloce Desktop accepts:
 - **Local text file** — a file containing links or a subscription body
 - **QR image** — decoded locally in the app
 - **sing-box JSON** — outbound/endpoint configuration
+- **WireGuard .conf** — a wg-quick file (Add profile → WireGuard, the File tab, or pasted text); `[Interface]`/`[Peer]` are converted to a sing-box WireGuard endpoint, including DNS, MTU, preshared key, AllowedIPs and PersistentKeepalive. Script hooks such as `PostUp` are ignored and never executed
 - **Manual form** — full inputs for 15 outbound and 7 endpoint types
 
-Import uses Hiddify's parser. The application rebuilds routing from the selected node and its
+WireGuard .conf files are converted locally; other formats use Hiddify's parser. The application rebuilds routing from the selected node and its
 supported dependencies; it ignores supplied inbounds and provider routing. No arbitrary commands
 or custom file paths are supported. Some endpoints need credentials or functionality unavailable
 on a given operating system. Import limits: 4 MiB per feed, 3,000 servers total.

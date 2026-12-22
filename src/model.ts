@@ -139,8 +139,226 @@ export function incoming(input: string) {
     throw Error("Invalid subscription URL");
   return { url, name: name || u.hostname, http: u.protocol === "http:" };
 }
-export function normalize(raw: string) {
+export const isWireGuard = (text: string) =>
+  /^[ \t]*\[(?:interface|peer)\][ \t]*$/im.test(text);
+// WireGuard .conf (wg-quick INI) -> sing-box wireguard endpoint. Returns
+// null when the text is not a WireGuard config; throws a message key
+// (translated by the UI) when it looks like one but is incomplete or
+// invalid. Script hooks (PostUp/PostDown/Table/...) are never carried
+// over or executed. The Interface DNS list rides along as `dns` on the
+// endpoint; the Rust config builder consumes it (see config.rs) and
+// strips it before the config reaches the core.
+export function wireguard(raw: string, name = ""): Obj | null {
+  const text = raw.replace(/^\uFEFF/, "");
+  if (!isWireGuard(text)) return null;
+  const bad = (key: string): never => {
+    throw Error(key);
+  };
+  const iface: Record<string, string[]> = {};
+  const peerSections: Record<string, string[]>[] = [];
+  let current: Record<string, string[]> | null = null;
+  let sawInterface = false;
+  for (const line of text.split(/\r?\n/)) {
+    const clean = line.replace(/(^|\s)[#;].*$/, "").trim();
+    if (!clean) continue;
+    const section = clean.match(/^\[([^\]]+)\]$/);
+    if (section) {
+      const kind = section[1].trim().toLowerCase();
+      if (kind === "interface") {
+        sawInterface = true;
+        current = iface;
+      } else if (kind === "peer") {
+        current = {};
+        peerSections.push(current);
+      } else current = null; // unknown sections are ignored
+      continue;
+    }
+    if (!current) continue;
+    const eq = clean.indexOf("=");
+    if (eq < 1) bad("Invalid WireGuard configuration");
+    const key = clean.slice(0, eq).trim().toLowerCase();
+    (current[key] ??= []).push(clean.slice(eq + 1).trim());
+  }
+  if (!sawInterface) bad("WireGuard configuration is missing [Interface]");
+  if (!peerSections.length) bad("WireGuard configuration is missing [Peer]");
+  const one = (o: Record<string, string[]>, k: string) =>
+    o[k]?.filter(Boolean).at(-1) || "";
+  const list = (o: Record<string, string[]>, k: string) =>
+    (o[k] || [])
+      .flatMap((v) => v.split(","))
+      .map((v) => v.trim())
+      .filter(Boolean);
+  const key32 = (value: string, message: string) => {
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(value)) bad(message);
+    try {
+      if (atob(value).length !== 32) bad(message);
+    } catch (e) {
+      if (e instanceof Error && e.message === message) throw e;
+      bad(message);
+    }
+    return value;
+  };
+  const ipv4 = (s: string) =>
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(s) &&
+    s.split(".").every((p) => Number(p) <= 255);
+  const ipv6 = (s: string) => {
+    if (!/^[0-9a-f:.]+$/i.test(s) || !s.includes(":")) return false;
+    const halves = s.split("::");
+    if (halves.length > 2) return false;
+    const groups = halves.flatMap((h) => (h ? h.split(":") : []));
+    if (groups.some((g) => !/^[0-9a-f]{1,4}$/i.test(g) && !ipv4(g)))
+      return false;
+    const count = groups.length + (groups.some(ipv4) ? 1 : 0);
+    return halves.length === 2 ? count < 8 : count === 8;
+  };
+  const ip = (s: string) => ipv4(s) || ipv6(s);
+  const cidr = (value: string, message: string) => {
+    const [addr, prefix, ...rest] = value.split("/");
+    if (rest.length || !ip(addr)) bad(message);
+    const max = addr.includes(":") ? 128 : 32;
+    if (prefix !== undefined && !/^\d+$/.test(prefix)) bad(message);
+    const bits = prefix === undefined ? max : Number(prefix);
+    if (bits > max) bad(message);
+    return `${addr}/${bits}`;
+  };
+  const integer = (
+    value: string,
+    min: number,
+    max: number,
+    message: string,
+  ) => {
+    if (!/^\d+$/.test(value)) bad(message);
+    const n = Number(value);
+    if (n < min || n > max) bad(message);
+    return n;
+  };
+  const privateKey = one(iface, "privatekey");
+  if (!privateKey) bad("WireGuard configuration is missing PrivateKey");
+  const address = list(iface, "address").map((v) =>
+    cidr(v, "Invalid WireGuard address"),
+  );
+  if (!address.length) bad("WireGuard configuration is missing Address");
+  // wg-quick DNS may mix resolver IPs with search domains; keep the IPs.
+  const dnsValues = list(iface, "dns");
+  const dns = dnsValues.filter(ip);
+  if (dnsValues.length && !dns.length) bad("Invalid WireGuard DNS");
+  const peers = peerSections.map((peer) => {
+    const publicKey = one(peer, "publickey");
+    if (!publicKey) bad("WireGuard configuration is missing PublicKey");
+    const target = one(peer, "endpoint");
+    if (!target) bad("WireGuard configuration is missing Endpoint");
+    let host = "",
+      portText = "";
+    if (target.startsWith("[")) {
+      const m = target.match(/^\[([^\]]+)\]:(\d+)$/);
+      if (!m || !ipv6(m[1])) bad("Invalid WireGuard endpoint");
+      host = m![1];
+      portText = m![2];
+    } else {
+      const at = target.lastIndexOf(":");
+      host = target.slice(0, at);
+      portText = target.slice(at + 1);
+      if (at < 1 || host.includes(":") || !/^[A-Za-z0-9._-]+$/.test(host))
+        bad("Invalid WireGuard endpoint");
+    }
+    const allowed = list(peer, "allowedips");
+    const keepalive = one(peer, "persistentkeepalive");
+    const preshared = one(peer, "presharedkey");
+    return {
+      address: host,
+      port: integer(portText, 1, 65535, "Invalid WireGuard endpoint"),
+      public_key: key32(publicKey, "Invalid WireGuard public key"),
+      ...(preshared
+        ? {
+            pre_shared_key: key32(preshared, "Invalid WireGuard preshared key"),
+          }
+        : {}),
+      allowed_ips: allowed.length
+        ? allowed.map((v) => cidr(v, "Invalid WireGuard AllowedIPs"))
+        : ["0.0.0.0/0", "::/0"],
+      ...(keepalive && keepalive.toLowerCase() !== "off"
+        ? {
+            persistent_keepalive_interval: integer(
+              keepalive,
+              0,
+              65535,
+              "Invalid WireGuard PersistentKeepalive",
+            ),
+          }
+        : {}),
+    };
+  });
+  const tag =
+    name
+      .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+      .trim()
+      .slice(0, 60) || peers[0].address;
+  const mtu = one(iface, "mtu");
+  const listenPort = one(iface, "listenport");
+  return {
+    type: "wireguard",
+    tag,
+    address,
+    private_key: key32(privateKey, "Invalid WireGuard private key"),
+    ...(mtu ? { mtu: integer(mtu, 576, 9000, "Invalid WireGuard MTU") } : {}),
+    ...(listenPort
+      ? {
+          listen_port: integer(
+            listenPort,
+            1,
+            65535,
+            "Invalid WireGuard ListenPort",
+          ),
+        }
+      : {}),
+    peers,
+    ...(dns.length ? { dns } : {}),
+  };
+}
+// Native sing-box JSON holding only WireGuard endpoints (e.g. an edited
+// or shared .conf import, whose endpoint carries the Interface `dns`
+// list) is kept local too, so the core never sees that extra field and
+// the DNS list survives the round trip. Anything else returns null and
+// keeps going through the core parser.
+export function nativeWireGuard(raw: string): Obj | null {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw.trim());
+  } catch {
+    return null;
+  }
+  const entries = Array.isArray(parsed)
+    ? parsed
+    : parsed?.type === "wireguard"
+      ? [parsed]
+      : Array.isArray(parsed?.endpoints) && !(parsed.outbounds?.length > 0)
+        ? parsed.endpoints
+        : null;
+  if (
+    !entries?.length ||
+    !entries.every(
+      (e: Obj) =>
+        e?.type === "wireguard" &&
+        typeof e.private_key === "string" &&
+        Array.isArray(e.address) &&
+        e.address.length &&
+        Array.isArray(e.peers) &&
+        e.peers.length &&
+        e.peers.every(
+          (p: Obj) =>
+            typeof p?.public_key === "string" &&
+            typeof p?.address === "string" &&
+            Number.isInteger(p?.port),
+        ),
+    )
+  )
+    return null;
+  return { endpoints: entries };
+}
+export function normalize(raw: string, name = "") {
   let text = raw.trim();
+  const wg = wireguard(text, name);
+  if (wg) return JSON.stringify({ endpoints: [wg] });
   for (let n = 0; n < 3 && /^[a-z0-9+/_=\s-]+$/i.test(text); n++) {
     try {
       const b = atob(text.replace(/-/g, "+").replace(/_/g, "/"));

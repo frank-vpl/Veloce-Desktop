@@ -21,6 +21,9 @@ import {
   incoming,
   unpack,
   normalize,
+  isWireGuard,
+  nativeWireGuard,
+  wireguard,
   protocol,
 } from "./model";
 import protocolData from "./protocols.json";
@@ -317,9 +320,18 @@ export async function receive(
   url: boolean,
   allowHttp: boolean,
   id: string,
+  name = "",
 ) {
+  // WireGuard .conf is converted locally to a sing-box endpoint; every
+  // other format still goes through the core parser.
+  if (!url) {
+    const wg = wireguard(text, name);
+    if (wg) return unpack({ endpoints: [wg] }, id);
+    const native = nativeWireGuard(text);
+    if (native) return unpack(native, id);
+  }
   const data = await invoke<Obj>("import_profiles", {
-    text: url ? text : normalize(text),
+    text: url ? text : normalize(text, name),
     url,
     allowHttp,
   });
@@ -356,6 +368,8 @@ export function Import({
       : "",
   );
   const [manual, setManual] = useState(""),
+    [wg, setWG] = useState(""),
+    [wgFile, setWGFile] = useState(""),
     [allow, consent] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
@@ -374,10 +388,11 @@ export function Import({
       if (a?.http && !allow) throw Error(t("Allow HTTP for this subscription"));
       const id = source?.id || crypto.randomUUID();
       const nodes = await receive(
-        a?.url || (tab === "manual" ? manual : text),
+        a?.url || (tab === "manual" ? manual : tab === "wireguard" ? wg : text),
         isUrl,
         allow,
         id,
+        name.trim() || wgFile,
       );
       submit({
         id,
@@ -387,15 +402,20 @@ export function Import({
         updated: Date.now(),
       });
     } catch (e) {
-      fail(String(e));
+      fail(t(String(e).replace(/^Error:\s*/, "")));
     } finally {
       wait(false);
     }
   }
-  async function file(f: File) {
+  async function file(f: File, wireguardOnly = false) {
     try {
       if (f.size > 4194304) throw Error("4 MiB");
-      if (f.type.startsWith("image/")) {
+      if (wireguardOnly) {
+        const content = await f.text();
+        if (!isWireGuard(content))
+          throw Error("Invalid WireGuard configuration");
+        fill(content, f.name);
+      } else if (f.type.startsWith("image/")) {
         const img = await createImageBitmap(f);
         const canvas = document.createElement("canvas");
         const scale = Math.min(1, 1800 / Math.max(img.width, img.height));
@@ -411,13 +431,19 @@ export function Import({
         );
         if (!qr) throw Error("Invalid QR");
         fill(qr.data);
-      } else fill(await f.text());
+      } else fill(await f.text(), f.name);
     } catch (e) {
-      fail(String(e));
+      fail(t(String(e).replace(/^Error:\s*/, "")));
     }
   }
-  function fill(s: string) {
-    if (
+  function fill(s: string, filename = "") {
+    if (isWireGuard(s)) {
+      const base = filename.replace(/\.[^.]+$/, "").trim();
+      setWG(s);
+      setWGFile(base);
+      if (base && !name.trim()) setName(base);
+      go("wireguard");
+    } else if (
       /^veloce:\/\//i.test(s) ||
       (/^https?:\/\//i.test(s) && !s.trim().includes("\n") && !s.includes("@"))
     ) {
@@ -437,7 +463,13 @@ export function Import({
     >
       <Tabs
         t={t}
-        values={{ url: "URL", text: "Text", file: "File", manual: "Manual" }}
+        values={{
+          url: "URL",
+          text: "Text",
+          file: "File",
+          wireguard: "WireGuard",
+          manual: "Manual",
+        }}
         value={tab}
         set={(v) => {
           go(v);
@@ -473,10 +505,34 @@ export function Import({
           </>
         ) : tab === "manual" ? (
           <Manual t={t} value={manual} set={setManual} />
+        ) : tab === "wireguard" ? (
+          <>
+            <p>{t("Import a WireGuard .conf file or paste its contents.")}</p>
+            <textarea
+              dir="ltr"
+              rows={9}
+              placeholder={t("Paste WireGuard configuration")}
+              value={wg}
+              onChange={(e) => setWG(e.target.value)}
+            />
+            <label className="drop">
+              <FileUp />
+              {t("Choose .conf file")}
+              {wgFile && <> · {wgFile}</>}
+              <input
+                hidden
+                type="file"
+                accept=".conf,.txt,text/plain"
+                onChange={(e) =>
+                  e.target.files?.[0] && file(e.target.files[0], true)
+                }
+              />
+            </label>
+          </>
         ) : tab === "file" ? (
           <label className="drop">
             <FileUp />
-            {t("Choose file")} · {t("QR image")}
+            {t("Choose file")} · {t("QR image")} · WireGuard .conf
             <input
               hidden
               type="file"
@@ -492,7 +548,7 @@ export function Import({
             onChange={(e) => setText(e.target.value)}
           />
         )}
-        {(isUrl || tab === "text") && (
+        {(isUrl || tab === "text" || tab === "wireguard") && (
           <button
             className="link"
             onClick={async () => {
@@ -502,7 +558,7 @@ export function Import({
                   : await readText();
                 if (s) fill(s);
               } catch (e) {
-                fail(String(e));
+                fail(t(String(e).replace(/^Error:\s*/, "")));
               }
             }}
           >
@@ -521,7 +577,15 @@ export function Import({
           onClick={submitForm}
           disabled={
             busy ||
-            !(isUrl ? url : tab === "manual" ? manual : text).trim() ||
+            !(
+              isUrl
+                ? url
+                : tab === "manual"
+                  ? manual
+                  : tab === "wireguard"
+                    ? wg
+                    : text
+            ).trim() ||
             (isUrl && http && !allow)
           }
         >

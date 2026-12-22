@@ -4,6 +4,19 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- WireGuard `.conf` import in the Add profile flow: a dedicated WireGuard
+  tab with a `.conf` file picker and paste area (the File tab and pasted
+  text are auto-detected too). `[Interface]`/`[Peer]` — PrivateKey,
+  Address, DNS, MTU, PublicKey, PresharedKey, Endpoint, AllowedIPs and
+  PersistentKeepalive — are converted to a sing-box WireGuard endpoint;
+  the Interface DNS becomes the tunnel resolver, script hooks such as
+  `PostUp` are ignored, and all labels and errors are translated in
+  fa/ar/zh/ru/de/tr.
+
 ## [0.2.2] - 2026-12-22
 
 ### Fixed

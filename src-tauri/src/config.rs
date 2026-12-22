@@ -153,6 +153,14 @@ pub fn build(
         return Err("Unsupported proxy type".into());
     }
     selected["tag"] = json!("v-selected");
+    // WireGuard .conf import stores the Interface DNS list on the
+    // endpoint (sing-box endpoints have no DNS field). Consume it here
+    // as the remote resolver and strip it before the core sees it.
+    let wg_dns = if kind == "wireguard" {
+        selected.as_object_mut().and_then(|o| o.remove("dns"))
+    } else {
+        None
+    };
     if s["mux"] != "off" && matches!(kind.as_str(), "shadowsocks" | "vless" | "vmess" | "trojan") {
         selected["multiplex"] = json!({"enabled":true,"protocol":s["mux"],"max_streams":number(s,"streams",1,256)?,"padding":s["padding"]});
     }
@@ -192,6 +200,26 @@ pub fn build(
         .parse::<IpAddr>()
         .map_err(|_| "Invalid bootstrap DNS")?;
     let mut remote = dns(s["dns"].as_str().unwrap_or(""))?;
+    if let Some(list) = wg_dns {
+        let servers = list
+            .as_array()
+            .filter(|a| !a.is_empty() && a.len() <= 8)
+            .ok_or("Invalid WireGuard DNS")?;
+        let mut parsed = Vec::new();
+        for value in servers {
+            parsed.push(
+                value
+                    .as_str()
+                    .and_then(|v| v.parse::<IpAddr>().ok())
+                    .ok_or("Invalid WireGuard DNS")?,
+            );
+        }
+        // The first Interface DNS becomes the remote resolver; it is
+        // reached through the tunnel (detour below) unless the user
+        // explicitly chose Direct DNS. Endpoint hostnames still resolve
+        // via the bootstrap resolver, so tunnel-only DNS cannot deadlock.
+        remote = json!({"type":"udp","server":parsed[0].to_string()});
+    }
     remote["tag"] = json!("v-dns");
     if s["dnsDirect"] != true {
         remote["detour"] = json!("v-selected")
@@ -328,6 +356,25 @@ mod tests {
         if let Ok(path) = std::env::var("VELOCE_TEST_EXPORT") {
             std::fs::write(path, cfg.to_string()).unwrap();
         }
+    }
+    #[test]
+    fn wireguard_dns_becomes_tunnel_resolver_and_is_stripped() {
+        let mut r = request();
+        r.node = json!({"endpoint":true,"raw":{"type":"wireguard","tag":"wg","address":["10.2.0.2/32"],"private_key":"x","dns":["10.2.0.1","1.1.1.1"],"peers":[{"address":"wg.example","port":51820,"public_key":"y","allowed_ips":["0.0.0.0/0"]}]}});
+        let cfg = build(&r, Path::new("resources"), 12334, 12335, "secret", false).unwrap();
+        let endpoint = &cfg["endpoints"][0];
+        assert_eq!(endpoint["type"], "wireguard");
+        assert!(endpoint.get("dns").is_none());
+        let remote = cfg["dns"]["servers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["tag"] == "v-dns")
+            .unwrap();
+        assert_eq!(remote["server"], "10.2.0.1");
+        assert_eq!(remote["detour"], "v-selected");
+        r.node["raw"]["dns"] = json!(["not-an-ip"]);
+        assert!(build(&r, Path::new("resources"), 12334, 12335, "secret", false).is_err());
     }
     #[test]
     fn probes_never_change_tun_or_enable_sharing() {
