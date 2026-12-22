@@ -446,7 +446,7 @@ impl Drop for Session {
             let _ = helper_command(&json!({"cmd": "stop"}));
             return;
         }
-        if let Some(control) = self.control.as_ref() {
+        if let Some(control) = self.control.as_mut() {
             let _ = control.shutdown(std::net::Shutdown::Write);
             let _ = control.set_nonblocking(false);
             let _ = control.set_read_timeout(Some(Duration::from_secs(2)));
