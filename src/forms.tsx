@@ -979,6 +979,7 @@ export function Settings({
                   {info.latest && (
                     <button
                       className="link"
+                      style={{ marginInlineStart: 14 }}
                       onClick={() =>
                         open(
                           "https://github.com/frank-vpl/Veloce-Desktop/releases/latest",
