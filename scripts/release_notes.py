@@ -76,11 +76,12 @@ def row(repo, version, label, color, logo, asset):
 
 def main():
     version, repo = sys.argv[1].lstrip("v"), sys.argv[2]
+    # No source ZIP row: GitHub already provides source archives for
+    # every release tag.
     groups = GROUPS + [
         (
-            "Source",
+            "Checksums",
             [
-                ("Source-ZIP", "6d5df6", "github", f"Veloce-{version}-source.zip"),
                 ("SHA256-Sums", "00b894", "github", "SHA256SUMS.txt"),
             ],
         )

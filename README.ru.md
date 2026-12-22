@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**Быстрый современный VPN-клиент для Windows, Linux и macOS на ядре Hiddify.**
+**Быстрый современный VPN-клиент для Windows, Linux и macOS на ядрах Hiddify и Aether.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -25,15 +25,17 @@
 
 Veloce Desktop — настольный спутник [Veloce для Android](https://github.com/frank-vpl/Veloce).
 Собран на **Tauri 2 + Rust** с интерфейсом **React 19 + TypeScript** и запускает
-[ядро Hiddify](https://github.com/hiddify/hiddify-core) **v6.1.1** в отдельном рабочем процессе.
-Отдельная установка Hiddify не нужна: ядро входит в пакеты.
+[ядро Hiddify](https://github.com/hiddify/hiddify-core) **v6.1.1** в отдельном рабочем процессе
+и встроенное [ядро Aether](https://github.com/CluvexStudio/Aether) **v2.5.0** для профилей
+Cloudflare WARP. Отдельная установка Hiddify или Aether не нужна: оба ядра входят в пакеты.
 
 > **Статус:** версия **0.2.3** опубликована в GitHub Releases. Сборки Windows не подписаны,
 > сборки macOS подписаны ad-hoc и не нотаризованы.
 
 ## Возможности
 
-- **Встроенное ядро Hiddify v6.1.1** — скачивается при сборке и проверяется по SHA-256
+- **Встроенные ядра Hiddify v6.1.1 и Aether v2.5.0** — скачиваются при сборке и проверяются по SHA-256
+- **Профили Aether WARP** — Добавить профиль → Aether: подключение к Cloudflare WARP без сервера и файла конфигурации; ядро Aether регистрирует бесплатную личность и ищет шлюз (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), редактирование кнопкой-карандашом
 - **Подписки и импорт** — URL подписки, ссылки, локальный текстовый файл, QR-изображение, sing-box JSON; `Ctrl/Cmd+N`
 - **Ручное добавление серверов** — полная форма: 15 типов outbound и 7 типов endpoint
 - **Три теста задержки** — URL-тест (по умолчанию), TCP и ICMP, выбор в настройках
@@ -53,6 +55,7 @@ Veloce Desktop — настольный спутник [Veloce для Android](h
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | Транспорты | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Безопасность | TLS · REALITY · отпечаток uTLS |
+| Встроенные ядра | Hiddify v6.1.1 (прокси) · Aether v2.5.0 (Cloudflare WARP) |
 
 ## Скачать
 
@@ -62,7 +65,7 @@ Veloce Desktop — настольный спутник [Veloce для Android](h
 | Linux x86_64 | `Veloce-linux-x86_64.deb`, `Veloce-linux-x86_64.rpm`, `Veloce-linux-x86_64.AppImage`, `Veloce-linux.tar.gz` |
 | macOS Intel + Apple Silicon | `Veloce-macos-universal.dmg`, `Veloce-macos-universal.zip` |
 
-Каждый релиз также содержит ZIP с исходниками и `SHA256SUMS.txt`. Windows требует WebView2,
+Каждый релиз также содержит `SHA256SUMS.txt`; исходный код доступен в архивах тегов GitHub, отдельный ZIP с исходниками не публикуется. Windows требует WebView2,
 Linux — WebKitGTK 4.1 и GTK 3, macOS — 11.0 или новее.
 
 ## Сборка из исходников
@@ -88,5 +91,5 @@ npm run tauri dev
 
 ## Лицензия
 
-GPL-3.0-only — см. [LICENSE](LICENSE). Лицензии сторонних компонентов —
+GPL-3.0-only — см. [LICENSE](LICENSE). Лицензии сторонних компонентов, включая ядра Hiddify и Aether, —
 в [licenses/README.md](licenses/README.md).

@@ -12,7 +12,7 @@
 
 ---
 
-## 🚀 The core: Hiddify
+## 🚀 The cores: Hiddify and Aether
 
 Veloce Desktop does not fork or modify its proxy core. At build time, `scripts/core.py`
 downloads the official [Hiddify Core](https://github.com/hiddify/hiddify-core) **v6.1.1**
@@ -20,7 +20,7 @@ shared library for the target platform, verifies the published archive digest, a
 the expected files; release packages ship that library and run it in a dedicated worker process.
 Hiddify Core is GPL-3.0 and is itself based on [sing-box](https://github.com/sagernet/sing-box).
 
-## The WARP core: Aether
+### The WARP core: Aether
 
 Aether profiles run the bundled [Aether](https://github.com/CluvexStudio/Aether) core
 **v2.5.0** by CluvexStudio — an unmodified, separate executable, downloaded and

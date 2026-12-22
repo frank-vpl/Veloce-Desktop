@@ -73,7 +73,7 @@ affiliated with Cloudflare, and WARP use is subject to Cloudflare's terms.
 | Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Security | TLS · REALITY · uTLS fingerprinting |
 
-Support for individual options depends on Hiddify Core v6.1.1 and the host.
+Support for individual options depends on Hiddify Core v6.1.1, the Aether core v2.5.0 and the host.
 
 ## Storage and sharing
 

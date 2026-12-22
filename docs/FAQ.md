@@ -36,6 +36,6 @@ English, Persian, Arabic, Chinese, Russian, German and Turkish, with RTL layout 
 Arabic. Some desktop-only labels and errors remain in English.
 
 **How is this different from Veloce for Android?**
-Same developer, same Hiddify core and protocol coverage, but a Tauri/Rust desktop app with
+Same developer, same Hiddify and Aether cores and protocol coverage, but a Tauri/Rust desktop app with
 System Proxy/TUN modes and per-process routing instead of Android's per-app VPN. Android:
 [frank-vpl/Veloce](https://github.com/frank-vpl/Veloce).

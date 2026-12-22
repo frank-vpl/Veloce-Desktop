@@ -35,6 +35,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   clickable and tapping it again stops the attempt.
 - The About page no longer shows an Aether source-code button; only
   the core name, version and status remain.
+- Releases no longer publish a source ZIP asset (GitHub already
+  provides source archives for every tag); the release-notes table
+  lists only the packages and `SHA256SUMS.txt`.
+- The Aether core is now mentioned alongside the Hiddify core
+  everywhere the project presents its cores: README (all languages),
+  docs, licenses, security policy, the sidebar core indicator and
+  the repository description.
 
 ## [0.2.3] - 2026-12-22
 

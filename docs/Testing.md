@@ -29,6 +29,6 @@ interface tests, Rust format check and Rust tests on every build, and the smoke 
 ## Release checklist
 
 1. Dispatch **Veloce desktop** with the version and publish **disabled**; verify all eight
-   packages, the source ZIP and `SHA256SUMS.txt`.
+   packages and `SHA256SUMS.txt` (no source ZIP asset — GitHub provides tag archives).
 2. Install each package on a clean machine/VM for its platform.
 3. Only then dispatch again with publish enabled. Existing tags are never overwritten.

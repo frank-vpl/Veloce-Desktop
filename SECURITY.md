@@ -40,11 +40,12 @@ keys** — use dummy values.
 - There is no persistent system-wide firewall kill switch after a core crash.
 - Windows builds are unsigned; macOS builds are ad-hoc signed, not notarized. Always verify
   downloads against `SHA256SUMS.txt` from the official release.
-- The Hiddify core library is downloaded at build time and verified against the published
+- The Hiddify core library and the Aether core binary are downloaded at build time and verified against the published
   archive digest (`scripts/core.py`); it is not forked or modified.
 
 ## Scope
 
-In scope: this repository's Rust/React code, packaging and workflows. The Hiddify core itself is
-upstream — report core vulnerabilities to
-[hiddify-core](https://github.com/hiddify/hiddify-core), though a heads-up here is welcome.
+In scope: this repository's Rust/React code, packaging and workflows. The Hiddify and Aether
+cores themselves are upstream — report core vulnerabilities to
+[hiddify-core](https://github.com/hiddify/hiddify-core) or
+[CluvexStudio/Aether](https://github.com/CluvexStudio/Aether), though a heads-up here is welcome.

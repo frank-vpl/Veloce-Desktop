@@ -81,7 +81,7 @@ jobs:
       - name: Set platform version
         shell: bash
         run: python scripts/version.py "$VERSION"
-      - name: Build interface and install verified Hiddify Core
+      - name: Build interface and install verified Hiddify and Aether cores
         run: |
           npm ci
           npm test
@@ -155,12 +155,12 @@ jobs:
           pattern: Veloce-*
           path: out
           merge-multiple: true
-      - name: Verify eight packages, source and checksums
+      - name: Verify eight packages and checksums
         run: |
           python3 scripts/version.py "$VERSION"
           python3 scripts/verify.py out
-          git add -u
-          git archive --format=zip --prefix="Veloce-$VERSION/" -o "out/Veloce-$VERSION-source.zip" "$(git write-tree)"
+          # No source ZIP asset: GitHub already provides source archives
+          # for every release tag.
           (cd out && sha256sum Veloce-* > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:

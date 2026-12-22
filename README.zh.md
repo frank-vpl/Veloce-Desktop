@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**适用于 Windows、Linux 和 macOS 的快速现代 VPN 客户端，由 Hiddify 核心驱动。**
+**适用于 Windows、Linux 和 macOS 的快速现代 VPN 客户端，由 Hiddify 与 Aether 核心驱动。**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -25,15 +25,17 @@
 
 Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的桌面伴侣应用，
 使用 **Tauri 2 + Rust** 与 **React 19 + TypeScript** 界面构建，在独立工作进程中运行
-[Hiddify 核心](https://github.com/hiddify/hiddify-core) **v6.1.1**。无需单独安装 Hiddify，
-发布包内含核心。
+[Hiddify 核心](https://github.com/hiddify/hiddify-core) **v6.1.1**，并内置
+[Aether 核心](https://github.com/CluvexStudio/Aether) **v2.5.0** 用于 Cloudflare WARP
+配置。无需单独安装 Hiddify 或 Aether，发布包内含两个核心。
 
 > **状态：** **0.2.3** 版已在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
 
 ## 功能
 
-- **内置 Hiddify 核心 v6.1.1** — 构建时下载并校验 SHA-256
+- **内置 Hiddify 核心 v6.1.1 与 Aether 核心 v2.5.0** — 构建时下载并校验 SHA-256
+- **Aether WARP 配置** — 添加配置 → Aether：无需服务器或配置文件即可连接 Cloudflare WARP；Aether 核心会注册免费身份并扫描网关（MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE），可通过铅笔按钮编辑
 - **订阅与导入** — 订阅链接、分享链接、本地文本文件、二维码图片、sing-box JSON；`Ctrl/Cmd+N`
 - **手动添加服务器** — 完整表单，覆盖 15 种 outbound 与 7 种 endpoint
 - **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择
@@ -53,6 +55,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | 传输 | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | 安全 | TLS · REALITY · uTLS 指纹 |
+| 内置核心 | Hiddify v6.1.1（代理）· Aether v2.5.0（Cloudflare WARP） |
 
 ## 下载
 
@@ -62,7 +65,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 | Linux x86_64 | `Veloce-linux-x86_64.deb`、`Veloce-linux-x86_64.rpm`、`Veloce-linux-x86_64.AppImage`、`Veloce-linux.tar.gz` |
 | macOS Intel + Apple Silicon | `Veloce-macos-universal.dmg`、`Veloce-macos-universal.zip` |
 
-每个版本还包含源码 ZIP 与 `SHA256SUMS.txt`。Windows 需要 WebView2，Linux 需要
+每个版本还包含 `SHA256SUMS.txt`；源码可从 GitHub 标签归档获取，不再单独发布源码 ZIP。Windows 需要 WebView2，Linux 需要
 WebKitGTK 4.1 与 GTK 3，macOS 需要 11.0 或更高版本。
 
 ## 从源码构建
@@ -87,5 +90,5 @@ npm run tauri dev
 
 ## 许可证
 
-GPL-3.0-only — 见 [LICENSE](LICENSE)。第三方组件许可证见
+GPL-3.0-only — 见 [LICENSE](LICENSE)。第三方组件（包括 Hiddify 与 Aether 核心）许可证见
 [licenses/README.md](licenses/README.md)。

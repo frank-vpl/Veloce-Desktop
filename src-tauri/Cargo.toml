@@ -1,7 +1,7 @@
 [package]
 name = "veloce"
 version = "0.2.3"
-description = "Veloce desktop client powered by Hiddify Core"
+description = "Veloce desktop client powered by Hiddify and Aether cores"
 authors = ["Hossein Pira"]
 license = "GPL-3.0-only"
 edition = "2021"

@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**A fast, modern VPN client for Windows, Linux and macOS, powered by the Hiddify core.**
+**A fast, modern VPN client for Windows, Linux and macOS, powered by the Hiddify and Aether cores.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -25,15 +25,17 @@
 
 Veloce Desktop is the desktop companion to [Veloce for Android](https://github.com/frank-vpl/Veloce).
 It is built with **Tauri 2 + Rust** and a **React 19 + TypeScript** interface, and runs the
-[Hiddify core](https://github.com/hiddify/hiddify-core) **v6.1.1** in a dedicated worker process.
-No separate Hiddify installation is needed; release packages include the core.
+[Hiddify core](https://github.com/hiddify/hiddify-core) **v6.1.1** in a dedicated worker process,
+plus the bundled [Aether core](https://github.com/CluvexStudio/Aether) **v2.5.0** for
+Cloudflare WARP profiles. No separate Hiddify or Aether installation is needed; release
+packages include both cores.
 
 > **Status:** version **0.2.3** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
 
-- **Embedded Hiddify core v6.1.1** — downloaded and SHA-256-verified at build time, shipped in packages
+- **Embedded Hiddify core v6.1.1 and Aether core v2.5.0** — downloaded and SHA-256-verified at build time, shipped in packages
 - **Aether WARP profiles** — Add profile → Aether: connect through Cloudflare WARP with no server or config file; the bundled [Aether core](https://github.com/CluvexStudio/Aether) v2.5.0 (AGPL-3.0) registers a free identity and scans for a gateway (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), editable any time from the pencil on its server row
 - **Subscriptions & import** — subscription URL, share links, local text file, QR image, sing-box JSON; `Ctrl/Cmd+N` opens import
 - **Manual servers** — full form covering 15 outbound and 7 endpoint types (see [Protocols](#protocols))
@@ -53,13 +55,13 @@ No separate Hiddify installation is needed; release packages include the core.
 | --- | --- |
 | Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | VPN endpoints | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
-| Bundled core | Aether (Cloudflare WARP) |
+| Bundled cores | Hiddify Core v6.1.1 (proxy) · Aether v2.5.0 (Cloudflare WARP) |
 | Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Security | TLS · REALITY · uTLS fingerprinting |
 
 Import uses Hiddify's parser. Veloce rebuilds routing from the selected node and its supported
 dependencies; supplied inbounds and provider routing are ignored. Support for individual options
-depends on Hiddify Core and the host operating system.
+depends on the Hiddify and Aether cores and the host operating system.
 
 ## Download
 
@@ -73,7 +75,8 @@ publish run:
 | Linux x86_64 | `Veloce-linux-x86_64.deb`, `Veloce-linux-x86_64.rpm`, `Veloce-linux-x86_64.AppImage`, `Veloce-linux.tar.gz` |
 | macOS Intel + Apple Silicon | `Veloce-macos-universal.dmg`, `Veloce-macos-universal.zip` |
 
-Each release also includes a versioned source ZIP and `SHA256SUMS.txt`. Windows packages require
+Each release also includes `SHA256SUMS.txt`; source code is available from GitHub's
+tag archives, so no source ZIP asset is published. Windows packages require
 WebView2. Linux packages depend on WebKitGTK 4.1 and GTK 3; the workflow targets Ubuntu 22.04.
 macOS requires macOS 11.0 or newer.
 
@@ -126,7 +129,7 @@ See [Building](docs/Building.md) and [Testing](docs/Testing.md) for details.
 | Desktop shell | Tauri 2 |
 | Backend | Rust 2021 (rust-version 1.88) |
 | Interface | React 19, TypeScript, Vite 7 |
-| Core | Hiddify Core v6.1.1 (sing-box based), separate worker process |
+| Cores | Hiddify Core v6.1.1 (sing-box based, separate worker process) · Aether v2.5.0 (Cloudflare WARP, child process) |
 | Storage | AES-GCM vault, optional Argon2id password |
 | Packaging | NSIS (Windows), DEB/RPM/AppImage/tar.gz (Linux), universal DMG/ZIP (macOS) |
 
@@ -148,5 +151,5 @@ Per-Process Proxy, Building, Testing and FAQ. See also the
 
 ## License
 
-GPL-3.0-only — see [LICENSE](LICENSE). Third-party components, including the Hiddify core,
+GPL-3.0-only — see [LICENSE](LICENSE). Third-party components, including the Hiddify and Aether cores,
 region rule sets, fonts and flag artwork, are listed in [licenses/README.md](licenses/README.md).
