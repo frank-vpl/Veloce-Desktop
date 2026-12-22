@@ -1,0 +1,91 @@
+<div align="center">
+
+[English](README.md) · [فارسی](README.fa.md) · [中文](README.zh.md) · [Русский](README.ru.md)
+
+<img src="public/veloce.svg" width="112" alt="Veloce 标志" />
+
+# Veloce Desktop
+
+**适用于 Windows、Linux 和 macOS 的快速现代 VPN 客户端，由 Hiddify 核心驱动。**
+
+[![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-x86__64-fcc624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-Universal-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
+
+[下载](https://github.com/frank-vpl/Veloce-Desktop/releases/latest) · [更新日志](CHANGELOG.md) · [文档](docs/README.md) · [功能](#功能) · [协议](#协议) · [从源码构建](#从源码构建) · [开发者](#开发者) · [Android 版](https://github.com/frank-vpl/Veloce)
+
+</div>
+
+---
+
+## 概览
+
+Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的桌面伴侣应用，
+使用 **Tauri 2 + Rust** 与 **React 19 + TypeScript** 界面构建，在独立工作进程中运行
+[Hiddify 核心](https://github.com/hiddify/hiddify-core) **v6.1.1**。无需单独安装 Hiddify，
+发布包内含核心。
+
+> **状态：** **0.1.0** 版源码已发布。发布工作流尚未在此仓库运行，因此可能还没有可下载的版本。
+> Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
+
+## 功能
+
+- **内置 Hiddify 核心 v6.1.1** — 构建时下载并校验 SHA-256
+- **订阅与导入** — 订阅链接、分享链接、本地文本文件、二维码图片、sing-box JSON；`Ctrl/Cmd+N`
+- **手动添加服务器** — 完整表单，覆盖 15 种 outbound 与 7 种 endpoint
+- **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择
+- **系统代理或 TUN 模式** — TUN 需要管理员权限
+- **区域路由** — 伊朗、中国、俄罗斯、阿富汗、印度尼西亚、土耳其、巴西和其他；关闭 / 自动 / 自定义，GeoSite 与 GeoIP 独立开关，规则集随包附带
+- **按进程代理** — TUN 模式下按可执行文件名包含/排除
+- **局域网共享** — 可选的带密码本地代理共享，仅限可信局域网
+- **加密保险库** — AES-GCM，可选 Argon2id 保险库密码
+- **7 种界面语言** — 英语、波斯语、阿拉伯语、中文、俄语、德语、土耳其语；波斯语与阿拉伯语为 RTL
+- **托盘、开机自启与更新检查**
+
+## 协议
+
+| 类别 | 支持 |
+| --- | --- |
+| Outbound | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
+| Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| 传输 | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
+| 安全 | TLS · REALITY · uTLS 指纹 |
+
+## 下载
+
+| 平台 | 软件包 |
+| --- | --- |
+| Windows x64 | `Veloce-windows-setup.exe`、`Veloce-windows-portable.zip` |
+| Linux x86_64 | `Veloce-linux-x86_64.deb`、`Veloce-linux-x86_64.rpm`、`Veloce-linux-x86_64.AppImage`、`Veloce-linux.tar.gz` |
+| macOS Intel + Apple Silicon | `Veloce-macos-universal.dmg`、`Veloce-macos-universal.zip` |
+
+每个版本还包含源码 ZIP 与 `SHA256SUMS.txt`。Windows 需要 WebView2，Linux 需要
+WebKitGTK 4.1 与 GTK 3，macOS 需要 11.0 或更高版本。
+
+## 从源码构建
+
+安装 Rust stable (1.88+)、Node.js 24、Python 3.11+ 与
+[Tauri 2 前置条件](https://v2.tauri.app/start/prerequisites/)。
+
+```sh
+npm ci
+python3 scripts/core.py
+npm run tauri dev
+```
+
+详情见[文档](docs/README.md)。重要限制：部分程序会忽略系统代理；核心崩溃后没有持久的
+系统级防火墙 kill switch；请自行验证路由与 DNS。
+
+## 开发者
+
+**Hossein Pira** — Telegram：[@h3dev](https://t.me/h3dev) · 邮箱：
+[h3dev.pira@gmail.com](mailto:h3dev.pira@gmail.com) · GitHub：
+[@frank-vpl](https://github.com/frank-vpl)
+
+## 许可证
+
+GPL-3.0-only — 见 [LICENSE](LICENSE)。第三方组件许可证见
+[licenses/README.md](licenses/README.md)。

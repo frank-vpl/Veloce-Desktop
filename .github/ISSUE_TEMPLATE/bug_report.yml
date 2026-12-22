@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a problem with Veloce Desktop
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Never paste subscription links, UUIDs, passwords or private keys** — redact them first.
+        See the [documentation](https://github.com/frank-vpl/Veloce-Desktop/tree/main/docs) and [FAQ](https://github.com/frank-vpl/Veloce-Desktop/blob/main/docs/FAQ.md) before filing.
+  - type: input
+    id: version
+    attributes:
+      label: Veloce Desktop version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows x64, Linux x86_64, macOS Intel, macOS Apple Silicon]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Connection mode
+      options: [System Proxy, TUN, Not connected]
+  - type: dropdown
+    id: test-type
+    attributes:
+      label: Delay test type (if relevant)
+      options: [URL test, TCP, ICMP, Not relevant]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, expected vs actual behavior. Redact all secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Event log / screenshots
+      description: The local event log tracks user operations; it does not record packets. Redact server addresses and credentials.

@@ -1,0 +1,93 @@
+<div align="center">
+
+[English](README.md) · [فارسی](README.fa.md) · [中文](README.zh.md) · [Русский](README.ru.md)
+
+<img src="public/veloce.svg" width="112" alt="Логотип Veloce" />
+
+# Veloce Desktop
+
+**Быстрый современный VPN-клиент для Windows, Linux и macOS на ядре Hiddify.**
+
+[![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-x86__64-fcc624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-Universal-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
+
+[Скачать](https://github.com/frank-vpl/Veloce-Desktop/releases/latest) · [Изменения](CHANGELOG.md) · [Документация](docs/README.md) · [Возможности](#возможности) · [Протоколы](#протоколы) · [Сборка из исходников](#сборка-из-исходников) · [Разработчик](#разработчик) · [Версия для Android](https://github.com/frank-vpl/Veloce)
+
+</div>
+
+---
+
+## Обзор
+
+Veloce Desktop — настольный спутник [Veloce для Android](https://github.com/frank-vpl/Veloce).
+Собран на **Tauri 2 + Rust** с интерфейсом **React 19 + TypeScript** и запускает
+[ядро Hiddify](https://github.com/hiddify/hiddify-core) **v6.1.1** в отдельном рабочем процессе.
+Отдельная установка Hiddify не нужна: ядро входит в пакеты.
+
+> **Статус:** опубликован исходный код версии **0.1.0**. Рабочий процесс релиза ещё не запускался
+> в этом репозитории, поэтому готового релиза может пока не быть. Сборки Windows не подписаны,
+> сборки macOS подписаны ad-hoc и не нотаризованы.
+
+## Возможности
+
+- **Встроенное ядро Hiddify v6.1.1** — скачивается при сборке и проверяется по SHA-256
+- **Подписки и импорт** — URL подписки, ссылки, локальный текстовый файл, QR-изображение, sing-box JSON; `Ctrl/Cmd+N`
+- **Ручное добавление серверов** — полная форма: 15 типов outbound и 7 типов endpoint
+- **Три теста задержки** — URL-тест (по умолчанию), TCP и ICMP, выбор в настройках
+- **Системный прокси или режим TUN** — для TUN нужны права администратора
+- **Региональная маршрутизация** — Иран, Китай, Россия, Афганистан, Индонезия, Турция, Бразилия и «Другие»; Выкл / Авто / Своя, независимые GeoSite и GeoIP, наборы правил в комплекте
+- **Прокси по процессам** — включение/исключение по имени исполняемого файла в режиме TUN
+- **Общий доступ в LAN** — необязательный локальный прокси с паролем, только в доверенной сети
+- **Зашифрованное хранилище** — AES-GCM, необязательный пароль Argon2id
+- **7 языков интерфейса** — английский, персидский, арабский, китайский, русский, немецкий, турецкий; RTL для персидского и арабского
+- **Трей, автозапуск и проверка обновлений**
+
+## Протоколы
+
+| Категория | Поддержка |
+| --- | --- |
+| Outbound | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
+| Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Транспорты | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
+| Безопасность | TLS · REALITY · отпечаток uTLS |
+
+## Скачать
+
+| Платформа | Пакеты |
+| --- | --- |
+| Windows x64 | `Veloce-windows-setup.exe`, `Veloce-windows-portable.zip` |
+| Linux x86_64 | `Veloce-linux-x86_64.deb`, `Veloce-linux-x86_64.rpm`, `Veloce-linux-x86_64.AppImage`, `Veloce-linux.tar.gz` |
+| macOS Intel + Apple Silicon | `Veloce-macos-universal.dmg`, `Veloce-macos-universal.zip` |
+
+Каждый релиз также содержит ZIP с исходниками и `SHA256SUMS.txt`. Windows требует WebView2,
+Linux — WebKitGTK 4.1 и GTK 3, macOS — 11.0 или новее.
+
+## Сборка из исходников
+
+Установите Rust stable (1.88+), Node.js 24, Python 3.11+ и
+[предварительные требования Tauri 2](https://v2.tauri.app/start/prerequisites/).
+
+```sh
+npm ci
+python3 scripts/core.py
+npm run tauri dev
+```
+
+Подробности — в [документации](docs/README.md). Важные ограничения: некоторые программы
+игнорируют системный прокси; после сбоя ядра нет постоянного системного kill switch на
+файрволе; проверяйте маршрутизацию и DNS самостоятельно.
+
+## Разработчик
+
+**Hossein Pira** — Telegram: [@h3dev](https://t.me/h3dev) · почта:
+[h3dev.pira@gmail.com](mailto:h3dev.pira@gmail.com) · GitHub:
+[@frank-vpl](https://github.com/frank-vpl)
+
+## Лицензия
+
+GPL-3.0-only — см. [LICENSE](LICENSE). Лицензии сторонних компонентов —
+в [licenses/README.md](licenses/README.md).

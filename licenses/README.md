@@ -1,0 +1,43 @@
+<div align="center">
+
+<img src="../public/veloce.svg" width="96" alt="Veloce logo" />
+
+# Third-Party Licenses
+
+**Veloce Desktop is GPL-3.0-only. This page credits everything it builds on.**
+
+[Back to Veloce Desktop](../README.md) · [Documentation](../docs/README.md)
+
+</div>
+
+---
+
+## 🚀 The core: Hiddify
+
+Veloce Desktop does not fork or modify its proxy core. At build time, `scripts/core.py`
+downloads the official [Hiddify Core](https://github.com/hiddify/hiddify-core) **v6.1.1**
+shared library for the target platform, verifies the published archive digest, and extracts only
+the expected files; release packages ship that library and run it in a dedicated worker process.
+Hiddify Core is GPL-3.0 and is itself based on [sing-box](https://github.com/sagernet/sing-box).
+
+## Components
+
+| Component | Version | License | Upstream | Role | Local text |
+| --- | --- | --- | --- | --- | --- |
+| Hiddify Core | v6.1.1 | GPL-3.0 | [hiddify/hiddify-core](https://github.com/hiddify/hiddify-core/tree/v6.1.1) | Proxy core (sing-box based) | [Hiddify-Core.txt](Hiddify-Core.txt) |
+| sing-box | via Hiddify Core | GPL-3.0 | [SagerNet/sing-box](https://github.com/sagernet/sing-box) | Core engine | [GPL-3.0-sing-box.txt](GPL-3.0-sing-box.txt) |
+| Region rule sets | bundled `.srs` | GPL-3.0 | [hiddify/hiddify-geo](https://github.com/hiddify/hiddify-geo/tree/rule-set) | GeoIP/GeoSite region routing | [GPL-3.0-Iran-sing-box-rules.txt](GPL-3.0-Iran-sing-box-rules.txt) |
+| Tauri | 2 | MIT / Apache-2.0 | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) | Desktop shell | — |
+| React | 19.1 | MIT | [facebook/react](https://github.com/facebook/react) | Interface | — |
+| Vite / TypeScript | 7 / 5.9 | MIT / Apache-2.0 | [vitejs/vite](https://github.com/vitejs/vite), [microsoft/TypeScript](https://github.com/microsoft/TypeScript) | Build tooling | — |
+| lucide-react | 0.539 | ISC | [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | Icons | — |
+| jsQR / qrcode | 1.4 / 1.5 | Apache-2.0 / MIT | [cozmo/jsQR](https://github.com/cozmo/jsQR), [soldair/node-qrcode](https://github.com/soldair/node-qrcode) | QR import/export | — |
+| flag-icons | 7.3 | MIT | [lipis/flag-icons](https://github.com/lipis/flag-icons) | Country flags | [flag-icons.txt](flag-icons.txt) |
+| Vazirmatn | bundled | SIL OFL 1.1 | [rastikerdar/vazirmatn](https://github.com/rastikerdar/vazirmatn) | Persian/Arabic font | [OFL-Vazirmatn.txt](OFL-Vazirmatn.txt) |
+| Inter | variable | SIL OFL 1.1 | [rsms/inter](https://github.com/rsms/inter) | Latin font | [Inter.txt](Inter.txt) |
+| Natural Earth | — | Public domain | [naturalearthdata.com](https://www.naturalearthdata.com/) | Map data | — |
+
+Rust crates (serde, reqwest, aes-gcm, argon2, and friends) keep their own MIT/Apache-2.0
+licenses; see `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock` for the exact set. The original
+Android logo, typography, translations, flag artwork and manual protocol schema come from
+[Veloce Android](https://github.com/frank-vpl/Veloce) by Hossein Pira, also GPL-3.0.

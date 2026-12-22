@@ -1,24 +1,111 @@
 <div align="center">
-<img src="public/veloce.svg" width="88" alt="Veloce">
 
-# Veloce
+[English](README.md) · [فارسی](README.fa.md) · [中文](README.zh.md) · [Русский](README.ru.md)
 
-Rust · Tauri 2 · React · Hiddify Core 6.1.1
+<img src="public/veloce.svg" width="112" alt="Veloce logo" />
 
-[راهنمای فارسی](README.fa.md) · [Android](https://github.com/frank-vpl/Veloce) · [Desktop releases](https://github.com/frank-vpl/Veloce-Desktop/releases)
+# Veloce Desktop
+
+**A fast, modern VPN client for Windows, Linux and macOS, powered by the Hiddify core.**
+
+[![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-x86__64-fcc624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-Universal-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
+[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
+
+[Download](https://github.com/frank-vpl/Veloce-Desktop/releases/latest) · [Changelog](CHANGELOG.md) · [Documentation](docs/README.md) · [Features](#features) · [Protocols](#protocols) · [Build](#build-from-source) · [Developer](#developer) · [Android version](https://github.com/frank-vpl/Veloce)
+
 </div>
 
-## Developer quick start
+---
 
-Install Rust stable with rustfmt, Node.js 24, Python 3.11+ and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for the host. On Windows use the MSVC Rust toolchain, Visual Studio C++ Build Tools, WebView2 Runtime and Python on PATH. On macOS install Xcode. On Ubuntu 22.04 the native packages are listed in the workflow.
+## Overview
+
+Veloce Desktop is the desktop companion to [Veloce for Android](https://github.com/frank-vpl/Veloce).
+It is built with **Tauri 2 + Rust** and a **React 19 + TypeScript** interface, and runs the
+[Hiddify core](https://github.com/hiddify/hiddify-core) **v6.1.1** in a dedicated worker process.
+No separate Hiddify installation is needed; release packages include the core.
+
+> **Status:** version **0.1.0** source is published. The release workflow has not yet been run in
+> this repository, so there may be no downloadable release yet. Windows builds are unsigned and
+> macOS builds are ad-hoc signed, not notarized.
+
+## Features
+
+- **Embedded Hiddify core v6.1.1** — downloaded and SHA-256-verified at build time, shipped in packages
+- **Subscriptions & import** — subscription URL, share links, local text file, QR image, sing-box JSON; `Ctrl/Cmd+N` opens import
+- **Manual servers** — full form covering 15 outbound and 7 endpoint types (see [Protocols](#protocols))
+- **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings
+- **System Proxy or TUN mode** — WinINET on Windows, GNOME-compatible GSettings on Linux, active network service on macOS; TUN needs administrator permission
+- **Region routing** — Iran, China, Russia, Afghanistan, Indonesia, Turkey, Brazil and Other; Off / Automatic / Custom with independent GeoSite and GeoIP toggles and bundled rule sets
+- **Per-process proxy** — include/exclude by executable name in TUN mode
+- **LAN sharing** — optional password-protected local proxy sharing on a trusted LAN
+- **Encrypted vault** — profiles in an AES-GCM vault, optional Argon2id vault password
+- **7 interface languages** — English, Persian, Arabic, Chinese, Russian, German, Turkish; RTL for Persian and Arabic
+- **Tray, autostart, update check** — system tray icon, optional start on login, manual/automatic update check against GitHub releases
+- **Portable mode** — `portable.flag` / `Veloce.portable` / matching `.portable` file next to the AppImage
+
+## Protocols
+
+| Category | Supported |
+| --- | --- |
+| Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
+| VPN endpoints | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
+| Security | TLS · REALITY · uTLS fingerprinting |
+
+Import uses Hiddify's parser. Veloce rebuilds routing from the selected node and its supported
+dependencies; supplied inbounds and provider routing are ignored. Support for individual options
+depends on Hiddify Core and the host operating system.
+
+## Download
+
+Packages are produced by the **Veloce desktop** GitHub Actions workflow and published on
+[GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases) only after an explicit
+publish run:
+
+| Platform | Packages |
+| --- | --- |
+| Windows x64 | `Veloce-windows-setup.exe`, `Veloce-windows-portable.zip` |
+| Linux x86_64 | `Veloce-linux-x86_64.deb`, `Veloce-linux-x86_64.rpm`, `Veloce-linux-x86_64.AppImage`, `Veloce-linux.tar.gz` |
+| macOS Intel + Apple Silicon | `Veloce-macos-universal.dmg`, `Veloce-macos-universal.zip` |
+
+Each release also includes a versioned source ZIP and `SHA256SUMS.txt`. Windows packages require
+WebView2. Linux packages depend on WebKitGTK 4.1 and GTK 3; the workflow targets Ubuntu 22.04.
+macOS requires macOS 11.0 or newer.
+
+## Using the application
+
+1. Add your own trusted subscription or import links, a local text file, QR image or sing-box JSON.
+2. Select a server. Run URL, TCP or ICMP tests from Servers; URL tests use separate temporary Hiddify processes.
+3. Choose **System Proxy** or **TUN Mode** before connecting, then press the power button. Changing servers reconnects.
+4. Configure region routing, LAN bypass, per-process include/exclude and LAN sharing under **Routing**.
+   DNS, FakeDNS, MTU, stack, multiplexing, TLS fragmentation, startup, appearance and update checks are under **Settings**.
+   Network edits take effect on reconnect.
+
+Important limitations — programs can ignore system proxy settings; there is no persistent
+system-wide firewall kill switch after a core crash; direct routes reveal your local network
+address to their destinations. Read [Getting Started](docs/Getting-Started.md) and the
+[FAQ](docs/FAQ.md) before relying on this build, and verify routing, leak behavior and DNS yourself.
+
+## Build from source
+
+Install Rust stable (1.88+) with rustfmt, Node.js 24, Python 3.11+ and the
+[Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your host.
+On Windows use the MSVC Rust toolchain, Visual Studio C++ Build Tools and WebView2 Runtime.
+On macOS install Xcode. On Ubuntu 22.04 the native packages are listed in the workflow.
 
 ```sh
 npm ci
-python3 scripts/core.py
+python3 scripts/core.py   # Windows: python scripts/core.py
 npm run tauri dev
 ```
 
-On Windows use `python scripts/core.py`. The bootstrap downloads Hiddify's matching shared library and checks the published archive digest before extracting only the expected files. For an offline build supply the original tarball as VELOCE_CORE_TAR. The Rust worker loads the shared library in a dedicated process. Veloce does not need a separate Hiddify installation. Running Vite alone does not provide the native bridge.
+`scripts/core.py` downloads Hiddify's matching shared library and checks the published archive
+digest before extracting only the expected files. For an offline build, supply the original
+tarball as `VELOCE_CORE_TAR`. Running Vite alone does not provide the native bridge.
 
 ```sh
 npm test
@@ -29,39 +116,36 @@ cargo build --manifest-path src-tauri/Cargo.toml --release --features custom-pro
 python3 scripts/smoke.py src-tauri/target/release/veloce
 ```
 
-The smoke test creates a short-lived loopback HTTP target, checks the authenticated controller and requests HTTP 204 through the local proxy. It needs a regular network namespace. The optional command `node scripts/preview.mjs` produces a standalone interface preview with simulated traffic and sample servers. Never enter private credentials into the preview.
+See [Building](docs/Building.md) and [Testing](docs/Testing.md) for details.
 
-## Using the application
+## Tech stack
 
-1. Add your own trusted subscription or import links, a local text file, QR image or sing-box JSON. Ctrl/Cmd+N opens the import dialog. The form covers 15 outbound and 7 endpoint types from Android. Support for individual options depends on Hiddify and the host.
-2. Select a server. Run URL, TCP or ICMP tests from Servers. URL tests use separate temporary Hiddify processes. Stopping a batch cancels queued tests and ignores late replies. In-flight requests can continue until their timeout.
-3. Choose System Proxy or TUN Mode, then press the power button. Set the mode before connecting. Changing servers reconnects. The active status means that the local core and controller are ready. Use a URL test to check the remote server.
-4. Configure region routing, LAN bypass, per-process include/exclude and password-protected sharing under Routing. DNS, FakeDNS, MTU, stack, multiplexing, TLS fragmentation, startup, appearance and update checks are under Settings. Network edits take effect on reconnect. Check updates reads the stable release tag in frank-vpl/Veloce-Desktop and opens its official release page.
-5. The local event log tracks user operations. It does not record packets or forward raw core logs.
-
-## Platform details and limitations
-
-- System Proxy uses WinINET settings, GNOME-compatible GSettings or the active macOS network service. Programs can ignore system proxy settings. A proxy snapshot enables restoration on normal shutdown and next startup. Disable existing PAC scripts before using this mode. A desktop that ignores GSettings needs TUN or a manually configured local proxy.
-- TUN requires administrator permission via UAC, polkit or macOS authorization. Approve only a build in a trusted directory. Linux requires /dev/net/tun and pkexec. If a FUSE mount is inaccessible to the elevated process, use the installed package or extracted archive. Split tunneling uses executable names in TUN mode. Platform process identification can vary.
-- Strict routing applies while the TUN interface is up. Keeping the local proxy configured on failure affects proxy-aware apps only. There is no persistent, system-wide firewall kill switch after a core crash. Verify routing, leak behavior and DNS before relying on this build. Direct routes reveal the local network address to their destinations.
-- Import uses Hiddify's parser. The application rebuilds routing from the selected node and its supported dependencies. It ignores supplied inbounds and provider routing. No arbitrary commands or custom file paths are supported. Some endpoints need credentials or functionality unavailable on a given operating system.
-- The regional files come from hiddify/hiddify-geo, branch rule-set, country/. All seven regions include GeoIP. Iran, China and Russia include their domain lists. Afghanistan and Brazil had the same upstream GeoSite blob as Iran. Indonesia and Turkey shared one blob. Only country suffixes are used for domain bypass in these four regions.
-- Profiles are stored in an AES-GCM vault. By default the local key is in the same data directory. Set a separate vault password in Settings → Security for Argon2id-based protection, especially in portable mode. Keep a backup. Hiddify's parser requires a short-lived plaintext input file on disk. A process crash can leave a temporary file. Only share exported links or QR images privately.
-- English, Persian, Arabic, Chinese, Russian, German and Turkish are selectable. The Android dictionary is reused. Some desktop-only labels and errors remain in English. Persian and Arabic use RTL layout. Use the actual region and service name when reviewing connection settings.
-- Windows packages require WebView2. Linux packages depend on WebKitGTK 4.1 and GTK 3 on the host. The local Debian 13 build needs glibc 2.39 or newer. The release workflow targets Ubuntu 22.04. A portable.flag beside the binary or Veloce.portable next to Veloce.app selects Veloce-Data. A matching .portable file next to the AppImage selects portable storage. These switches apply to Veloce data, not OS-managed WebView caches.
-
-## Releases
-
-Dispatch **Veloce desktop** in Actions with a version and leave publish disabled for a test build. The workflow preserves existing tags, builds on Windows, Ubuntu and macOS, validates packages, adds the versioned source ZIP and creates SHA256SUMS.txt. Only an explicit publish run can create a release. Windows is unsigned. macOS is ad-hoc signed and not notarized. The workflow has not yet been run in the target repository.
-
-| Platform | Packages |
+| Layer | Technology |
 | --- | --- |
-| Windows x64 | Veloce-windows-setup.exe, Veloce-windows-portable.zip |
-| Linux x86_64 | Veloce-linux-x86_64.deb, Veloce-linux-x86_64.rpm, Veloce-linux-x86_64.AppImage, Veloce-linux.tar.gz |
-| macOS Intel + Apple Silicon | Veloce-macos-universal.dmg, Veloce-macos-universal.zip |
+| Desktop shell | Tauri 2 |
+| Backend | Rust 2021 (rust-version 1.88) |
+| Interface | React 19, TypeScript, Vite 7 |
+| Core | Hiddify Core v6.1.1 (sing-box based), separate worker process |
+| Storage | AES-GCM vault, optional Argon2id password |
+| Packaging | NSIS (Windows), DEB/RPM/AppImage/tar.gz (Linux), universal DMG/ZIP (macOS) |
 
-The source archive excludes generated build trees, credentials, downloaded libraries and node_modules. Hiddify archives are pinned in scripts/core.py. The optional AppImage runtime is also hash-checked. If the upstream continuous build changes, review its replacement before updating the checksum.
+## Documentation
 
-## Source and credits
+Full guides live in [docs/](docs/README.md): Getting Started, Profiles, Region Routing, DNS,
+Per-Process Proxy, Building, Testing and FAQ. See also the
+[Privacy Policy](PRIVACY.md), [Security Policy](SECURITY.md),
+[Contributing guide](CONTRIBUTING.md) and [third-party licenses](licenses/README.md).
 
-The original Android logo, typography, translations, flag artwork and manual protocol schema come from [Veloce Android](https://github.com/frank-vpl/Veloce) by Hossein Pira. Distribution conventions follow [CCloud-GUI](https://github.com/frank-vpl/CCloud-GUI). See [Hiddify Core v6.1.1](https://github.com/hiddify/hiddify-core/tree/v6.1.1), [Hiddify Geo](https://github.com/hiddify/hiddify-geo/tree/rule-set), [Natural Earth](https://www.naturalearthdata.com/), [flag-icons](https://github.com/lipis/flag-icons) and the licenses directory. This project is GPL-3.0-only.
+## Developer
+
+**Hossein Pira**
+
+- Telegram: [@h3dev](https://t.me/h3dev)
+- Email: [h3dev.pira@gmail.com](mailto:h3dev.pira@gmail.com)
+- GitHub: [@frank-vpl](https://github.com/frank-vpl)
+- Android version: [frank-vpl/Veloce](https://github.com/frank-vpl/Veloce)
+
+## License
+
+GPL-3.0-only — see [LICENSE](LICENSE). Third-party components, including the Hiddify core,
+region rule sets, fonts and flag artwork, are listed in [licenses/README.md](licenses/README.md).

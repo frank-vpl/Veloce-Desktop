@@ -1,0 +1,42 @@
+# FAQ
+
+**Is there a downloadable release?**
+Version 0.1.0 source is published, but the release workflow has not yet been run in this
+repository. When published, packages appear on
+[GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases).
+
+**System Proxy or TUN?**
+System Proxy needs no administrator rights but only covers programs that honor system proxy
+settings. TUN captures traffic at the interface level, supports per-process routing, and needs
+administrator permission. Set the mode before connecting.
+
+**Why does my IP still show my own country for some sites?**
+Region routing sends your region's domains/IPs direct — that is intended. Turn it Off under
+Routing if you want everything through the server. Also check per-process Exclude rules and LAN
+bypass.
+
+**Which delay test should I use?**
+URL test (default) measures a real request through each server. TCP only connects to the server
+port. ICMP pings the server. Pick the type in Settings; stopping a batch cancels queued tests.
+
+**Is there a kill switch?**
+Strict routing applies while TUN is up, but there is no persistent system-wide firewall kill
+switch after a core crash. Verify leak behavior yourself.
+
+**Windows/macOS warnings?**
+Windows builds are unsigned and macOS builds are ad-hoc signed, not notarized, so the OS may
+warn on first run. Verify `SHA256SUMS.txt` before installing.
+
+**Where are my profiles stored?**
+In an AES-GCM vault in the app data directory (or `Veloce-Data` in portable mode). Set a vault
+password in Settings → Security for Argon2id-based protection. See the
+[Privacy Policy](../PRIVACY.md).
+
+**Which languages does the interface support?**
+English, Persian, Arabic, Chinese, Russian, German and Turkish, with RTL layout for Persian and
+Arabic. Some desktop-only labels and errors remain in English.
+
+**How is this different from Veloce for Android?**
+Same developer, same Hiddify core and protocol coverage, but a Tauri/Rust desktop app with
+System Proxy/TUN modes and per-process routing instead of Android's per-app VPN. Android:
+[frank-vpl/Veloce](https://github.com/frank-vpl/Veloce).
