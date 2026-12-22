@@ -994,17 +994,34 @@ export function Settings({
               {group(
                 "About developer",
                 <>
-                  <p>Hossein Pira</p>
-                  {Object.entries({
-                    "GitHub project":
-                      "https://github.com/frank-vpl/Veloce-Desktop",
-                    "@h3dev": "https://t.me/h3dev",
-                    "h3dev.pira@gmail.com": "mailto:h3dev.pira@gmail.com",
-                  }).map(([k, url]) => (
-                    <button className="link" key={k} onClick={() => open(url)}>
-                      {t(k)}
-                      <ArrowUpRight size={15} />
-                    </button>
+                  <Label title={t("About developer")}>
+                    <span>Hossein Pira</span>
+                  </Label>
+                  {(
+                    [
+                      ["Telegram", "@h3dev", "https://t.me/h3dev"],
+                      [
+                        "Email",
+                        "h3dev.pira@gmail.com",
+                        "mailto:h3dev.pira@gmail.com",
+                      ],
+                      [
+                        "GitHub",
+                        "frank-vpl/Veloce-Desktop",
+                        "https://github.com/frank-vpl/Veloce-Desktop",
+                      ],
+                    ] as const
+                  ).map(([label, value, url]) => (
+                    <Label title={t(label)} key={label}>
+                      <button
+                        className="link"
+                        dir="ltr"
+                        onClick={() => open(url)}
+                      >
+                        {value}
+                        <ArrowUpRight size={15} />
+                      </button>
+                    </Label>
                   ))}
                 </>,
               )}
