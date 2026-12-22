@@ -28,7 +28,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 [Hiddify 核心](https://github.com/hiddify/hiddify-core) **v6.1.1**。无需单独安装 Hiddify，
 发布包内含核心。
 
-> **状态：** **0.2.0** 版源码已发布。发布工作流尚未在此仓库运行，因此可能还没有可下载的版本。
+> **状态：** **0.2.1** 版已在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
 
 ## 功能

@@ -1,8 +1,7 @@
 # FAQ
 
 **Is there a downloadable release?**
-Version 0.2.0 source is published, but the release workflow has not yet been run in this
-repository. When published, packages appear on
+Yes — version 0.2.1 packages are published on
 [GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases).
 
 **System Proxy or TUN?**

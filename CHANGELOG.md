@@ -4,7 +4,7 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-22
 
 ### Fixed
 
@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   (os error 10035)`: sockets accepted from the nonblocking loopback listener
   are switched back to blocking mode, and helper IPC reads/writes retry on
   WouldBlock instead of treating it as fatal.
+- The "Get update" link in Settings > About now has proper spacing from the
+  "Check updates" button instead of sitting against it.
+- Release notes are generated in the Hiddify style: highlights from this
+  changelog plus a per-platform download table with badges and download counts.
 
 ## [0.2.0] - 2026-12-22
 
