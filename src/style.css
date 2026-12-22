@@ -481,6 +481,9 @@ header.top {
     transparent 90%
   );
 }
+.earth {
+  animation: floaty 9s ease-in-out infinite alternate;
+}
 .dial {
   width: clamp(145px, 15vw, 184px);
   aspect-ratio: 1;
@@ -510,7 +513,7 @@ header.top {
   inset: -8%;
   border: 1px dashed #bbb4ff40;
   border-radius: 50%;
-  animation: spin 95s linear infinite;
+  animation: spin 28s linear infinite;
   pointer-events: none;
 }
 .power {
@@ -526,6 +529,7 @@ header.top {
     0 6px 25px #0e083870,
     0 0 45px #a67dffb0;
   transition: 0.25s;
+  animation: pulseGlow 2.8s ease-in-out infinite alternate;
 }
 .live .power {
   background: linear-gradient(150deg, #a8ffed 0%, #58e2ca 43%, #34afc2 100%);
@@ -556,8 +560,11 @@ header.top {
   width: 42%;
   height: 42%;
 }
+.beacon {
+  animation: lit 2.6s ease-in-out infinite alternate;
+}
 .live .beacon {
-  animation: lit 3s ease-in-out infinite alternate;
+  animation-duration: 1.6s;
 }
 .spin {
   animation: spin 1s linear infinite;
@@ -565,6 +572,22 @@ header.top {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes floaty {
+  from {
+    transform: translateY(6px) rotate(-0.6deg);
+  }
+  to {
+    transform: translateY(-10px) rotate(0.6deg);
+  }
+}
+@keyframes pulseGlow {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.14) saturate(1.15);
   }
 }
 @keyframes lit {
