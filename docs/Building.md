@@ -41,3 +41,15 @@ not notarized. The workflow has not yet been run in the target repository.
 
 Project layout: `src/` React interface, `src-tauri/` Rust backend, `scripts/` core bootstrap and
 packaging, `packaging/` NSIS installer, RPM spec and `.desktop` file.
+
+## Windows application manifest
+
+The Windows executable embeds `src-tauri/app.manifest` (wired in
+`src-tauri/build.rs` through tauri-build `WindowsAttributes::app_manifest`).
+It declares Windows 10/11 support, PerMonitorV2 DPI awareness, long-path
+awareness, the UTF-8 active code page and Common Controls v6 visual styles.
+
+The requested execution level is `asInvoker`: the main application never
+requires administrator rights. TUN mode elevates only the separate core
+helper process through ShellExecuteW `runas`, so the UAC prompt appears
+only when TUN is started.

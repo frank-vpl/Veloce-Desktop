@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
+- Windows application manifest (`src-tauri/app.manifest`) embedded via tauri-build:
+  Windows 10/11 supportedOS, PerMonitorV2 DPI awareness, long-path awareness, UTF-8
+  active code page and Common Controls v6 visual styles. The app stays `asInvoker`;
+  TUN elevates only the core helper through the UAC prompt.
 - Documentation set matching the Android version: README in English, Persian, Chinese and
   Russian, `docs/` guides, issue/PR templates, SECURITY, PRIVACY, CONTRIBUTING and a
   third-party licenses page.
