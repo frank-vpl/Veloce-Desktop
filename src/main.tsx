@@ -360,7 +360,7 @@ function App() {
       const result = preview
         ? ({
             data: fixture(),
-            version: "0.2.2",
+            version: "0.2.3",
             platform: "Desktop",
             arch: "x64",
             core: true,

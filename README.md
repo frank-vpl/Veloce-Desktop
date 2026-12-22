@@ -28,7 +28,7 @@ It is built with **Tauri 2 + Rust** and a **React 19 + TypeScript** interface, a
 [Hiddify core](https://github.com/hiddify/hiddify-core) **v6.1.1** in a dedicated worker process.
 No separate Hiddify installation is needed; release packages include the core.
 
-> **Status:** version **0.2.2** is published on GitHub Releases. Windows builds are unsigned and
+> **Status:** version **0.2.3** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
