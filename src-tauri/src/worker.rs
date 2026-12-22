@@ -1,0 +1,415 @@
+use crate::{
+    config::{self, Request},
+    err, Result,
+};
+use rand::Rng;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    env,
+    ffi::{c_char, CStr, CString},
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    path::{Path, PathBuf},
+    process::{self, Child, Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
+#[cfg(target_os = "linux")]
+const LIB: &str = "hiddify-core.so";
+#[cfg(windows)]
+const LIB: &str = "hiddify-core.dll";
+#[cfg(target_os = "macos")]
+const LIB: &str = "hiddify-core.dylib";
+pub fn root() -> Result<PathBuf> {
+    let exe = env::current_exe().map_err(err)?;
+    let dir = exe.parent().ok_or("Unknown program location")?;
+    #[allow(unused_mut)]
+    let mut dirs = vec![
+        dir.join("resources"),
+        dir.join("../Resources/resources"),
+        dir.join("../lib/Veloce/resources"),
+        dir.join("../lib/veloce/resources"),
+    ];
+    #[cfg(debug_assertions)]
+    dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources"));
+    dirs.into_iter()
+        .find(|d| d.join(LIB).is_file())
+        .ok_or("Bundled Hiddify Core library was not found".into())
+}
+fn engine(args: &[String]) -> Result<()> {
+    let path = root()?.join(LIB);
+    // A fresh worker owns the Go runtime. Never unload it or call Cobra twice.
+    #[cfg(not(target_os = "macos"))]
+    {
+        let mut h = Sha256::new();
+        std::io::copy(&mut std::fs::File::open(&path).map_err(err)?, &mut h).map_err(err)?;
+        let expected = if cfg!(windows) {
+            "075ddce5084024402ad11588585a989e7e063595f737f9871985edd207110fd5"
+        } else {
+            "943abcefa97b0bda215a3253ded43f58f217f74ef617d7d098c901e9fdbec7f7"
+        };
+        if format!("{:x}", h.finalize()) != expected {
+            return Err("Unexpected Hiddify Core checksum".into());
+        }
+    }
+    let argv = args
+        .iter()
+        .map(|x| CString::new(x.as_str()).map_err(err))
+        .collect::<Result<Vec<_>>>()?;
+    let mut ptrs = argv
+        .iter()
+        .map(|x| x.as_ptr() as *mut c_char)
+        .collect::<Vec<_>>();
+    // ABI from hiddify-core v6.1.1 platform/desktop/cmd_interface.go
+    unsafe {
+        let lib = Box::leak(Box::new(libloading::Library::new(path).map_err(err)?));
+        let parse: libloading::Symbol<unsafe extern "C" fn(i32, *mut *mut c_char) -> *mut c_char> =
+            lib.get(b"parseCli\0").map_err(err)?;
+        let result = parse(ptrs.len() as i32, ptrs.as_mut_ptr());
+        if !result.is_null() && !CStr::from_ptr(result).to_bytes().is_empty() {
+            return Err("Hiddify rejected this request".into());
+        }
+    }
+    Ok(())
+}
+pub fn dispatch() {
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    let r = match args.first().map(String::as_str) {
+        Some("--parse") if args.len() == 2 => {
+            engine(&["veloce".into(), "parse".into(), args[1].clone()])
+        }
+        Some("--srun") if args.len() == 1 => {
+            engine(&["veloce".into(), "srun".into(), "-c".into(), "stdin".into()])
+        }
+        Some("--core-version") => engine(&["veloce".into(), "version".into()]),
+        Some("--supervise") if args.len() == 3 => supervise(&args[1], &args[2]),
+        _ => return,
+    };
+    if let Err(e) = r {
+        eprintln!("{e}");
+        process::exit(1)
+    }
+    process::exit(0)
+}
+pub fn quiet(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    cmd
+}
+pub fn parse(input: String) -> Result<Value> {
+    if input.trim().is_empty() || input.len() > 4 * 1024 * 1024 {
+        return Err("Empty input or more than 4 MiB".into());
+    }
+    // Hiddify parse accepts a file path only. NamedTempFile creates a private random file.
+    let mut f = tempfile::NamedTempFile::new().map_err(err)?;
+    f.write_all(input.as_bytes()).map_err(err)?;
+    let mut child = quiet(
+        Command::new(env::current_exe().map_err(err)?)
+            .arg("--parse")
+            .arg(f.path()),
+    )
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null())
+    .spawn()
+    .map_err(err)?;
+    let mut stdout = child.stdout.take().unwrap();
+    let reader = thread::spawn(move || {
+        let mut b = vec![];
+        let _ = stdout.by_ref().take(32 * 1024 * 1024).read_to_end(&mut b);
+        b
+    });
+    let start = Instant::now();
+    while child.try_wait().map_err(err)?.is_none() {
+        if start.elapsed() > Duration::from_secs(30) {
+            stop(&mut child);
+            return Err("Import timed out".into());
+        }
+        thread::sleep(Duration::from_millis(25))
+    }
+    let bytes = reader.join().map_err(|_| "Import failed")?;
+    if !child.wait().map_err(err)?.success() {
+        return Err("Core rejected the profile. Check the format and required fields.".into());
+    }
+    let config = parse_output(&bytes)?;
+    Ok(
+        json!({"outbounds":config["outbounds"],"endpoints":config["endpoints"],"dns":{"servers":config["dns"]["servers"]}}),
+    )
+}
+fn stop(child: &mut Child) {
+    #[cfg(unix)]
+    {
+        if matches!(child.try_wait(), Ok(None)) {
+            unsafe {
+                libc::kill(child.id() as i32, libc::SIGTERM);
+            }
+            for _ in 0..25 {
+                if let Ok(Some(_)) = child.try_wait() {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(40));
+            }
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+struct Core(Child);
+impl Drop for Core {
+    fn drop(&mut self) {
+        stop(&mut self.0)
+    }
+}
+fn supervise(port: &str, key: &str) -> Result<()> {
+    if key.len() != 64 {
+        return Err("Invalid session".into());
+    }
+    let mut stream =
+        TcpStream::connect(("127.0.0.1", port.parse::<u16>().map_err(err)?)).map_err(err)?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(15)))
+        .map_err(err)?;
+    stream.write_all(key.as_bytes()).map_err(err)?;
+    let mut len = [0; 4];
+    stream.read_exact(&mut len).map_err(err)?;
+    let size = u32::from_be_bytes(len) as usize;
+    if size > 16 * 1024 * 1024 {
+        return Err("Profile too large".into());
+    }
+    let mut data = vec![0; size];
+    stream.read_exact(&mut data).map_err(err)?;
+    let (req, port, api, secret, probe): (Request, u16, u16, String, bool) =
+        serde_json::from_slice(&data).map_err(err)?;
+    let root = root()?;
+    let config = config::build(&req, &root, port, api, &secret, probe)?;
+    let mut core = Core(
+        quiet(Command::new(env::current_exe().map_err(err)?).arg("--srun"))
+            .current_dir(root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(err)?,
+    );
+    core.0
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(config.to_string().as_bytes())
+        .map_err(err)?;
+    stream
+        .set_read_timeout(Some(Duration::from_millis(250)))
+        .map_err(err)?;
+    loop {
+        if core.0.try_wait().map_err(err)?.is_some() {
+            break;
+        }
+        match stream.read(&mut [0u8]) {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+                ) =>
+            {
+                ()
+            }
+            _ => break,
+        }
+    }
+    Ok(())
+}
+#[cfg(windows)]
+fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    fn wide(x: &std::ffi::OsStr) -> Vec<u16> {
+        x.encode_wide().chain([0]).collect()
+    }
+    let action = wide("runas".as_ref());
+    let path = wide(exe.as_os_str());
+    let params = wide(format!("--supervise {port} {key}").as_ref());
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            action.as_ptr(),
+            path.as_ptr(),
+            params.as_ptr(),
+            std::ptr::null(),
+            0,
+        )
+    };
+    if result as isize <= 32 {
+        Err("Administrator permission was not granted".into())
+    } else {
+        Ok(None)
+    }
+}
+#[cfg(target_os = "linux")]
+fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
+    Command::new("/usr/bin/pkexec")
+        .arg(exe)
+        .args(["--supervise", port, key])
+        .spawn()
+        .map(Some)
+        .map_err(|_| "TUN requires polkit (pkexec)".into())
+}
+#[cfg(target_os = "macos")]
+fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
+    Command::new("/usr/bin/osascript").args(["-e","on run argv","-e","do shell script (quoted form of (item 1 of argv) & \" --supervise \" & item 2 of argv & \" \" & item 3 of argv) with administrator privileges","-e","end run"]).arg(exe).args([port,key]).spawn().map(Some).map_err(err)
+}
+pub struct Session {
+    control: TcpStream,
+    helper: Option<Child>,
+    pub port: u16,
+    api: u16,
+    secret: String,
+    pub started: Instant,
+    pub hold: bool,
+    pub proxy: bool,
+}
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _ = self.control.shutdown(std::net::Shutdown::Write);
+        let _ = self.control.set_nonblocking(false);
+        let _ = self.control.set_read_timeout(Some(Duration::from_secs(2)));
+        let _ = self.control.read(&mut [0]);
+        if let Some(mut helper) = self.helper.take() {
+            thread::spawn(move || {
+                let _ = helper.wait();
+            });
+        }
+    }
+}
+fn bind() -> Result<TcpListener> {
+    TcpListener::bind(("127.0.0.1", 0)).map_err(err)
+}
+impl Session {
+    pub fn start(req: &Request, probe: bool) -> Result<Self> {
+        let tun = !probe && req.settings["mode"] == "tun";
+        let listener = bind()?;
+        let control = listener.local_addr().map_err(err)?.port().to_string();
+        let port_socket = if probe {
+            bind()?
+        } else {
+            TcpListener::bind((
+                "127.0.0.1",
+                config::number(&req.settings, "port", 1024, 65535)? as u16,
+            ))
+            .map_err(|_| "Mixed port already in use")?
+        };
+        let api = bind()?.local_addr().map_err(err)?.port();
+        let port = port_socket.local_addr().map_err(err)?.port();
+        let key = format!(
+            "{:032x}{:032x}",
+            rand::thread_rng().gen::<u128>(),
+            rand::thread_rng().gen::<u128>()
+        );
+        let secret = format!("{:032x}", rand::thread_rng().gen::<u128>());
+        config::build(req, &root()?, port, api, &secret, probe)?;
+        let exe = env::current_exe().map_err(err)?;
+        listener.set_nonblocking(true).map_err(err)?;
+        let mut helper = if tun {
+            elevate(&exe, &control, &key)?
+        } else {
+            Some(
+                quiet(Command::new(exe).args(["--supervise", &control, &key]))
+                    .spawn()
+                    .map_err(err)?,
+            )
+        };
+        let start = Instant::now();
+        let mut stream = loop {
+            if start.elapsed() > Duration::from_secs(if tun { 60 } else { 10 }) {
+                return Err("Core startup timed out".into());
+            }
+            if let Some(h) = helper.as_mut() {
+                if h.try_wait().map_err(err)?.is_some() {
+                    return Err("Core could not start. Check permissions.".into());
+                }
+            }
+            if let Ok((mut conn, _)) = listener.accept() {
+                conn.set_read_timeout(Some(Duration::from_secs(1)))
+                    .map_err(err)?;
+                let mut challenge = [0; 64];
+                if conn.read_exact(&mut challenge).is_ok() && challenge == key.as_bytes() {
+                    break conn;
+                }
+            }
+            thread::sleep(Duration::from_millis(35))
+        };
+        drop(port_socket);
+        let bytes = serde_json::to_vec(&(req, port, api, &secret, probe)).map_err(err)?;
+        stream
+            .write_all(&(bytes.len() as u32).to_be_bytes())
+            .map_err(err)?;
+        stream.write_all(&bytes).map_err(err)?;
+        stream.set_nonblocking(true).map_err(err)?;
+        let session = Self {
+            control: stream,
+            helper,
+            port,
+            api,
+            secret,
+            started: Instant::now(),
+            hold: req.settings["hold"] == true && !tun,
+            proxy: !tun && !probe,
+        };
+        while session.started.elapsed() < Duration::from_secs(15) {
+            if !session.alive() {
+                return Err(
+                    "Hiddify Core stopped. Check server, DNS, permissions and network support."
+                        .into(),
+                );
+            }
+            if session.stats().is_some() && TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                return Ok(session);
+            }
+            thread::sleep(Duration::from_millis(100))
+        }
+        Err("Hiddify Core did not become ready".into())
+    }
+    pub fn alive(&self) -> bool {
+        matches!(self.control.peek(&mut [0]),Err(e) if e.kind()==std::io::ErrorKind::WouldBlock)
+    }
+    pub fn stats(&self) -> Option<Value> {
+        let resp = reqwest::blocking::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_millis(900))
+            .build()
+            .ok()?
+            .get(format!("http://127.0.0.1:{}/connections", self.api))
+            .bearer_auth(&self.secret)
+            .send()
+            .ok()?
+            .error_for_status()
+            .ok()?
+            .json::<Value>()
+            .ok()?;
+        Some(
+            json!({"down":resp["downloadTotal"].as_u64()?,"up":resp["uploadTotal"].as_u64()?,"seconds":self.started.elapsed().as_secs(),"active":true}),
+        )
+    }
+}
+
+// Some converters print a status line to stdout before the JSON.
+fn parse_output(bytes: &[u8]) -> Result<Value> {
+    let line = bytes
+        .split(|&v| v == b'\n')
+        .rev()
+        .find(|line| line.starts_with(b"{"))
+        .ok_or("Missing Hiddify JSON")?;
+    let parsed: Value = serde_json::from_slice(line).map_err(|_| "Invalid Hiddify output")?;
+    if !parsed["outbounds"].is_array() && !parsed["endpoints"].is_array() {
+        return Err("No compatible servers".into());
+    }
+    Ok(parsed)
+}
+#[test]
+fn cli_output() {
+    assert!(parse_output(b"Convert using singbox\n{\"outbounds\":[]}\n").is_ok());
+    assert!(parse_output(b"invalid").is_err());
+}

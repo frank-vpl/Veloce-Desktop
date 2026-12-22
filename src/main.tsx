@@ -1,0 +1,1021 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import {
+  LayoutGrid,
+  Globe2,
+  Layers3,
+  Waypoints,
+  Settings2,
+  Activity,
+  Power,
+  Plus,
+  ChevronRight,
+  Sun,
+  Moon,
+  Star,
+  Search,
+  Signal,
+  ArrowUpDown,
+  RefreshCw,
+  ShieldCheck,
+  Monitor,
+  Check,
+  LockKeyhole,
+  LoaderCircle,
+  Trash2,
+  Pencil,
+  Share2,
+  Wifi,
+  Server as Machine,
+  ChevronDown,
+  Clock3,
+  Shield,
+  ShieldOff,
+  ArrowDown,
+  ArrowUp,
+  ArrowRight,
+  Globe,
+  Ellipsis,
+  FilePlus2,
+  Inbox,
+  X,
+} from "lucide-react";
+import "@fontsource-variable/inter/index.css";
+import "./style.css";
+import { translate } from "./i18n";
+import {
+  defaults,
+  replaceSource,
+  protocol,
+  bytes,
+  clock,
+  type Store,
+  type Server,
+  type Source,
+  type Obj,
+} from "./model";
+import { Earth, Flag, Metric, clean } from "./visual";
+import { Modal, Import, Share, Settings, receive } from "./forms";
+import { preview, fixture } from "./preview";
+const pages = [
+  "Overview",
+  "Servers",
+  "Profiles",
+  "Routing",
+  "Activity",
+  "Settings",
+];
+const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
+const blank = (): Store => ({
+  sources: [],
+  settings: {
+    ...defaults,
+    lang: navigator.language.startsWith("fa") ? "fa" : "en",
+  },
+  stars: [],
+  selected: "",
+});
+const zeros = () => Array(26).fill(0) as number[];
+const emptyStats = () => ({
+  up: 0,
+  down: 0,
+  seconds: 0,
+  rx: zeros(),
+  tx: zeros(),
+});
+type Stats = ReturnType<typeof emptyStats>;
+function App() {
+  const [d, write] = useState<Store>(blank),
+    [info, meta] = useState<Obj>({}),
+    [pass, key] = useState(""),
+    [page, show] = useState(0),
+    [modal, dialog] = useState(""),
+    [source, pick] = useState<Source>(),
+    [link, fill] = useState("");
+  const [online, state] = useState(false),
+    [busy, wait] = useState(false),
+    [held, hold] = useState(false),
+    [data, setData] = useState(emptyStats),
+    [testing, testingNow] = useState(false),
+    [delays, measure] = useState<Record<string, number>>({}),
+    [refreshing, updating] = useState(false);
+  const [filter, search] = useState(""),
+    [stars, star] = useState(false),
+    [sorted, sort] = useState(false),
+    [group, scope] = useState(""),
+    [toast, pop] = useState(""),
+    [events, log] = useState<Array<[string, string]>>([]);
+  const s = d.settings,
+    t = translate(s.lang),
+    rtl = ["fa", "ar"].includes(s.lang);
+  const list = d.sources.flatMap((x) => x.nodes),
+    current = list.find((n) => n.id === d.selected);
+  const previous = useRef(d),
+    serial = useRef(Promise.resolve()),
+    last = useRef(0),
+    seq = useRef(0),
+    checking = useRef(false),
+    action = useRef<() => void>(() => {}),
+    started = useRef(false);
+  const visible = list.filter(
+    (n) =>
+      (!group || d.sources.find((x) => x.id === group)?.nodes.includes(n)) &&
+      (!stars || d.stars.includes(n.id)) &&
+      (n.name + " " + n.raw.type + " " + (n.raw.server || ""))
+        .toLowerCase()
+        .includes(filter.toLowerCase()),
+  );
+  if (sorted)
+    visible.sort(
+      (a, b) =>
+        (delays[a.id] > 0 ? delays[a.id] : 1e8) -
+        (delays[b.id] > 0 ? delays[b.id] : 1e8),
+    );
+  const quick = [...list]
+    .sort(
+      (a, b) =>
+        Number(b.id === d.selected) - Number(a.id === d.selected) ||
+        Number(d.stars.includes(b.id)) - Number(d.stars.includes(a.id)),
+    )
+    .slice(0, 4);
+  const update = (v: Obj) => meta((x) => ({ ...x, ...v }));
+  const record = (message: string) =>
+    log((x) =>
+      [
+        [new Date().toLocaleTimeString(), message] as [string, string],
+        ...x,
+      ].slice(0, 150),
+    );
+  function note(message: string) {
+    pop(message);
+    window.clearTimeout(last.current);
+    last.current = window.setTimeout(() => pop(""), 4600);
+  }
+  function fail(e: any) {
+    note(String(e));
+    record(String(e));
+  }
+  function save(next: Store, newPass?: string) {
+    previous.current = next;
+    write(next);
+    if (!preview)
+      serial.current = serial.current
+        .then(async () => {
+          await invoke("save", { data: next, newPass: newPass ?? null });
+          if (newPass !== undefined) {
+            update({ protected: !!newPass });
+            note(t("Saved"));
+          }
+        })
+        .catch(fail);
+  }
+  function settings(k: string, v: any) {
+    if (k === "mode" && online) {
+      note(t("Please disconnect first"));
+      return;
+    }
+    save({ ...d, settings: { ...s, [k]: v } });
+  }
+  function go(i: number, id = "") {
+    show(i);
+    search("");
+    star(false);
+    scope(id);
+    document.querySelector("main")?.scrollTo(0, 0);
+  }
+  function open(src?: Source, url = "") {
+    pick(src);
+    fill(url);
+    dialog("import");
+  }
+  const cancel = () => {
+    seq.current++;
+    testingNow(false);
+    measure((ds) =>
+      Object.fromEntries(Object.entries(ds).filter(([, v]) => v !== 0)),
+    );
+  };
+  async function test(nodes: Server[]) {
+    if (testing) return cancel();
+    const id = ++seq.current;
+    testingNow(true);
+    const queue = nodes.slice();
+    const run = async () => {
+      while (queue.length && seq.current === id) {
+        const n = queue.shift()!;
+        measure((ds) => ({ ...ds, [n.id]: 0 }));
+        let value = -1;
+        try {
+          if (preview) {
+            await new Promise((r) => setTimeout(r, 240));
+            value = [28, 36, 49, 61, 103, 114, 129, 169][list.indexOf(n)] || 76;
+          } else
+            value = await invoke<number>("probe", {
+              request: { node: n, settings: s },
+            });
+        } catch {}
+        if (seq.current === id) measure((ds) => ({ ...ds, [n.id]: value }));
+      }
+    };
+    await Promise.all([run(), run(), run()]);
+    if (seq.current === id) {
+      testingNow(false);
+      record(t("Test complete"));
+    }
+  }
+  async function toggle(n = current, store = d, switching = false) {
+    if (busy) return;
+    if (!n && !online && !held) {
+      list.length ? go(1) : open();
+      return;
+    }
+    cancel();
+    const down = (online || held) && !switching;
+    if (
+      !down &&
+      n &&
+      !preview &&
+      ["socks", "http", "vless", "trojan"].includes(n.raw.type) &&
+      !n.raw.tls?.enabled &&
+      !window.confirm(
+        t(
+          "This server link does not encrypt its transport. Use only a trusted provider.",
+        ),
+      )
+    )
+      return;
+    wait(true);
+    try {
+      if (preview) await new Promise((r) => setTimeout(r, 400));
+      else if (down) await invoke("disconnect");
+      else
+        await invoke("connect", {
+          request: { node: n, settings: store.settings },
+        });
+      if (switching) save({ ...previous.current, selected: n!.id });
+      hold(false);
+      state(!down);
+      setData(emptyStats());
+      record(
+        t(down ? "Session ended" : "Connected") + (down ? "" : " · " + n!.name),
+      );
+      checking.current = false;
+    } catch (e) {
+      state(false);
+      fail(e);
+    } finally {
+      wait(false);
+    }
+  }
+  action.current = () => {
+    if (info.ready && !modal) void toggle();
+  };
+  function choose(n: Server) {
+    if (busy) return;
+    if (n.id !== d.selected) {
+      if (online) void toggle(n, d, true);
+      else save({ ...d, selected: n.id });
+    }
+    go(0);
+  }
+  async function refresh(items: Source[]) {
+    if (refreshing) return;
+    updating(true);
+    for (const x of items.filter((x) => x.url)) {
+      try {
+        if (preview) throw Error(t("Use desktop build to connect."));
+        const nodes = await receive(
+          x.url,
+          true,
+          x.url.startsWith("http:"),
+          x.id,
+        );
+        if (!previous.current.sources.includes(x)) continue;
+        if (
+          online &&
+          x.nodes.some((n) => n.id === d.selected) &&
+          !nodes.some((n) => n.id === d.selected)
+        )
+          throw Error(t("Please disconnect first"));
+        save(
+          replaceSource(previous.current, { ...x, nodes, updated: Date.now() }),
+        );
+        note(t("Updated") + " · " + x.name);
+      } catch (e) {
+        fail(e);
+      }
+    }
+    updating(false);
+  }
+  async function updates() {
+    if (preview) {
+      note(t("Use desktop build to connect."));
+      return;
+    }
+    try {
+      const u = await invoke<Obj>("update");
+      if (u.new) {
+        update({ latest: u.version });
+        note(t("Update available") + " · " + u.version);
+      } else note(t("No update available"));
+    } catch (e) {
+      fail(e);
+    }
+  }
+  async function init(p: string | null) {
+    try {
+      const result = preview
+        ? ({
+            data: fixture(),
+            version: "0.1.0",
+            platform: "Desktop",
+            arch: "x64",
+            core: true,
+          } as Obj)
+        : await invoke<Obj>("load", { pass: p });
+      if (result.locked) {
+        update(result);
+        return;
+      }
+      const store: Store = result.data
+        ? { ...result.data, settings: { ...defaults, ...result.data.settings } }
+        : blank();
+      previous.current = store;
+      write(store);
+      meta({ ...result, ready: true });
+      key("");
+      if (preview) {
+        state(true);
+        measure(
+          Object.fromEntries(
+            store.sources[0].nodes.map((n, i) => [
+              n.id,
+              [28, 36, 49, 61, 103, 114, 129, 169][i],
+            ]),
+          ),
+        );
+        setData({
+          seconds: 4722,
+          down: 1387459055,
+          up: 246744507,
+          rx: [
+            1, 3, 2, 4, 8, 7, 10, 5, 4, 6, 9, 7, 8, 12, 10, 16, 19, 15, 12, 7,
+            6, 11, 8, 13, 16, 12.4,
+          ].map((n) => n * 1048576),
+          tx: [
+            1, 2, 1, 1, 3, 4, 2, 2, 1, 3, 2, 4, 3, 6, 4, 5, 2, 3, 1, 2, 4, 6, 3,
+            5, 4, 3.8,
+          ].map((n) => n * 1048576),
+        });
+      } else {
+        if (result.link) open(undefined, result.link);
+        if (store.settings.updates) void updates();
+        const node = store.sources
+          .flatMap((x) => x.nodes)
+          .find((n) => n.id === store.selected);
+        if (!result.link && store.settings.auto && node)
+          void toggle(node, store);
+        else if (store.settings.refresh)
+          void refresh(
+            store.sources.filter((x) => Date.now() - x.updated >= 86400000),
+          );
+      }
+    } catch (e) {
+      update({ error: String(e) });
+      fail(e);
+    }
+  }
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void init(null);
+    if (!preview) {
+      void listen("toggle", () => action.current());
+      void listen<string>("import-link", (e) => open(undefined, e.payload));
+    }
+    const hot = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "n" &&
+        !document.querySelector("dialog")
+      ) {
+        e.preventDefault();
+        open();
+      }
+      if (e.key === " " && e.target === document.body) {
+        e.preventDefault();
+        action.current();
+      }
+    };
+    window.addEventListener("keydown", hot);
+    return () => window.removeEventListener("keydown", hot);
+  }, []);
+  useEffect(() => {
+    if (!online || busy) return;
+    let valid = true;
+    let last = performance.now();
+    const id = setInterval(async () => {
+      if (checking.current) return;
+      checking.current = true;
+      try {
+        if (preview) {
+          setData((o) => {
+            const rx = (10 + Math.random() * 7) * 1048576,
+              tx = (1.6 + Math.random() * 3) * 1048576;
+            return {
+              seconds: o.seconds + 1,
+              down: o.down + rx,
+              up: o.up + tx,
+              rx: [...o.rx.slice(1), rx],
+              tx: [...o.tx.slice(1), tx],
+            };
+          });
+          return;
+        }
+        const v = await invoke<Obj>("stats");
+        if (!valid) return;
+        if (!v.active) {
+          state(false);
+          hold(!!v.held);
+          fail(t(v.held ? "System proxy held until released" : "Core stopped"));
+          return;
+        }
+        if (v.down == null) return;
+        const now = performance.now(),
+          dt = Math.max(0.1, (now - last) / 1000);
+        last = now;
+        setData((o) => ({
+          seconds: v.seconds,
+          down: v.down,
+          up: v.up,
+          rx: [...o.rx.slice(1), Math.max(0, v.down - o.down) / dt],
+          tx: [...o.tx.slice(1), Math.max(0, v.up - o.up) / dt],
+        }));
+      } catch (e) {
+        if (valid) fail(e);
+      } finally {
+        checking.current = false;
+      }
+    }, 1000);
+    return () => {
+      valid = false;
+      clearInterval(id);
+    };
+  }, [online, busy]);
+  useEffect(() => {
+    document.documentElement.dir = rtl ? "rtl" : "ltr";
+    document.documentElement.lang = s.lang;
+  }, [s.lang]);
+  if (!info.ready)
+    return (
+      <div className="loader">
+        <img src="./veloce.svg" width={75} />
+        <h1>Veloce</h1>
+        {info.locked ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void init(pass);
+            }}
+          >
+            <input
+              type="password"
+              autoFocus
+              autoComplete="current-password"
+              placeholder={t("Vault password")}
+              value={pass}
+              onChange={(e) => key(e.target.value)}
+            />
+            <button className="primary">
+              <LockKeyhole size={16} />
+              {t("Unlock")}
+            </button>
+          </form>
+        ) : (
+          !info.error && <LoaderCircle className="spin" />
+        )}
+        <p>{info.error}</p>
+      </div>
+    );
+  const status = t(
+    busy
+      ? online
+        ? "Disconnecting"
+        : "Connecting"
+      : held
+        ? "Release proxy"
+        : online
+          ? "Connected"
+          : "Disconnected",
+  );
+  const mode = (
+    <div className="mode">
+      {["system", "tun"].map((m, i) => {
+        const Icon = i ? Shield : Monitor;
+        return (
+          <button
+            key={m}
+            disabled={busy}
+            className={m === s.mode ? "selected" : ""}
+            aria-pressed={m === s.mode}
+            onClick={() => settings("mode", m)}
+          >
+            <Icon size={16} />
+            {t(i ? "TUN Mode" : "System Proxy")}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const add = (
+    <button className="primary" onClick={() => open()}>
+      <Plus size={18} />
+      {t("Add profile")}
+    </button>
+  );
+  function row(n: Server) {
+    const fav = d.stars.includes(n.id),
+      sel = d.selected === n.id,
+      delay = delays[n.id];
+    return (
+      <div key={n.id} className={"server " + (sel ? "active" : "")}>
+        <button
+          className="serverName"
+          disabled={busy}
+          onClick={() => choose(n)}
+          title={n.raw.server}
+        >
+          <Flag name={n.name} />
+          <span className="truncate" dir="auto">
+            {clean(n.name)}
+          </span>
+          {sel && <Check size={16} className="mark" />}
+        </button>
+        <small className="type" dir="ltr">
+          {protocol(n.raw.type)}
+        </small>
+        <button
+          className={
+            "latency " +
+            (!delay ? "" : delay < 0 ? "red" : delay > 100 ? "yellow" : "green")
+          }
+          disabled={busy || testing}
+          onClick={() => test([n])}
+          title={t("Test")}
+          dir="ltr"
+        >
+          {delay === 0 ? (
+            <LoaderCircle size={15} className="spin" />
+          ) : (
+            <Signal size={16} strokeWidth={2.6} />
+          )}{" "}
+          {delay === 0
+            ? ""
+            : delay > 0
+              ? delay + " ms"
+              : delay < 0
+                ? t("Test failed")
+                : t("Test")}
+        </button>
+        <button
+          title={t(fav ? "Unfavorite" : "Favorite")}
+          className={"icon " + (fav ? "fav" : "")}
+          onClick={() =>
+            save({
+              ...d,
+              stars: fav
+                ? d.stars.filter((x) => x !== n.id)
+                : [...d.stars, n.id],
+            })
+          }
+        >
+          <Star size={17} fill={fav ? "currentColor" : "none"} />
+        </button>
+      </div>
+    );
+  }
+  function empty() {
+    return (
+      <div className="empty">
+        <Inbox />
+        <h3>{t(list.length ? "No results" : "Bring your own server")}</h3>
+        <span>
+          {t(
+            list.length
+              ? "Try a different search"
+              : "Add a subscription or a configuration file from your provider.",
+          )}
+        </span>
+        {!list.length && add}
+      </div>
+    );
+  }
+  return (
+    <div
+      className={
+        "shell " + s.theme + " " + s.accent + (s.motion ? "" : " still")
+      }
+      dir={rtl ? "rtl" : "ltr"}
+    >
+      <aside>
+        <div className="brand">
+          <img src="./veloce.svg" alt="" />
+          Veloce
+        </div>
+        <nav>
+          {pages.map((title, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={i}
+                aria-label={t(title)}
+                title={t(title)}
+                className={page === i ? "current" : ""}
+                aria-current={page === i ? "page" : undefined}
+                onClick={() => go(i)}
+              >
+                <Icon size={19} />
+                <span>{t(title)}</span>
+                {i === 1 && !!list.length && <b>{list.length}</b>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="sideBottom">
+          {preview && <span className="preview">{t("Preview")}</span>}
+          <button className="core" onClick={() => go(5)}>
+            <span className="coreIcon">
+              <Machine size={17} />
+            </span>
+            <span>
+              Hiddify Core
+              <small dir="ltr">
+                <i className={info.core ? "lit" : ""} />
+                v6.1.1
+              </small>
+            </span>
+          </button>
+          <div className="sidefoot">
+            <span dir="ltr">Veloce {info.version}</span>
+            <button
+              className="icon"
+              title={t("Theme")}
+              onClick={() =>
+                settings("theme", s.theme === "light" ? "dark" : "light")
+              }
+            >
+              {s.theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+          </div>
+        </div>
+      </aside>
+      <main>
+        <div className="canvas">
+          <header className="top">
+            <h1>{t(pages[page])}</h1>
+            {page === 0 ? (
+              mode
+            ) : page === 1 || page === 2 ? (
+              add
+            ) : page === 4 ? (
+              <button className="subtle" onClick={() => log([])}>
+                {t("Clear")}
+              </button>
+            ) : online ? (
+              <small>{t("Settings apply on reconnect.")}</small>
+            ) : null}
+          </header>
+          {page === 0 && (
+            <>
+              <section className={"hero panel " + (online ? "live" : "")}>
+                <div className="heroMain">
+                  <div className="heroText">
+                    <div className="state">
+                      {online ? (
+                        <ShieldCheck size={16} />
+                      ) : (
+                        <ShieldOff size={16} />
+                      )}{" "}
+                      {status}
+                    </div>
+                    <div className="timer" dir="ltr">
+                      {clock(data.seconds)}
+                    </div>
+                    <button
+                      className="chosen"
+                      onClick={() => (list.length ? go(1) : open())}
+                    >
+                      {current ? (
+                        <>
+                          <Flag name={current.name} />
+                          <span className="truncate" dir="auto">
+                            {clean(current.name)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Globe size={19} />
+                          {t(list.length ? "Choose a server" : "Add profile")}
+                        </>
+                      )}
+                      <ChevronDown size={16} />
+                    </button>
+                  </div>
+                  <div className="space">
+                    <Earth />
+                    <div className="dial">
+                      <button
+                        className="power"
+                        aria-label={t(online ? "Disconnect" : "Connect")}
+                        title={t(online ? "Disconnect" : "Connect")}
+                        disabled={busy}
+                        onClick={() => toggle()}
+                      >
+                        {busy ? (
+                          <LoaderCircle className="spin" />
+                        ) : (
+                          <Power strokeWidth={2.2} />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="metrics">
+                  <Metric
+                    i={0}
+                    name={t("Download")}
+                    history={data.rx}
+                    total={data.down}
+                  />
+                  <Metric
+                    i={1}
+                    name={t("Upload")}
+                    history={data.tx}
+                    total={data.up}
+                  />
+                  <Metric
+                    i={2}
+                    name={t("Latency")}
+                    history={[]}
+                    total={delays[d.selected]}
+                  />
+                </div>
+              </section>
+              {s.mode === "tun" && !online && (
+                <small className="hint">
+                  {t("VPN requires administrator permission.")}
+                </small>
+              )}
+              <header className="sectionTitle">
+                <h2>{t("Quick access")}</h2>
+                <div className="tools">
+                  {list.length > 0 && (
+                    <button className="link" onClick={() => go(1)}>
+                      {t("View all")}
+                      <ArrowRight size={16} />
+                    </button>
+                  )}
+                  {list.length > 0 && (
+                    <button className="subtle" onClick={() => open()}>
+                      <Plus size={16} />
+                      {t("Add profile")}
+                    </button>
+                  )}
+                </div>
+              </header>
+              <section className="panel rows">
+                {quick.length ? quick.map(row) : empty()}
+              </section>
+            </>
+          )}
+          {page === 1 && (
+            <>
+              <div className="filters">
+                <label className="search">
+                  <Search size={17} />
+                  <input
+                    autoFocus
+                    placeholder={t("Search servers")}
+                    value={filter}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </label>
+                <select
+                  aria-label={t("Profiles")}
+                  value={group}
+                  onChange={(e) => scope(e.target.value)}
+                >
+                  <option value="">{t("All profiles")}</option>
+                  {d.sources.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className={"icon boxed " + (stars ? "fav" : "")}
+                  title={t("Favorites")}
+                  onClick={() => star(!stars)}
+                >
+                  <Star size={17} fill={stars ? "currentColor" : "none"} />
+                </button>
+                <button
+                  className={"icon boxed " + (sorted ? "selected" : "")}
+                  title={t("Sort by delay")}
+                  onClick={() => sort(!sorted)}
+                >
+                  <ArrowUpDown size={17} />
+                </button>
+                <button
+                  className="subtle"
+                  disabled={(!visible.length && !testing) || busy}
+                  onClick={() => test(visible)}
+                >
+                  <Activity size={17} />
+                  {t(testing ? "Stop" : "Test all")}
+                </button>
+              </div>
+              <section className="panel rows">
+                {visible.length ? visible.map(row) : empty()}
+              </section>
+            </>
+          )}
+          {page === 2 && (
+            <>
+              {d.sources.some((x) => x.url) && (
+                <button
+                  className="link"
+                  disabled={refreshing}
+                  onClick={() => refresh(d.sources)}
+                >
+                  <RefreshCw size={16} className={refreshing ? "spin" : ""} />
+                  {t("Refresh all subscriptions")}
+                </button>
+              )}
+              {d.sources.map((x) => (
+                <section className="panel profile" key={x.id}>
+                  <button className="info" onClick={() => go(1, x.id)}>
+                    <Layers3 />
+                    <span className="truncate">
+                      {x.name}
+                      <small>
+                        {x.nodes.length} {t("Servers")} ·{" "}
+                        {x.url ? new URL(x.url).hostname : t("Local")} ·{" "}
+                        {new Date(x.updated).toLocaleDateString(s.lang)}
+                      </small>
+                    </span>
+                  </button>
+                  {x.url && (
+                    <button
+                      className="icon"
+                      title={t("Refresh")}
+                      disabled={refreshing}
+                      onClick={() => refresh([x])}
+                    >
+                      <RefreshCw
+                        size={16}
+                        className={refreshing ? "spin" : ""}
+                      />
+                    </button>
+                  )}
+                  <button
+                    className="icon"
+                    title={t("Share")}
+                    onClick={() => {
+                      pick(x);
+                      dialog("share");
+                    }}
+                  >
+                    <Share2 size={16} />
+                  </button>
+                  <button
+                    className="icon"
+                    title={t("Edit")}
+                    onClick={() => open(x)}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                  <button
+                    className="icon"
+                    title={t("Remove")}
+                    onClick={() => {
+                      pick(x);
+                      dialog("remove");
+                    }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </section>
+              ))}
+              {!list.length && <section className="panel">{empty()}</section>}
+            </>
+          )}
+          {(page === 3 || page === 5) && (
+            <Settings
+              key={page}
+              info={info}
+              routing={page === 3}
+              s={s}
+              t={t}
+              set={settings}
+              protect={(newPass) => save(d, newPass)}
+              updates={updates}
+              note={note}
+            />
+          )}
+          {page === 4 && (
+            <>
+              <section className="panel totals">
+                {[
+                  clock(data.seconds),
+                  bytes(data.down).join(" "),
+                  bytes(data.up).join(" "),
+                ].map((v, i) => (
+                  <div key={i}>
+                    <small>{t(["Session time", "Received", "Sent"][i])}</small>
+                    <b dir="ltr">{v}</b>
+                  </div>
+                ))}
+              </section>
+              <h2>{t("Event log")}</h2>
+              <section className="panel events">
+                {events.length ? (
+                  events.map(([time, msg], i) => (
+                    <div key={i}>
+                      <time dir="ltr">{time}</time>
+                      <span>{msg}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="empty">{t("No activity yet")}</div>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      </main>
+      {modal === "import" && (
+        <Import
+          t={t}
+          source={source}
+          link={link}
+          close={() => dialog("")}
+          submit={(x) => {
+            if (online && source?.nodes.some((n) => n.id === d.selected))
+              throw Error(t("Please disconnect first"));
+            save(replaceSource(previous.current, x));
+            dialog("");
+            go(1, x.id);
+            note(t("Saved"));
+            record(t("Profile added") + " · " + x.name);
+          }}
+        />
+      )}
+      {modal === "share" && source && (
+        <Share t={t} source={source} close={() => dialog("")} note={note} />
+      )}
+      {modal === "remove" && source && (
+        <Modal t={t} close={() => dialog("")} title="Remove source">
+          <h3>{source.name}</h3>
+          <p>
+            {t(
+              "This removes the source and its saved servers from this device.",
+            )}
+          </p>
+          <footer>
+            <button onClick={() => dialog("")}>{t("Cancel")}</button>
+            <button
+              className="danger"
+              onClick={() => {
+                const owns = source.nodes.some((x) => x.id === d.selected);
+                dialog("");
+                if (owns && online) return note(t("Please disconnect first"));
+                const sources = d.sources.filter((x) => x.id !== source.id);
+                save({
+                  ...d,
+                  sources,
+                  stars: d.stars.filter(
+                    (id) => !source.nodes.some((n) => n.id === id),
+                  ),
+                  selected: owns ? "" : d.selected,
+                });
+                record(t("Remove source") + " · " + source.name);
+              }}
+            >
+              {t("Remove")}
+            </button>
+          </footer>
+        </Modal>
+      )}
+      {toast && (
+        <button className="toast" onClick={() => pop("")} role="status">
+          {toast}
+          <X size={15} />
+        </button>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

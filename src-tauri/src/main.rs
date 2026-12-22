@@ -1,0 +1,348 @@
+#![cfg_attr(all(not(debug_assertions), windows), windows_subsystem = "windows")]
+mod config;
+mod proxy;
+mod vault;
+mod worker;
+use config::Request;
+use proxy::Proxy;
+use serde_json::{json, Value};
+use std::{
+    io::Read,
+    net::{TcpStream, ToSocketAddrs},
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+use tauri::{Emitter, Manager, State};
+use vault::Vault;
+use worker::Session;
+type Result<T> = std::result::Result<T, String>;
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+struct App {
+    vault: Vault,
+    session: Mutex<Option<Session>>,
+    portable: bool,
+}
+type Shared = Arc<App>;
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(err)?
+}
+#[tauri::command]
+async fn load(state: State<'_, Shared>, pass: Option<String>) -> Result<Value> {
+    let app = state.inner().clone();
+    blocking(move || {
+        let mut v = app.vault.load(pass)?;
+        v["portable"] = json!(app.portable);
+        v["version"] = json!(env!("CARGO_PKG_VERSION"));
+        v["platform"] = json!(std::env::consts::OS);
+        v["arch"] = json!(std::env::consts::ARCH);
+        v["link"] = json!(std::env::args()
+            .skip(1)
+            .find(|a| a.starts_with("veloce://")));
+        v["lan"] = json!(config::lan());
+        v["core"] = json!(worker::root().is_ok());
+        Ok(v)
+    })
+    .await
+}
+#[tauri::command]
+async fn save(state: State<'_, Shared>, data: Value, new_pass: Option<String>) -> Result<()> {
+    let app = state.inner().clone();
+    blocking(move || app.vault.save(data, new_pass)).await
+}
+fn checked_url(text: &str, allow_http: bool) -> Result<url::Url> {
+    if text.len() > 8192 || text.contains('\\') || text.chars().any(|c| c.is_control()) {
+        return Err("Invalid URL".into());
+    }
+    let u = url::Url::parse(text).map_err(err)?;
+    if !(u.scheme() == "https" || (u.scheme() == "http" && allow_http))
+        || !u.username().is_empty()
+        || u.password().is_some()
+        || u.fragment().is_some()
+        || u.port() == Some(0)
+    {
+        return Err("Check URL or allow HTTP".into());
+    }
+    Ok(u)
+}
+fn fetch(text: &str, allow: bool) -> Result<String> {
+    let url = checked_url(text, allow)?;
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(concat!("Veloce/", env!("CARGO_PKG_VERSION")))
+        .timeout(Duration::from_secs(22))
+        .redirect(reqwest::redirect::Policy::custom(move |a| {
+            if a.previous().len() >= 5 || checked_url(a.url().as_str(), allow).is_err() {
+                a.stop()
+            } else {
+                a.follow()
+            }
+        }))
+        .build()
+        .map_err(err)?;
+    let res = client
+        .get(url)
+        .send()
+        .map_err(|e| e.without_url().to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("HTTP {}", res.status()));
+    }
+    let mut buf = vec![];
+    res.take(4194305).read_to_end(&mut buf).map_err(err)?;
+    if buf.len() > 4194304 {
+        return Err("Maximum size is 4 MiB".into());
+    }
+    String::from_utf8(buf).map_err(|_| "Not a UTF-8 document".into())
+}
+#[tauri::command]
+async fn import_profiles(text: String, url: bool, allow_http: bool) -> Result<Value> {
+    blocking(move || worker::parse(if url { fetch(&text, allow_http)? } else { text })).await
+}
+#[tauri::command]
+async fn update() -> Result<Value> {
+    blocking(||{
+ let data:Value=serde_json::from_str(&fetch("https://api.github.com/repos/frank-vpl/Veloce-Desktop/releases/latest",false)?).map_err(err)?;
+ let latest=semver::Version::parse(data["tag_name"].as_str().ok_or("Missing tag")?.trim_start_matches('v')).map_err(err)?;
+ Ok(json!({"new":latest>semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap(),"version":latest.to_string()}))
+ }).await
+}
+fn stop(app: &App) -> Result<()> {
+    let mut lock = app.session.lock().map_err(err)?;
+    let result = Proxy::restore(&app.vault.base);
+    *lock = None;
+    result
+}
+#[tauri::command]
+async fn disconnect(state: State<'_, Shared>) -> Result<()> {
+    let app = state.inner().clone();
+    blocking(move || stop(&app)).await
+}
+#[tauri::command]
+async fn connect(state: State<'_, Shared>, request: Request) -> Result<()> {
+    let app = state.inner().clone();
+    blocking(move || {
+        let mut lock = app.session.lock().map_err(err)?;
+        Proxy::restore(&app.vault.base)?;
+        *lock = None;
+        let session = Session::start(&request, false)?;
+        if session.proxy {
+            Proxy::start(&app.vault.base, session.port)?;
+        }
+        *lock = Some(session);
+        Ok(())
+    })
+    .await
+}
+#[tauri::command]
+async fn stats(state: State<'_, Shared>) -> Result<Value> {
+    let app = state.inner().clone();
+    blocking(move || {
+        let mut lock = app.session.lock().map_err(err)?;
+        if let Some(session) = lock.as_ref() {
+            if session.alive() {
+                return Ok(session.stats().unwrap_or(
+                    json!({"active":true,"seconds":session.started.elapsed().as_secs()}),
+                ));
+            }
+            let held = session.hold;
+            if !held {
+                Proxy::restore(&app.vault.base)?;
+                *lock = None;
+            }
+            return Ok(json!({"active":false,"held":held,"crashed":true}));
+        }
+        Ok(json!({"active":false}))
+    })
+    .await
+}
+fn measure(req: Request) -> Result<u64> {
+    let s = &req.settings;
+    let timeout = Duration::from_secs(config::number(s, "timeout", 2, 30)?);
+    let raw = &req.node["raw"];
+    let host = raw["server"]
+        .as_str()
+        .or_else(|| raw["peers"][0]["address"].as_str())
+        .unwrap_or("");
+    let port = raw["server_port"]
+        .as_u64()
+        .or_else(|| raw["peers"][0]["port"].as_u64())
+        .unwrap_or(0);
+    let ms = |t: Instant| t.elapsed().as_millis().max(1) as u64;
+    match s["test"].as_str() {
+        Some("tcp") | Some("icmp") => {
+            let addr = (host, port as u16)
+                .to_socket_addrs()
+                .map_err(err)?
+                .next()
+                .ok_or("Invalid host")?;
+            let start = Instant::now();
+            if s["test"] == "tcp" {
+                TcpStream::connect_timeout(&addr, timeout).map_err(err)?;
+            } else {
+                let mut ping = std::process::Command::new("ping");
+                if cfg!(windows) {
+                    ping.args(["-n", "1", "-w", &timeout.as_millis().to_string()]);
+                } else {
+                    ping.args([
+                        "-n",
+                        "-c",
+                        "1",
+                        "-W",
+                        &if cfg!(target_os = "macos") {
+                            timeout.as_millis().to_string()
+                        } else {
+                            timeout.as_secs().to_string()
+                        },
+                    ]);
+                }
+                if !worker::quiet(ping.arg(addr.ip().to_string()))
+                    .output()
+                    .map_err(err)?
+                    .status
+                    .success()
+                {
+                    return Err("No echo".into());
+                }
+            }
+            Ok(ms(start))
+        }
+        _ => {
+            let url = checked_url(s["target"].as_str().unwrap_or(""), true)?;
+            let session = Session::start(&req, true)?;
+            let client = reqwest::blocking::Client::builder()
+                .no_proxy()
+                .proxy(
+                    reqwest::Proxy::all(format!("http://127.0.0.1:{}", session.port))
+                        .map_err(err)?,
+                )
+                .timeout(timeout)
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .map_err(err)?;
+            let measure = || -> Result<u64> {
+                let start = Instant::now();
+                let response = client
+                    .get(url.clone())
+                    .send()
+                    .map_err(|e| e.without_url().to_string())?;
+                if !response.status().is_success() {
+                    return Err("Test target failed".into());
+                }
+                let elapsed = ms(start);
+                std::io::copy(&mut response.take(16384), &mut std::io::sink()).map_err(err)?;
+                Ok(elapsed)
+            };
+            if s["warm"] == true {
+                measure()?;
+                let mut samples = [measure()?, measure()?, measure()?];
+                samples.sort();
+                Ok(samples[1])
+            } else {
+                measure()
+            }
+        }
+    }
+}
+#[tauri::command]
+async fn probe(request: Request) -> Result<u64> {
+    blocking(move || measure(request)).await
+}
+fn location(handle: &tauri::AppHandle) -> Result<(PathBuf, bool)> {
+    let exe = std::env::current_exe().map_err(err)?;
+    let mut dir = exe.parent().unwrap().to_path_buf();
+    if cfg!(target_os = "macos") {
+        dir = dir.join("../../..");
+    }
+    if dir.join("portable.flag").is_file() || dir.join("Veloce.portable").is_file() {
+        return Ok((dir.join("Veloce-Data"), true));
+    }
+    if let Some(path) = std::env::var_os("APPIMAGE").map(PathBuf::from) {
+        if path.with_extension("portable").is_file() {
+            return Ok((path.parent().unwrap().join("Veloce-Data"), true));
+        }
+    }
+    Ok((handle.path().app_local_data_dir().map_err(err)?, false))
+}
+fn show(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+fn main() {
+    worker::dispatch();
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            show(app);
+            if let Some(uri) = args.iter().find(|x| x.starts_with("veloce://")) {
+                let _ = app.emit("import-link", uri);
+            }
+        }))
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let (base, portable) = location(app.handle())?;
+            let vault = Vault::new(base)?;
+            let _ = Proxy::restore(&vault.base);
+            app.manage(Arc::new(App {
+                session: Mutex::new(None),
+                vault,
+                portable,
+            }));
+            use tauri::{menu::MenuBuilder, tray::TrayIconBuilder};
+            let menu = MenuBuilder::new(app)
+                .text("open", "Veloce")
+                .text("toggle", "Connect / Disconnect")
+                .separator()
+                .text("quit", "Quit")
+                .build()?;
+            let _tray = TrayIconBuilder::new()
+                .icon(app.default_window_icon().unwrap().clone())
+                .tooltip("Veloce")
+                .menu(&menu)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "open" => show(app),
+                    "toggle" => {
+                        let _ = app.emit("toggle", ());
+                    }
+                    "quit" => app.exit(0),
+                    _ => (),
+                })
+                .build(app);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            load,
+            save,
+            connect,
+            disconnect,
+            stats,
+            probe,
+            update,
+            import_profiles
+        ])
+        .build(tauri::generate_context!())
+        .expect("Veloce startup failed");
+    app.run(|handle, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            let _ = stop(&handle.state::<Shared>());
+        }
+    });
+}
+#[test]
+fn rejects_bad_urls_and_paths() {
+    assert!(checked_url("https://example.net/sub?x=abc", false).is_ok());
+    for u in [
+        "http://example.net",
+        "file:///tmp/test",
+        "https://u:p@example.net",
+        "https://example.net/#id",
+    ] {
+        assert!(checked_url(u, false).is_err())
+    }
+    assert!(config::check(&json!({"tls":{"certificate_path":"a"}})).is_err());
+    assert!(config::check(&json!({"plugin":"arbitrary"})).is_err());
+}

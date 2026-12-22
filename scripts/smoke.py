@@ -1,0 +1,48 @@
+"""Exercise the actual shared library over a private loopback HTTP test."""
+import subprocess,sys,time,json,tempfile,threading,socket,http.server,http.client
+from pathlib import Path
+exe=str(Path(sys.argv[1]).resolve())
+def free():
+ with socket.socket() as s:
+  s.bind(('127.0.0.1',0))
+  return s.getsockname()[1]
+class Target(http.server.BaseHTTPRequestHandler):
+ def do_GET(self):
+  self.send_response(204)
+  self.end_headers()
+def get(port,url,headers={}):
+ c=http.client.HTTPConnection('127.0.0.1',port,timeout=3)
+ try:
+  c.request('GET',url,headers=headers)
+  resp=c.getresponse()
+  return resp.status,resp.read()
+ finally:c.close()
+with tempfile.TemporaryDirectory() as tmp:
+ path=Path(tmp)/'demo.txt'
+ path.write_text('socks://example.net:1080#Stockholm')
+ parsed=subprocess.check_output([exe,'--parse',str(path)],timeout=15)
+ if json.loads(parsed.splitlines()[-1])['outbounds'][0]['type']!='socks':raise RuntimeError('parse failed')
+print('Parsed a SOCKS link')
+if '--parse-only' in sys.argv:sys.exit()
+with http.server.HTTPServer(('127.0.0.1',0),Target) as httpd:
+ threading.Thread(target=httpd.serve_forever,daemon=True).start()
+ port=free();api=free()
+ cfg={'inbounds':[{'type':'mixed','listen':'127.0.0.1','listen_port':port}],'outbounds':[{'type':'direct','tag':'test'}],'route':{'final':'test'},'experimental':{'clash_api':{'secret':'local-test','external_controller':f'127.0.0.1:{api}'}}}
+ p=subprocess.Popen([exe,'--srun'],stdin=subprocess.PIPE)
+ try:
+  p.stdin.write(json.dumps(cfg).encode());p.stdin.close()
+  for i in range(60):
+   if p.poll() is not None:raise RuntimeError('Core exited during startup')
+   try:
+    status,data=get(api,'/connections',{'Authorization':'Bearer local-test'})
+    if status==200:break
+   except OSError:pass
+   time.sleep(.2)
+  else:raise RuntimeError('Controller timeout')
+  if not {'downloadTotal','uploadTotal'}<=set(json.loads(data)):raise RuntimeError('Stats schema mismatch')
+  if get(port,f'http://127.0.0.1:{httpd.server_port}/')[0]!=204:raise RuntimeError('Proxy failed')
+  print('Verified controller and loopback HTTP 204 through mixed proxy')
+ finally:
+  if p.poll() is None:p.terminate()
+  p.wait(timeout=10)
+  httpd.shutdown()

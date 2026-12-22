@@ -1,0 +1,735 @@
+{
+ "vless": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "uuid": [
+   "string"
+  ],
+  "flow": [
+   "string",
+   "",
+   "xtls-rprx-vision"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "packet_encoding": [
+   "string",
+   "",
+   "packetaddr",
+   "xudp"
+  ],
+  "tls": [
+   "object"
+  ],
+  "transport": [
+   "object"
+  ],
+  "multiplex": [
+   "object"
+  ]
+ },
+ "vmess": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "uuid": [
+   "string"
+  ],
+  "security": [
+   "string",
+   "auto",
+   "none",
+   "zero",
+   "aes-128-gcm",
+   "chacha20-poly1305"
+  ],
+  "alter_id": [
+   "integer"
+  ],
+  "global_padding": [
+   "boolean"
+  ],
+  "authenticated_length": [
+   "boolean"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "packet_encoding": [
+   "string",
+   "",
+   "packetaddr",
+   "xudp"
+  ],
+  "tls": [
+   "object"
+  ],
+  "transport": [
+   "object"
+  ],
+  "multiplex": [
+   "object"
+  ]
+ },
+ "trojan": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "password": [
+   "string"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "tls": [
+   "object"
+  ],
+  "transport": [
+   "object"
+  ],
+  "multiplex": [
+   "object"
+  ]
+ },
+ "shadowsocks": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "method": [
+   "string",
+   "2022-blake3-aes-128-gcm",
+   "2022-blake3-aes-256-gcm",
+   "2022-blake3-chacha20-poly1305",
+   "none",
+   "aes-128-gcm",
+   "aes-192-gcm",
+   "aes-256-gcm",
+   "chacha20-ietf-poly1305",
+   "xchacha20-ietf-poly1305",
+   "aes-128-ctr",
+   "aes-192-ctr",
+   "aes-256-ctr",
+   "aes-128-cfb",
+   "aes-192-cfb",
+   "aes-256-cfb",
+   "rc4-md5",
+   "chacha20-ietf",
+   "xchacha20"
+  ],
+  "password": [
+   "string"
+  ],
+  "plugin": [
+   "string"
+  ],
+  "plugin_opts": [
+   "string"
+  ],
+  "managed": [
+   "boolean"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "udp_over_tcp": [
+   "boolean"
+  ],
+  "multiplex": [
+   "object"
+  ]
+ },
+ "hysteria2": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "server_ports": [
+   "array"
+  ],
+  "hop_interval": [
+   "string"
+  ],
+  "up_mbps": [
+   "integer"
+  ],
+  "down_mbps": [
+   "integer"
+  ],
+  "obfs": [
+   "object"
+  ],
+  "password": [
+   "string"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "masquerade": [
+   "string"
+  ],
+  "bbr_profile": [
+   "string",
+   "standard",
+   "conservative",
+   "aggressive"
+  ],
+  "brutal_debug": [
+   "boolean"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "hysteria": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "server_ports": [
+   "array"
+  ],
+  "hop_interval": [
+   "string"
+  ],
+  "up_mbps": [
+   "integer"
+  ],
+  "down_mbps": [
+   "integer"
+  ],
+  "obfs": [
+   "string"
+  ],
+  "auth_str": [
+   "string"
+  ],
+  "auth": [
+   "string"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "recv_window_conn": [
+   "integer"
+  ],
+  "recv_window": [
+   "integer"
+  ],
+  "disable_mtu_discovery": [
+   "boolean"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "tuic": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "uuid": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "congestion_control": [
+   "string",
+   "cubic",
+   "new_reno",
+   "bbr"
+  ],
+  "udp_relay_mode": [
+   "string",
+   "native",
+   "quic"
+  ],
+  "udp_over_stream": [
+   "boolean"
+  ],
+  "zero_rtt_handshake": [
+   "boolean"
+  ],
+  "heartbeat": [
+   "string"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "anytls": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "password": [
+   "string"
+  ],
+  "idle_session_check_interval": [
+   "string"
+  ],
+  "idle_session_timeout": [
+   "string"
+  ],
+  "min_idle_session": [
+   "integer"
+  ],
+  "padding_scheme": [
+   "array"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "shadowtls": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "version": [
+   "integer",
+   "1",
+   "2",
+   "3"
+  ],
+  "password": [
+   "string"
+  ],
+  "detour": [
+   "string"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "socks": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "version": [
+   "string",
+   "4",
+   "4a",
+   "5"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "udp_over_tcp": [
+   "boolean"
+  ]
+ },
+ "http": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "path": [
+   "string"
+  ],
+  "headers": [
+   "object"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "ssh": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "user": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "private_key": [
+   "string"
+  ],
+  "private_key_passphrase": [
+   "string"
+  ],
+  "host_key": [
+   "array"
+  ],
+  "host_key_algorithms": [
+   "array"
+  ],
+  "client_version": [
+   "string"
+  ],
+  "cipher": [
+   "array"
+  ],
+  "mac": [
+   "array"
+  ],
+  "kex_algorithm": [
+   "array"
+  ]
+ },
+ "snell": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "psk": [
+   "string"
+  ],
+  "version": [
+   "integer",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "obfs_mode": [
+   "string",
+   "none",
+   "http",
+   "tls"
+  ],
+  "obfs_host": [
+   "string"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ]
+ },
+ "naive": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "insecure_concurrency": [
+   "integer"
+  ],
+  "extra_headers": [
+   "object"
+  ],
+  "udp_over_tcp": [
+   "boolean"
+  ],
+  "quic": [
+   "boolean"
+  ],
+  "quic_congestion_control": [
+   "string"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "tailcat": {
+  "tag": [
+   "string"
+  ],
+  "peer": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ]
+ },
+ "wireguard": {
+  "tag": [
+   "string"
+  ],
+  "name": [
+   "string"
+  ],
+  "mtu": [
+   "integer"
+  ],
+  "address": [
+   "array"
+  ],
+  "private_key": [
+   "string"
+  ],
+  "listen_port": [
+   "integer"
+  ],
+  "workers": [
+   "integer"
+  ],
+  "reserved": [
+   "array"
+  ],
+  "peers": [
+   "array"
+  ],
+  "udp_timeout": [
+   "string"
+  ]
+ },
+ "tailscale": {
+  "tag": [
+   "string"
+  ],
+  "auth_key": [
+   "string"
+  ],
+  "control_url": [
+   "string"
+  ],
+  "ephemeral": [
+   "boolean"
+  ],
+  "hostname": [
+   "string"
+  ],
+  "accept_routes": [
+   "boolean"
+  ],
+  "exit_node": [
+   "string"
+  ],
+  "exit_node_allow_lan_access": [
+   "boolean"
+  ],
+  "advertise_routes": [
+   "array"
+  ],
+  "advertise_exit_node": [
+   "boolean"
+  ],
+  "relay_server_port": [
+   "integer"
+  ],
+  "relay_server_static_endpoints": [
+   "array"
+  ],
+  "system_interface_name": [
+   "string"
+  ],
+  "system_interface_mtu": [
+   "integer"
+  ],
+  "udp_timeout": [
+   "string"
+  ]
+ },
+ "openconnect": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "auth_group": [
+   "string"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "openvpn-client": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "config": [
+   "string"
+  ]
+ },
+ "ikev2-client": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "sstp-client": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "masque-client": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "tls": [
+   "object"
+  ]
+ }
+}

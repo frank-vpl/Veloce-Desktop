@@ -1,0 +1,140 @@
+{
+ "dial": {
+  "detour": [
+   "string"
+  ],
+  "bind_interface": [
+   "string"
+  ],
+  "inet4_bind_address": [
+   "string"
+  ],
+  "inet6_bind_address": [
+   "string"
+  ],
+  "routing_mark": [
+   "integer"
+  ],
+  "reuse_addr": [
+   "boolean"
+  ],
+  "connect_timeout": [
+   "string"
+  ],
+  "tcp_fast_open": [
+   "boolean"
+  ],
+  "udp_fragment": [
+   "boolean"
+  ],
+  "domain_resolver": [
+   "string"
+  ],
+  "network_strategy": [
+   "string",
+   "default",
+   "hybrid",
+   "fallback"
+  ],
+  "fallback_delay": [
+   "string"
+  ],
+  "domain_strategy": [
+   "string",
+   "prefer_ipv4",
+   "prefer_ipv6",
+   "ipv4_only",
+   "ipv6_only"
+  ],
+  "fallback_network_type": [
+   "array"
+  ],
+  "fallback_network": [
+   "array"
+  ]
+ },
+ "tls": {
+  "enabled": [
+   "boolean"
+  ],
+  "server_name": [
+   "string"
+  ],
+  "insecure": [
+   "boolean"
+  ],
+  "alpn": [
+   "array"
+  ],
+  "min_version": [
+   "string",
+   "1.0",
+   "1.1",
+   "1.2",
+   "1.3"
+  ],
+  "max_version": [
+   "string",
+   "1.0",
+   "1.1",
+   "1.2",
+   "1.3"
+  ],
+  "cipher_suites": [
+   "array"
+  ],
+  "curve_preferences": [
+   "array"
+  ],
+  "fragment": [
+   "boolean"
+  ],
+  "fragment_fallback_delay": [
+   "string"
+  ],
+  "record_fragment": [
+   "boolean"
+  ],
+  "kernel_tx": [
+   "boolean"
+  ],
+  "kernel_rx": [
+   "boolean"
+  ],
+  "handshake_timeout": [
+   "string"
+  ],
+  "spoof": [
+   "string"
+  ],
+  "spoof_method": [
+   "string"
+  ],
+  "certificate": [
+   "string"
+  ]
+ },
+ "multiplex": {
+  "enabled": [
+   "boolean"
+  ],
+  "protocol": [
+   "string",
+   "smux",
+   "yamux",
+   "h2mux"
+  ],
+  "max_connections": [
+   "integer"
+  ],
+  "min_streams": [
+   "integer"
+  ],
+  "max_streams": [
+   "integer"
+  ],
+  "padding": [
+   "boolean"
+  ]
+ }
+}

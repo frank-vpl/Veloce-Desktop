@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Veloce
+Type=Application
+Comment=Desktop network client powered by Hiddify Core
+Exec=veloce %u
+Icon=veloce
+Terminal=false
+Categories=Network;Utility;
+MimeType=x-scheme-handler/veloce;
+StartupWMClass=Veloce

@@ -1,0 +1,115 @@
+"""Platform packaging for the same eight distribution formats as CCloud."""
+from pathlib import Path
+import tempfile, subprocess, hashlib, shutil, os, sys, json, zipfile, tarfile, urllib.request, plistlib
+root=Path(__file__).resolve().parents[1]
+src=root/'src-tauri'
+out=Path(os.environ.get('OUT',root/'out')).resolve()
+out.mkdir(parents=True,exist_ok=True)
+target=Path(os.environ.get('CARGO_TARGET_DIR',src/'target'))
+version=json.loads((root/'package.json').read_text())['version']
+resource=Path(os.environ.get('CORE_DIR',src/'resources'))
+def run(*a,**kw):
+    print(str(a[0]),flush=True)
+    subprocess.run([str(x) for x in a],check=True,**kw)
+def copy(a,b):
+    b.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(a,b)
+def files(a,b):
+    shutil.copytree(a,b,dirs_exist_ok=True)
+def docs(path):
+    copy(root/'LICENSE',path/'LICENSE')
+    files(root/'licenses',path/'licenses')
+def core(dst,system):
+    files(src/'resources/geo',dst/'geo')
+    for f in (['hiddify-core.dll','libcronet.dll'] if system=='win' else ['hiddify-core.so']):
+        copy(resource/f,dst/f)
+def windows(stage):
+    rel=Path(os.getenv('WIN_RELEASE',target/'release'))
+    copy(rel/'veloce.exe',stage/'Veloce.exe')
+    if (rel/'WebView2Loader.dll').exists():
+        copy(rel/'WebView2Loader.dll',stage/'WebView2Loader.dll')
+    core(stage/'resources','win')
+    docs(stage)
+    with zipfile.ZipFile(out/'Veloce-windows-portable.zip','w',zipfile.ZIP_DEFLATED,compresslevel=7) as z:
+        for f in sorted(stage.rglob('*')):
+            if f.is_file(): z.write(f,f.relative_to(stage))
+        z.writestr('portable.flag','Veloce-Data\n')
+def nsis(stage):
+    with zipfile.ZipFile(out/'Veloce-windows-portable.zip') as archive:
+        archive.extractall(stage)
+    (stage/'portable.flag').unlink()
+    run('makensis','-V2','-DVERSION='+version,'-DSTAGE='+str(stage),'-DOUTPUT='+str(out/'Veloce-windows-setup.exe'),'-DICON='+str(src/'icons/icon.ico'),root/'packaging/installer.nsi')
+def linux(temp):
+    app=temp/'Veloce'
+    usr=app/'usr'
+    binary=usr/'bin/veloce'
+    copy(target/'release/veloce',binary)
+    run('strip','--strip-unneeded',binary)
+    core(usr/'lib/veloce/resources','linux')
+    docs(usr/'share/doc/veloce')
+    desktop=usr/'share/applications/Veloce.desktop'
+    icon=usr/'share/icons/hicolor/256x256/apps/veloce.png'
+    copy(root/'packaging/Veloce.desktop',desktop)
+    copy(src/'icons/128x128@2x.png',icon)
+    control=app/'DEBIAN/control'
+    control.parent.mkdir()
+    control.write_text(f"""Package: veloce
+Version: {version}
+Architecture: amd64
+Maintainer: Hossein Pira <h3dev.pira@gmail.com>
+Section: net
+Priority: optional
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0 | libgtk-3-0t64, libayatana-appindicator3-1, gsettings-desktop-schemas, pkexec | policykit-1
+Recommends: iputils-ping
+Description: Veloce desktop network client with embedded Hiddify Core
+""")
+    run('dpkg-deb','--root-owner-group','-Zxz','-z4','--build',app,out/'Veloce-linux-x86_64.deb')
+    shutil.rmtree(control.parent)
+    rpm=temp/'rpm'
+    rpm.mkdir()
+    run('rpmbuild','-bb','--define','_topdir '+str(rpm),'--define','_tmppath '+str(temp),'--define','stage '+str(app),'--define','appver '+version,'--define','_build_id_links none',root/'packaging/veloce.spec')
+    copy(next((rpm/'RPMS').rglob('*.rpm')),out/'Veloce-linux-x86_64.rpm')
+    copy(icon,app/'veloce.png')
+    copy(desktop,app/'Veloce.desktop')
+    (app/'.DirIcon').symlink_to('veloce.png')
+    launcher=app/'AppRun'
+    launcher.write_text('#!/bin/sh\nSELF="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexec "$SELF/usr/bin/veloce" "$@"\n')
+    launcher.chmod(0o755)
+    with tarfile.open(out/'Veloce-linux.tar.gz','w:gz',compresslevel=5) as tar:
+        tar.add(app,arcname='Veloce')
+    runtime=temp/'runtime'
+    if os.getenv('APPIMAGE_RUNTIME'):copy(Path(os.environ['APPIMAGE_RUNTIME']),runtime)
+    else:
+        urllib.request.urlretrieve('https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64',runtime)
+    if hashlib.sha256(runtime.read_bytes()).hexdigest()!='617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46':
+        raise ValueError('AppImage runtime changed. Review the new release before changing the pin.')
+    squash=temp/'app.sqfs'
+    run('mksquashfs',app,squash,'-noappend','-all-root','-no-progress','-comp','zstd','-Xcompression-level','12')
+    image=out/'Veloce-linux-x86_64.AppImage'
+    with image.open('wb') as f,squash.open('rb') as s:
+        f.write(runtime.read_bytes())
+        shutil.copyfileobj(s,f)
+    image.chmod(0o755)
+    run(usr/'bin/veloce','--core-version')
+def macos(temp):
+    app=temp/'Veloce.app'
+    built=target/'universal-apple-darwin/release/bundle/macos/Veloce.app'
+    run('ditto',built,app)
+    dest=app/'Contents/Resources'
+    docs(dest)
+    lib=dest/'resources/hiddify-core.dylib'
+    binary=app/'Contents/MacOS'/plistlib.loads((app/'Contents/Info.plist').read_bytes())['CFBundleExecutable']
+    for f in [lib,binary]:
+        run('lipo',f,'-verify_arch','arm64','x86_64')
+        run('codesign','--force','--sign','-',f)
+    run('codesign','--force','--sign','-',app)
+    run('codesign','--verify','--deep','--strict',app)
+    run(binary,'--core-version')
+    (temp/'Applications').symlink_to('/Applications')
+    run('hdiutil','create','-ov','-format','UDZO','-volname','Veloce','-srcfolder',temp,out/'Veloce-macos-universal.dmg')
+    (temp/'Applications').unlink()
+    (temp/'Veloce.portable').touch()
+    run('ditto','-c','-k','--sequesterRsrc',temp,out/'Veloce-macos-universal.zip')
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory() as t:
+        {'windows':windows,'nsis':nsis,'linux':linux,'macos':macos}[sys.argv[1]](Path(t).resolve())

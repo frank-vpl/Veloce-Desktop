@@ -1,0 +1,11 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+src-tauri/resources/hiddify-core.*
+src-tauri/resources/libcronet.dll
+!src-tauri/resources/.gitkeep
+out
+*.log
+.DS_Store
+__pycache__

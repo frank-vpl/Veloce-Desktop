@@ -1,0 +1,18 @@
+{
+  "identifier": "main",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "autostart:default",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://github.com/frank-vpl/Veloce-Desktop*" },
+        { "url": "https://t.me/h3dev" },
+        { "url": "mailto:h3dev.pira@gmail.com" }
+      ]
+    }
+  ]
+}
