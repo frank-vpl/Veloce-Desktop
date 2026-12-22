@@ -20,12 +20,12 @@ GROUPS = [
         ],
     ),
     (
-        "Linux x64",
+        "Linux x86_64",
         [
-            ("AppImage-x64", "f84e29", "linux", "Veloce-linux-x86_64.AppImage"),
-            ("DEB-x64", "a80030", "debian", "Veloce-linux-x86_64.deb"),
-            ("RPM-x64", "294172", "fedora", "Veloce-linux-x86_64.rpm"),
-            ("tar.gz-x64", "333333", "linux", "Veloce-linux.tar.gz"),
+            ("AppImage-x86_64", "f84e29", "linux", "Veloce-linux-x86_64.AppImage"),
+            ("DEB-x86_64", "a80030", "debian", "Veloce-linux-x86_64.deb"),
+            ("RPM-x86_64", "294172", "fedora", "Veloce-linux-x86_64.rpm"),
+            ("tar.gz-x86_64", "333333", "linux", "Veloce-linux.tar.gz"),
         ],
     ),
     (
