@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [0.3.1] - 2026-12-23
 
+### Added
+
+- The edit dialog (the pencil on any config, and on a profile) now
+  has a Delete button: after an in-dialog confirmation it removes
+  that config — and its profile too when it was the only one —
+  clearing its selection and favorite. The config behind the live
+  connection cannot be deleted until you disconnect.
+
 ### Fixed
 
 - OpenVPN `.ovpn` files with bare `auth-user-pass` and no inline

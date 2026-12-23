@@ -1153,6 +1153,54 @@ function App() {
           target={target}
           link={link}
           close={() => dialog("")}
+          onDelete={
+            source
+              ? () => {
+                  // Delete from the edit dialog, after its
+                  // confirmation: a single config leaves its
+                  // profile/group, unless it is the only one (then
+                  // the empty profile goes too); a profile's pencil
+                  // deletes the whole profile. The live connection's
+                  // config cannot be deleted under it.
+                  const base = previous.current;
+                  const src = base.sources.find((x) => x.id === source.id);
+                  if (!src) return;
+                  const single = editNode && src.nodes.length > 1;
+                  const deleting = single
+                    ? src.nodes.filter((n) => n.id === editNode.id)
+                    : src.nodes;
+                  if (online && deleting.some((n) => n.id === base.selected))
+                    return note(t("Please disconnect first"));
+                  const sources = single
+                    ? base.sources.map((x) =>
+                        x.id === src.id
+                          ? {
+                              ...x,
+                              nodes: x.nodes.filter(
+                                (n) => n.id !== editNode.id,
+                              ),
+                              updated: Date.now(),
+                            }
+                          : x,
+                      )
+                    : base.sources.filter((x) => x.id !== src.id);
+                  const ids = new Set(
+                    sources.flatMap((x) => x.nodes.map((n) => n.id)),
+                  );
+                  save({
+                    ...base,
+                    sources,
+                    stars: base.stars.filter((id) => ids.has(id)),
+                    selected: ids.has(base.selected) ? base.selected : "",
+                  });
+                  dialog("");
+                  note(t("Config deleted"));
+                  record(
+                    t("Config deleted") + " · " + (editNode?.name || src.name),
+                  );
+                }
+              : undefined
+          }
           submit={(x, append) => {
             if (
               online &&

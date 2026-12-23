@@ -89,7 +89,10 @@ protocol — VLESS, WireGuard, OpenConnect, Aether and everything else —
 prefilled with the current settings. Saving replaces the server in place:
 its selection, favorite star and profile/local-subscription/subscription
 assignment are preserved. Editing a server that came from a subscription
-lasts until the next refresh replaces it.
+lasts until the next refresh replaces it. The edit dialog also has a
+**Delete config** button: after a confirmation it removes that config
+(and its profile too when it was the only one); the config behind the
+live connection cannot be deleted until you disconnect.
 
 ## Aether (Cloudflare WARP)
 

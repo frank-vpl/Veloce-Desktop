@@ -16,6 +16,7 @@ import {
   Copy,
   Radar,
   KeyRound,
+  Trash2,
 } from "lucide-react";
 import {
   type Obj,
@@ -977,6 +978,7 @@ export function Import({
   t,
   close,
   submit,
+  onDelete,
 }: {
   source?: Source;
   // The single node being edited (the pencil on an Aether row), when
@@ -992,6 +994,9 @@ export function Import({
   t: T;
   close: () => void;
   submit: (value: Source, append?: boolean) => void;
+  // Editing only: delete this config (or, from a profile's pencil,
+  // the whole profile), after the in-dialog confirmation below.
+  onDelete?: () => void;
 }) {
   const editingAether =
     node?.raw.type === "aether"
@@ -1078,7 +1083,8 @@ export function Import({
     [localName, setLocalName] = useState(""),
     [allow, consent] = useState(false),
     [busy, wait] = useState(false),
-    [error, fail] = useState("");
+    [error, fail] = useState(""),
+    [confirmDelete, askDelete] = useState(false);
   const isUrl = tab === "url";
   const editing = !!source;
   let http = false;
@@ -1626,25 +1632,64 @@ export function Import({
             {error && <p className="error">{error}</p>}
           </>
         )}
+        {confirmDelete && source && onDelete && (
+          <p className="error">
+            {t(node ? "Delete this config?" : "Remove source")} ·{" "}
+            {node?.name || source.name}
+            <br />
+            {t(
+              node
+                ? "This removes this config from this device. This cannot be undone."
+                : "This removes the source and its saved servers from this device.",
+            )}
+          </p>
+        )}
       </div>
       <footer>
-        <button disabled={busy} onClick={close}>
-          {t("Cancel")}
-        </button>
-        <button
-          className="primary"
-          onClick={submitForm}
-          disabled={busy || !ready || (isUrl && http && !allow)}
-        >
-          {busy ? <LoaderCircle className="spin" /> : <Plus size={16} />}
-          {t(
-            tab === "local"
-              ? "Create local subscription"
-              : source
-                ? "Save changes"
-                : "Import servers",
-          )}
-        </button>
+        {source && onDelete && !confirmDelete && (
+          <button
+            className="danger"
+            style={{ marginInlineEnd: "auto" }}
+            disabled={busy}
+            onClick={() => askDelete(true)}
+          >
+            <Trash2 size={16} /> {t(node ? "Delete config" : "Remove source")}
+          </button>
+        )}
+        {confirmDelete ? (
+          <>
+            <button disabled={busy} onClick={() => askDelete(false)}>
+              {t("Keep config")}
+            </button>
+            <button
+              className="danger"
+              disabled={busy}
+              onClick={() => onDelete?.()}
+            >
+              <Trash2 size={16} /> {t(node ? "Delete config" : "Remove")}
+            </button>
+          </>
+        ) : (
+          <>
+            <button disabled={busy} onClick={close}>
+              {t("Cancel")}
+            </button>
+            <button
+              className="primary"
+              onClick={submitForm}
+              disabled={busy || !ready || (isUrl && http && !allow)}
+            >
+              {busy ? <LoaderCircle className="spin" /> : <Plus size={16} />}
+              {t(
+                tab === "local"
+                  ? "Create local subscription"
+                  : source
+                    ? "Save changes"
+                    : "Import servers",
+              )}
+            </button>
+          </>
+        )}
       </footer>
     </Modal>
   );

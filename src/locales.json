@@ -586,7 +586,12 @@
   "This OpenVPN profile uses auth-user-pass, so it needs a username and password. They are saved with the profile and can be changed later from the pencil (Edit) button.": "این پروفایل OpenVPN از auth-user-pass استفاده می‌کند و به نام کاربری و رمز عبور نیاز دارد. این‌ها همراه پروفایل ذخیره می‌شوند و بعداً با دکمهٔ مداد (ویرایش) قابل تغییرند.",
   "This .ovpn asks for a username and password (auth-user-pass). Enter them now, or leave them empty and Veloce will ask when you connect.": "این فایل .ovpn نام کاربری و رمز عبور می‌خواهد (auth-user-pass). آن‌ها را همین حالا وارد کنید، یا خالی بگذارید تا Veloce هنگام اتصال از شما بپرسد.",
   "Auth User Pass": "احراز هویت با نام کاربری و رمز عبور",
-  "OpenVPN username and password are required": "نام کاربری و رمز عبور OpenVPN لازم است"
+  "OpenVPN username and password are required": "نام کاربری و رمز عبور OpenVPN لازم است",
+  "Delete config": "حذف کانفیگ",
+  "Delete this config?": "این کانفیگ حذف شود؟",
+  "This removes this config from this device. This cannot be undone.": "این کانفیگ از این دستگاه حذف می‌شود و قابل بازگشت نیست.",
+  "Keep config": "نگه داشتن کانفیگ",
+  "Config deleted": "کانفیگ حذف شد"
  },
  "ar": {
   "Iran": "إيران",
@@ -1175,7 +1180,12 @@
   "This OpenVPN profile uses auth-user-pass, so it needs a username and password. They are saved with the profile and can be changed later from the pencil (Edit) button.": "يستخدم ملف OpenVPN هذا auth-user-pass، لذا يحتاج إلى اسم مستخدم وكلمة مرور. يُحفظان مع الملف ويمكن تغييرهما لاحقًا من زر القلم (تحرير).",
   "This .ovpn asks for a username and password (auth-user-pass). Enter them now, or leave them empty and Veloce will ask when you connect.": "يطلب ملف .ovpn هذا اسم مستخدم وكلمة مرور (auth-user-pass). أدخلهما الآن، أو اتركهما فارغين وسيطلبهما Veloce عند الاتصال.",
   "Auth User Pass": "المصادقة باسم المستخدم وكلمة المرور",
-  "OpenVPN username and password are required": "اسم مستخدم وكلمة مرور OpenVPN مطلوبان"
+  "OpenVPN username and password are required": "اسم مستخدم وكلمة مرور OpenVPN مطلوبان",
+  "Delete config": "حذف الإعداد",
+  "Delete this config?": "حذف هذا الإعداد؟",
+  "This removes this config from this device. This cannot be undone.": "سيُحذف هذا الإعداد من هذا الجهاز ولا يمكن التراجع.",
+  "Keep config": "الاحتفاظ بالإعداد",
+  "Config deleted": "حُذف الإعداد"
  },
  "zh": {
   "Iran": "伊朗",
@@ -1764,7 +1774,12 @@
   "This OpenVPN profile uses auth-user-pass, so it needs a username and password. They are saved with the profile and can be changed later from the pencil (Edit) button.": "此 OpenVPN 配置使用 auth-user-pass，因此需要用户名和密码。它们会随配置保存，之后可通过铅笔（编辑）按钮修改。",
   "This .ovpn asks for a username and password (auth-user-pass). Enter them now, or leave them empty and Veloce will ask when you connect.": "此 .ovpn 需要用户名和密码（auth-user-pass）。现在输入，或留空，Veloce 会在连接时询问。",
   "Auth User Pass": "用户名密码认证",
-  "OpenVPN username and password are required": "需要 OpenVPN 用户名和密码"
+  "OpenVPN username and password are required": "需要 OpenVPN 用户名和密码",
+  "Delete config": "删除配置",
+  "Delete this config?": "删除此配置？",
+  "This removes this config from this device. This cannot be undone.": "此配置将从本设备删除，且无法撤销。",
+  "Keep config": "保留配置",
+  "Config deleted": "配置已删除"
  },
  "ru": {
   "Iran": "Иран",
@@ -2353,7 +2368,12 @@
   "This OpenVPN profile uses auth-user-pass, so it needs a username and password. They are saved with the profile and can be changed later from the pencil (Edit) button.": "Этот профиль OpenVPN использует auth-user-pass, поэтому ему нужны имя пользователя и пароль. Они сохраняются с профилем и позже меняются кнопкой с карандашом (Изменить).",
   "This .ovpn asks for a username and password (auth-user-pass). Enter them now, or leave them empty and Veloce will ask when you connect.": "Этот .ovpn запрашивает имя пользователя и пароль (auth-user-pass). Введите их сейчас или оставьте пустыми — Veloce спросит при подключении.",
   "Auth User Pass": "Аутентификация по имени и паролю",
-  "OpenVPN username and password are required": "Требуются имя пользователя и пароль OpenVPN"
+  "OpenVPN username and password are required": "Требуются имя пользователя и пароль OpenVPN",
+  "Delete config": "Удалить конфигурацию",
+  "Delete this config?": "Удалить эту конфигурацию?",
+  "This removes this config from this device. This cannot be undone.": "Конфигурация будет удалена с этого устройства. Отменить нельзя.",
+  "Keep config": "Оставить конфигурацию",
+  "Config deleted": "Конфигурация удалена"
  },
  "de": {
   "Iran": "Iran",
@@ -2942,7 +2962,12 @@
   "This OpenVPN profile uses auth-user-pass, so it needs a username and password. They are saved with the profile and can be changed later from the pencil (Edit) button.": "Dieses OpenVPN-Profil verwendet auth-user-pass und braucht daher Benutzername und Passwort. Sie werden mit dem Profil gespeichert und können später über die Stift-Schaltfläche (Bearbeiten) geändert werden.",
   "This .ovpn asks for a username and password (auth-user-pass). Enter them now, or leave them empty and Veloce will ask when you connect.": "Diese .ovpn fragt nach Benutzername und Passwort (auth-user-pass). Geben Sie sie jetzt ein oder lassen Sie sie leer; Veloce fragt dann beim Verbinden.",
   "Auth User Pass": "Authentifizierung mit Benutzername und Passwort",
-  "OpenVPN username and password are required": "OpenVPN-Benutzername und -Passwort sind erforderlich"
+  "OpenVPN username and password are required": "OpenVPN-Benutzername und -Passwort sind erforderlich",
+  "Delete config": "Konfiguration löschen",
+  "Delete this config?": "Diese Konfiguration löschen?",
+  "This removes this config from this device. This cannot be undone.": "Diese Konfiguration wird von diesem Gerät entfernt. Das kann nicht rückgängig gemacht werden.",
+  "Keep config": "Konfiguration behalten",
+  "Config deleted": "Konfiguration gelöscht"
  },
  "tr": {
   "Iran": "İran",
@@ -3531,6 +3556,11 @@
   "This OpenVPN profile uses auth-user-pass, so it needs a username and password. They are saved with the profile and can be changed later from the pencil (Edit) button.": "Bu OpenVPN profili auth-user-pass kullanıyor, bu yüzden kullanıcı adı ve parola gerekiyor. Bunlar profille kaydedilir ve daha sonra kalem (Düzenle) düğmesinden değiştirilebilir.",
   "This .ovpn asks for a username and password (auth-user-pass). Enter them now, or leave them empty and Veloce will ask when you connect.": "Bu .ovpn kullanıcı adı ve parola istiyor (auth-user-pass). Şimdi girin ya da boş bırakın; Veloce bağlanırken sorar.",
   "Auth User Pass": "Kullanıcı adı ve parolayla kimlik doğrulama",
-  "OpenVPN username and password are required": "OpenVPN kullanıcı adı ve parolası gerekli"
+  "OpenVPN username and password are required": "OpenVPN kullanıcı adı ve parolası gerekli",
+  "Delete config": "Yapılandırmayı sil",
+  "Delete this config?": "Bu yapılandırma silinsin mi?",
+  "This removes this config from this device. This cannot be undone.": "Bu yapılandırma bu cihazdan kaldırılır. Geri alınamaz.",
+  "Keep config": "Yapılandırmayı koru",
+  "Config deleted": "Yapılandırma silindi"
  }
 }
