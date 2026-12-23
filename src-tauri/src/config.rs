@@ -325,14 +325,14 @@ pub fn build(
     let mut chain_server = None;
     if psiphon_mode == "after-server" {
         let mut server = crate::aether::psiphon_server(n);
-        let server_kind = server["type"].as_str().unwrap_or("");
-        if !proxy_kind(server_kind) {
+        let server_kind = server["type"].as_str().unwrap_or("").to_owned();
+        if !proxy_kind(&server_kind) {
             return Err(
                 "Choose a server or paste its link or config for this Psiphon chain mode".into(),
             );
         }
         // Endpoint DNS/cipher handling mirrors the selected server.
-        if matches!(server_kind, "wireguard" | "openvpn-client") {
+        if matches!(server_kind.as_str(), "wireguard" | "openvpn-client") {
             if let Some(obj) = server.as_object_mut() {
                 obj.remove("dns");
             }
