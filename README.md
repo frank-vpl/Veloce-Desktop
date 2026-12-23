@@ -58,6 +58,7 @@ packages include both cores.
 | --- | --- |
 | Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | VPN endpoints | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Psiphon | Psiphon (free, exit-country select, proxy chaining) |
 | Bundled cores | sing-box (Hiddify) Core v6.2.1 (proxy) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 (GPL-3.0) |
 | Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Security | TLS · REALITY · uTLS fingerprinting |
@@ -132,7 +133,7 @@ See [Building](docs/Building.md) and [Testing](docs/Testing.md) for details.
 | Desktop shell | Tauri 2 |
 | Backend | Rust 2021 (rust-version 1.88) |
 | Interface | React 19, TypeScript, Vite 7 |
-| Cores | sing-box (Hiddify) Core v6.2.1 (separate worker process) · Aether v2.5.0 (Cloudflare WARP, child process) |
+| Cores | sing-box (Hiddify) Core v6.2.1 (separate worker process) · Aether v2.5.0 (Cloudflare WARP, child process) · Psiphon Core v2.0.44 |
 | Storage | AES-GCM vault, optional Argon2id password |
 | Packaging | NSIS (Windows), DEB/RPM/AppImage/tar.gz (Linux), universal DMG/ZIP (macOS) |
 

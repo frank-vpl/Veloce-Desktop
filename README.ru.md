@@ -56,9 +56,10 @@ Cloudflare WARP. Отдельная установка sing-box (Hiddify) или
 | --- | --- |
 | Outbound | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Psiphon | Psiphon (free, exit-country select, proxy chaining) |
 | Транспорты | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Безопасность | TLS · REALITY · отпечаток uTLS |
-| Встроенные ядра | sing-box (Hiddify) v6.2.1 (прокси) · Aether v2.5.0 (Cloudflare WARP) |
+| Встроенные ядра | sing-box (Hiddify) v6.2.1 (прокси) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 |
 
 ## Скачать
 

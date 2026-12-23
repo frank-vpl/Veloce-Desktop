@@ -6,7 +6,7 @@
 
 # ولوچه برای دسکتاپ
 
-**کلاینت سریع و مدرن VPN برای ویندوز، لینوکس و macOS، با هسته‌های sing-box (Hiddify) و Aether.**
+**کلاینت سریع و مدرن VPN برای ویندوز، لینوکس و macOS، با هسته‌های sing-box (Hiddify)، Aether و Psiphon.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -56,9 +56,10 @@ sing-box (Hiddify) یا Aether نیست و بسته‌های نهایی هر د�
 | --- | --- |
 | Outbound | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Psiphon | Psiphon (free, exit-country select, proxy chaining) |
 | ترنسپورت | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | امنیت | TLS · REALITY · اثر انگشت uTLS |
-| هسته‌های داخلی | sing-box (Hiddify) ۶٫۲٫۱ (پروکسی) · Aether ۲٫۵٫۰ (Cloudflare WARP) |
+| هسته‌های داخلی | sing-box (Hiddify) ۶٫۲٫۱ (پروکسی) · Aether ۲٫۵٫۰ (Cloudflare WARP) · Psiphon Core v2.0.44 |
 
 ## دانلود
 

@@ -56,9 +56,10 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 | --- | --- |
 | Outbound | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Psiphon | Psiphon (free, exit-country select, proxy chaining) |
 | 传输 | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | 安全 | TLS · REALITY · uTLS 指纹 |
-| 内置核心 | sing-box (Hiddify) v6.2.1（代理）· Aether v2.5.0（Cloudflare WARP） |
+| 内置核心 | sing-box (Hiddify) v6.2.1（代理）· Aether v2.5.0（Cloudflare WARP） · Psiphon Core v2.0.44 |
 
 ## 下载
 
