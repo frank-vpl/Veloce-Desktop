@@ -18,8 +18,10 @@ Veloce data, not OS-managed WebView caches.
 
 ## First connection
 
-1. Press `Ctrl/Cmd+N` and add your own trusted subscription, or import share links, a local text
-   file, a QR image or sing-box JSON. See [Profiles](Profiles.md).
+1. Press `Ctrl/Cmd+N` and add your own trusted subscription, import share links or a file
+   (WireGuard `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64 and SIP008 are
+   detected from the contents), create a local subscription, or add a WireGuard/OpenConnect/
+   OpenVPN/IKEv2 profile manually in the VPN tab. See [Profiles](Profiles.md).
 2. Select a server. Optionally run a delay test from **Servers** — URL test (default, real request
    through the server), TCP or ICMP; the type is selectable in **Settings**.
 3. Choose the mode **before** connecting:

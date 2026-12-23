@@ -52,6 +52,9 @@ import {
   defaults,
   replaceSource,
   protocol,
+  psiphonChoice,
+  psiphonChoiceNode,
+  type PsiphonChoice,
   bytes,
   clock,
   type Store,
@@ -60,7 +63,14 @@ import {
   type Obj,
 } from "./model";
 import { Earth, Flag, Metric, clean } from "./visual";
-import { Modal, Import, Share, Settings, receive } from "./forms";
+import {
+  Modal,
+  Import,
+  Share,
+  Settings,
+  receive,
+  PsiphonPicker,
+} from "./forms";
 import { preview, fixture } from "./preview";
 const pages = [
   "Overview",
@@ -96,7 +106,10 @@ function App() {
     [page, show] = useState(0),
     [modal, dialog] = useState(""),
     [source, pick] = useState<Source>(),
-    [link, fill] = useState("");
+    [editNode, pickNode] = useState<Server>(),
+    [target, pickTarget] = useState<Source>(),
+    [link, fill] = useState(""),
+    [pending, pend] = useState<{ node: Server; switching: boolean }>();
   const [online, state] = useState(false),
     [busy, wait] = useState(false),
     [held, hold] = useState(false),
@@ -220,8 +233,10 @@ function App() {
     scope(id);
     document.querySelector("main")?.scrollTo(0, 0);
   }
-  function open(src?: Source, url = "") {
+  function open(src?: Source, url = "", node?: Server, into?: Source) {
     pick(src);
+    pickNode(node);
+    pickTarget(into);
     fill(url);
     dialog("import");
   }
@@ -260,7 +275,12 @@ function App() {
       record(t("Test complete"));
     }
   }
-  async function toggle(n = current, store = d, switching = false) {
+  async function toggle(
+    n = current,
+    store = d,
+    switching = false,
+    choice?: PsiphonChoice,
+  ) {
     if (busy) {
       // Connecting (Aether's gateway scan can take minutes) stays
       // cancellable: the power button remains clickable and flags
@@ -278,14 +298,50 @@ function App() {
     }
     cancel();
     const down = (online || held) && !switching;
+    // Connect-time Psiphon picker: a manual connect first asks which
+    // config (if any) goes behind or before Psiphon. The last choice
+    // is persisted and preselected; with "Ask on every connect" off
+    // (and for auto-connect, which passes the saved choice) it is
+    // applied directly.
+    if (!down && n && choice === undefined) {
+      const saved = psiphonChoice(store.settings.psiphonChain);
+      if (store.settings.psiphonAsk !== false) {
+        pend({ node: n, switching });
+        dialog("psiphon");
+        return;
+      }
+      choice = saved;
+    }
+    const partner =
+      choice?.kind === "chain"
+        ? store.sources
+            .flatMap((x) => x.nodes)
+            .find((x) => x.id === choice.partnerId)
+        : undefined;
+    let effective = n;
+    if (!down && n && choice && choice.kind !== "none") {
+      try {
+        const built = psiphonChoiceNode(choice, partner)!;
+        effective = {
+          id: partner?.id || n.id,
+          name: built.name,
+          raw: built.raw,
+          endpoint: false,
+          deps: {},
+        };
+      } catch (e) {
+        fail(e);
+        return;
+      }
+    }
     if (
       !down &&
       n &&
       !preview &&
       // Aether is absent on purpose: its SOCKS5 hop is loopback-only
       // inside an encrypted WARP tunnel, not a plain proxy server.
-      ["socks", "http", "vless", "trojan"].includes(n.raw.type) &&
-      !n.raw.tls?.enabled &&
+      ["socks", "http", "vless", "trojan"].includes((partner || n).raw.type) &&
+      !(partner || n).raw.tls?.enabled &&
       !window.confirm(
         t(
           "This server link does not encrypt its transport. Use only a trusted provider.",
@@ -294,20 +350,22 @@ function App() {
     )
       return;
     wait(true);
-    connectingType(down ? "" : n?.raw.type || "");
+    connectingType(down ? "" : effective?.raw.type || "");
     try {
       if (preview) await new Promise((r) => setTimeout(r, 400));
       else if (down) await invoke("disconnect");
       else
         await invoke("connect", {
-          request: { node: n, settings: store.settings },
+          request: { node: effective, settings: store.settings },
         });
-      if (switching) save({ ...previous.current, selected: n!.id });
+      if (switching || (partner && partner.id !== store.selected))
+        save({ ...previous.current, selected: partner?.id || n!.id });
       hold(false);
       state(!down);
       setData(emptyStats());
       record(
-        t(down ? "Session ended" : "Connected") + (down ? "" : " · " + n!.name),
+        t(down ? "Session ended" : "Connected") +
+          (down ? "" : " · " + effective!.name),
       );
       checking.current = false;
     } catch (e) {
@@ -382,7 +440,7 @@ function App() {
       const result = preview
         ? ({
             data: fixture(),
-            version: "0.2.3",
+            version: "0.3.0",
             platform: "Desktop",
             arch: "x64",
             core: true,
@@ -429,7 +487,12 @@ function App() {
           .flatMap((x) => x.nodes)
           .find((n) => n.id === store.selected);
         if (!result.link && store.settings.auto && node)
-          void toggle(node, store);
+          void toggle(
+            node,
+            store,
+            false,
+            psiphonChoice(store.settings.psiphonChain),
+          );
         else if (store.settings.refresh)
           void refresh(
             store.sources.filter((x) => Date.now() - x.updated >= 86400000),
@@ -599,11 +662,7 @@ function App() {
     return (
       <div
         key={n.id}
-        className={
-          "server " +
-          (sel ? "active " : "") +
-          (n.raw.type === "aether" ? "editable" : "")
-        }
+        className={"server " + (sel ? "active " : "") + "editable"}
       >
         <button
           className="serverName"
@@ -643,17 +702,23 @@ function App() {
                 ? t("Test failed")
                 : t("Test")}
         </button>
-        {n.raw.type === "aether" && (
-          <button
-            title={t("Edit Aether settings")}
-            aria-label={t("Edit Aether settings")}
-            className="icon"
-            disabled={busy}
-            onClick={() => open(d.sources.find((x) => x.nodes.includes(n)))}
-          >
-            <Pencil size={16} />
-          </button>
-        )}
+        <button
+          title={t(n.raw.type === "aether" ? "Edit Aether settings" : "Edit")}
+          aria-label={t(
+            n.raw.type === "aether" ? "Edit Aether settings" : "Edit",
+          )}
+          className="icon"
+          disabled={busy}
+          onClick={() =>
+            open(
+              d.sources.find((x) => x.nodes.includes(n)),
+              "",
+              n,
+            )
+          }
+        >
+          <Pencil size={16} />
+        </button>
         <button
           title={t(fav ? "Unfavorite" : "Favorite")}
           className={"icon " + (fav ? "fav" : "")}
@@ -733,10 +798,10 @@ function App() {
               <Machine size={17} />
             </span>
             <span>
-              sing-box (Hiddify) + Aether
+              sing-box (Hiddify) + Aether + Psiphon
               <small dir="ltr">
                 <i className={info.core && info.aether ? "lit" : ""} />
-                v6.1.1 · v{info.aetherVersion || "2.5.0"}
+                v6.2.1 · v{info.aetherVersion || "2.5.0"}
               </small>
             </span>
           </button>
@@ -962,11 +1027,25 @@ function App() {
                       {x.name}
                       <small>
                         {x.nodes.length} {t("Servers")} ·{" "}
-                        {x.url ? new URL(x.url).hostname : t("Local")} ·{" "}
-                        {new Date(x.updated).toLocaleDateString(s.lang)}
+                        {x.url
+                          ? new URL(x.url).hostname
+                          : x.local
+                            ? t("Local subscription")
+                            : t("Local")}{" "}
+                        · {new Date(x.updated).toLocaleDateString(s.lang)}
                       </small>
                     </span>
                   </button>
+                  {x.local && (
+                    <button
+                      className="icon"
+                      title={t("Add configs")}
+                      aria-label={t("Add configs")}
+                      onClick={() => open(undefined, "", undefined, x)}
+                    >
+                      <Plus size={16} />
+                    </button>
+                  )}
                   {x.url && (
                     <button
                       className="icon"
@@ -1056,14 +1135,48 @@ function App() {
           )}
         </div>
       </main>
+      {modal === "psiphon" && pending && (
+        <PsiphonPicker
+          t={t}
+          selected={pending.node}
+          servers={list.filter((n) => n.raw.type !== "psiphon")}
+          initial={psiphonChoice(s.psiphonChain)}
+          ask={s.psiphonAsk !== false}
+          close={() => {
+            dialog("");
+            pend(undefined);
+          }}
+          confirm={(choice, ask) => {
+            const next = {
+              ...d,
+              settings: { ...s, psiphonChain: choice, psiphonAsk: ask },
+            };
+            save(next);
+            dialog("");
+            const target = pending;
+            pend(undefined);
+            void toggle(target.node, next, target.switching, choice);
+          }}
+        />
+      )}
       {modal === "import" && (
         <Import
           t={t}
           source={source}
+          node={editNode}
+          locals={d.sources.filter((x) => x.local)}
+          servers={d.sources.flatMap((x) =>
+            x.nodes.filter((n) => !["aether", "psiphon"].includes(n.raw.type)),
+          )}
+          target={target}
           link={link}
           close={() => dialog("")}
-          submit={(x) => {
-            if (online && source?.nodes.some((n) => n.id === d.selected))
+          submit={(x, append) => {
+            if (
+              online &&
+              !append &&
+              source?.nodes.some((n) => n.id === d.selected)
+            )
               throw Error(t("Please disconnect first"));
             save(replaceSource(previous.current, x));
             dialog("");

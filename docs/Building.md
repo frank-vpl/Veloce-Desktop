@@ -17,7 +17,7 @@ python3 scripts/core.py   # Windows: python scripts/core.py
 npm run tauri dev
 ```
 
-`scripts/core.py` downloads Hiddify Core v6.1.1's matching shared library and the
+`scripts/core.py` downloads Hiddify Core v6.2.1's matching shared library and the
 Aether core v2.5.0 binary (CluvexStudio/Aether, AGPL-3.0) from their official
 releases, checks the published archive digests, and extracts only the expected
 files into `src-tauri/resources/` (gitignored). On macOS both Aether architectures

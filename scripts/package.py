@@ -52,6 +52,12 @@ def core(dst, system):
         copy(resource / f, dst / f)
         if f == "aether":
             (dst / f).chmod(0o755)
+    # Official Psiphon tunnel core, where Aether looks for it.
+    psiphon = (
+        "pt/psiphon-tunnel-core.exe" if system == "win" else "pt/psiphon-tunnel-core"
+    )
+    copy(resource / psiphon, dst / psiphon)
+    (dst / psiphon).chmod(0o755)
 
 
 def windows(stage):
@@ -107,7 +113,7 @@ Section: net
 Priority: optional
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0 | libgtk-3-0t64, libayatana-appindicator3-1, gsettings-desktop-schemas, pkexec | policykit-1
 Recommends: iputils-ping
-Description: Veloce desktop network client with embedded Hiddify Core
+Description: Veloce desktop network client with embedded sing-box (Hiddify), Aether and Psiphon cores
 """)
     run(
         "dpkg-deb",
@@ -191,6 +197,7 @@ def macos(temp):
     docs(dest)
     lib = dest / "resources/hiddify-core.dylib"
     aether = dest / "resources/aether"
+    psiphon = dest / "resources/pt/psiphon-tunnel-core"
     binary = (
         app
         / "Contents/MacOS"
@@ -198,7 +205,7 @@ def macos(temp):
             "CFBundleExecutable"
         ]
     )
-    for f in [lib, aether, binary]:
+    for f in [lib, aether, psiphon, binary]:
         run("lipo", f, "-verify_arch", "arm64", "x86_64")
         run("codesign", "--force", "--sign", "-", f)
     run("codesign", "--force", "--sign", "-", app)

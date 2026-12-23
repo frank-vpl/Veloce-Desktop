@@ -254,10 +254,19 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
         .or_else(|| raw["peers"][0]["port"].as_u64())
         .unwrap_or(0);
     let ms = |t: Instant| t.elapsed().as_millis().max(1) as u64;
-    // Aether has no fixed server to ping: its delay test is always a
-    // real URL request through the tunnel it scans for, whatever test
-    // type is selected in Settings.
-    let test_kind = if aether::is_aether(&req.node) {
+    // Aether has no fixed server to ping, and OpenConnect/OpenVPN/
+    // IKEv2 (like SSTP/MASQUE) speak UDP or TLS handshakes a plain
+    // TCP/ICMP ping cannot measure: their delay test is always a
+    // real URL request through the tunnel, whatever test type is
+    // selected in Settings.
+    let test_kind = if aether::is_aether(&req.node)
+        || aether::is_psiphon(&req.node)
+        || matches!(
+            raw["type"].as_str(),
+            Some(
+                "openconnect" | "openvpn-client" | "ikev2-client" | "sstp-client" | "masque-client"
+            )
+        ) {
         "url"
     } else {
         s["test"].as_str().unwrap_or("url")

@@ -447,16 +447,37 @@ pub fn start(
     cancel: &AtomicBool,
 ) -> Result<Aether> {
     let settings = Settings::parse(node)?;
-    let bin = binary(root)?;
     let (dir, probe_dir) = state_dir(base, probe)?;
-    let port = TcpListener::bind(("127.0.0.1", 0))
+    let port = free_port()?;
+    let args = settings.args(port, &dir.join("aether.toml"));
+    spawn_and_wait(root, &dir, probe_dir, args, port, cancel, "Aether")
+}
+
+fn free_port() -> Result<u16> {
+    Ok(TcpListener::bind(("127.0.0.1", 0))
         .map_err(err)?
         .local_addr()
         .map_err(err)?
-        .port();
+        .port())
+}
+
+// Spawn the bundled Aether binary with the given arguments and wait
+// until the SOCKS5 listener on `port` answers a greeting, which for
+// every mode (WARP, Psiphon, chained) only happens once the tunnel
+// is validated end to end.
+fn spawn_and_wait(
+    root: &Path,
+    dir: &Path,
+    probe_dir: Option<PathBuf>,
+    args: Vec<String>,
+    port: u16,
+    cancel: &AtomicBool,
+    label: &str,
+) -> Result<Aether> {
+    let bin = binary(root)?;
     let mut cmd = Command::new(&bin);
-    cmd.args(settings.args(port, &dir.join("aether.toml")))
-        .current_dir(&dir)
+    cmd.args(&args)
+        .current_dir(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -483,8 +504,6 @@ pub fn start(
         #[cfg(windows)]
         _job: job,
     };
-    // SOCKS5 only opens once the tunnel is validated end to end, so a
-    // successful greeting means traffic can flow.
     let started = Instant::now();
     loop {
         if cancel.load(Ordering::SeqCst) {
@@ -494,9 +513,9 @@ pub fn start(
         if !aether.alive() {
             let log = aether.last_log();
             return Err(if log.is_empty() {
-                "Aether stopped during startup. Check the network and profile settings.".into()
+                format!("{label} stopped during startup. Check the network and profile settings.")
             } else {
-                format!("Aether stopped during startup: {log}")
+                format!("{label} stopped during startup: {log}")
             });
         }
         if socks_ready(port) {
@@ -506,7 +525,7 @@ pub fn start(
             let log = aether.last_log();
             stop_child(aether.child.get_mut().map_err(err)?);
             return Err(format!(
-                "Aether did not find a working gateway in time. Try another protocol or scan mode.{}",
+                "{label} did not connect in time. Try another protocol, scan mode or region.{}",
                 if log.is_empty() {
                     String::new()
                 } else {
@@ -516,6 +535,189 @@ pub fn start(
         }
         thread::sleep(Duration::from_millis(250));
     }
+}
+
+// ---- Psiphon (official psiphon-tunnel-core, driven by Aether) ----
+// The Aether archive bundles the official Psiphon tunnel core
+// (github.com/psiphon-labs/psiphon-tunnel-core, GPL-3.0) under pt/;
+// scripts/core.py installs it beside the Aether binary and Aether
+// runs it as its pluggable transport. Modes mirror the profile form:
+// alone, server-after (any sing-box server dialed through Psiphon),
+// after-server (Psiphon dialed through that server via --upstream),
+// aether-after (WARP
+// dialed through Psiphon, --psiphon-reverse) and after-aether
+// (Psiphon carried inside WARP, --psiphon).
+#[cfg(windows)]
+pub const PSIPHON_BIN: &str = "psiphon-tunnel-core.exe";
+#[cfg(not(windows))]
+pub const PSIPHON_BIN: &str = "psiphon-tunnel-core";
+
+pub fn is_psiphon(node: &Value) -> bool {
+    node["raw"]["type"] == "psiphon"
+}
+
+pub fn psiphon_mode(node: &Value) -> String {
+    // Early builds saved VLESS-specific mode names; normalize them.
+    match node["raw"]["psiphon"]["mode"].as_str().unwrap_or("alone") {
+        "vless-after" => "server-after".to_owned(),
+        "after-vless" => "after-server".to_owned(),
+        mode => mode.to_owned(),
+    }
+}
+
+// The sing-box server chained with Psiphon (any protocol except
+// Aether/Psiphon themselves), from the profile. Early builds stored
+// it under "vless".
+pub fn psiphon_server(node: &Value) -> Value {
+    let p = &node["raw"]["psiphon"];
+    if p["server"].is_object() {
+        p["server"].clone()
+    } else {
+        p["vless"].clone()
+    }
+}
+
+pub struct PsiphonSettings {
+    pub mode: String,
+    pub region: String,
+}
+
+impl PsiphonSettings {
+    pub fn parse(node: &Value) -> Result<Self> {
+        let p = &node["raw"]["psiphon"];
+        if !p.is_object() {
+            return Err("Invalid Psiphon profile".into());
+        }
+        let s = Self {
+            mode: psiphon_mode(node),
+            region: text(p, "region", "").to_uppercase(),
+        };
+        if !matches!(
+            s.mode.as_str(),
+            "alone" | "server-after" | "after-server" | "aether-after" | "after-aether"
+        ) {
+            return Err("Invalid Psiphon mode".into());
+        }
+        if !s.region.is_empty()
+            && !(s.region.len() == 2 && s.region.bytes().all(|b| b.is_ascii_uppercase()))
+        {
+            return Err("Invalid Psiphon region".into());
+        }
+        if matches!(s.mode.as_str(), "server-after" | "after-server") {
+            let server = psiphon_server(node);
+            let kind = server["type"].as_str().unwrap_or("");
+            if !crate::config::proxy_kind(kind) {
+                return Err(
+                    "Choose a server or paste its link or config for this Psiphon chain mode"
+                        .into(),
+                );
+            }
+        }
+        Ok(s)
+    }
+}
+
+fn psiphon_binary(root: &Path) -> Result<PathBuf> {
+    let path = root.join("pt").join(PSIPHON_BIN);
+    if path.is_file() {
+        Ok(path)
+    } else {
+        Err(
+            "Bundled Psiphon tunnel core was not found. Reinstall Veloce or rebuild with scripts/core.py."
+                .into(),
+        )
+    }
+}
+
+// Start a Psiphon profile. `upstream` is the loopback chain-inbound
+// port sing-box serves the embedded server outbound on (after-server
+// only; sing-box must already be running then). The returned port is
+// the SOCKS5 listener sing-box should dial.
+pub fn start_psiphon(
+    root: &Path,
+    base: &Path,
+    node: &Value,
+    probe: bool,
+    cancel: &AtomicBool,
+    upstream: Option<u16>,
+    socks_port: Option<u16>,
+) -> Result<Aether> {
+    let settings = PsiphonSettings::parse(node)?;
+    let psiphon_bin = psiphon_binary(root)?;
+    let (dir, probe_dir) = state_dir(base, probe)?;
+    let config = dir.join("aether.toml");
+    let mut common = vec![
+        "--psiphon-bin".into(),
+        psiphon_bin.to_string_lossy().into_owned(),
+        "--psiphon-dir".into(),
+        dir.join("psiphon").to_string_lossy().into_owned(),
+    ];
+    if !settings.region.is_empty() {
+        common.push("--psiphon-region".into());
+        common.push(settings.region.clone());
+    }
+    let (args, port) = match settings.mode.as_str() {
+        "alone" | "server-after" | "after-server" => {
+            let port = match socks_port {
+                Some(port) => port,
+                None => free_port()?,
+            };
+            let mut args = vec![
+                "--psiphon-only".into(),
+                "--bind".into(),
+                format!("127.0.0.1:{port}"),
+                "--config".into(),
+                config.to_string_lossy().into_owned(),
+            ];
+            if settings.mode == "after-server" {
+                let upstream = upstream.ok_or("Psiphon chain inbound is not running")?;
+                args.push("--upstream".into());
+                args.push(format!("socks5://127.0.0.1:{upstream}"));
+            }
+            args.extend(common);
+            (args, port)
+        }
+        "aether-after" | "after-aether" => {
+            // Reuse the full Aether settings validation/flags.
+            let mut aether_node = node.clone();
+            aether_node["raw"]["aether"] = node["raw"]["psiphon"]["aether"].clone();
+            let mut aether = Settings::parse(&aether_node)?;
+            if settings.mode == "aether-after" {
+                if matches!(aether.protocol.as_str(), "wg" | "gool-classic") {
+                    return Err(
+                        "Aether after Psiphon needs MASQUE, Gool or MASQUE-in-MASQUE; WireGuard cannot ride Psiphon"
+                            .into(),
+                    );
+                }
+                // Psiphon carries TCP only: MASQUE must use HTTP/2.
+                aether.transport = "h2".into();
+            }
+            let bind_port = free_port()?;
+            let psiphon_port = free_port()?;
+            let mut args = aether.args(bind_port, &config);
+            args.push(
+                if settings.mode == "aether-after" {
+                    "--psiphon-reverse"
+                } else {
+                    "--psiphon"
+                }
+                .into(),
+            );
+            args.push("--psiphon-bind".into());
+            args.push(format!("127.0.0.1:{psiphon_port}"));
+            args.extend(common);
+            // after-aether serves the chain on the Psiphon listener;
+            // aether-after serves it on the WARP listener.
+            let port = if settings.mode == "after-aether" {
+                psiphon_port
+            } else {
+                bind_port
+            };
+            (args, port)
+        }
+        _ => unreachable!(),
+    };
+    spawn_and_wait(root, &dir, probe_dir, args, port, cancel, "Psiphon")
 }
 
 // Endpoint scan, like PattNG's Aether editor: run the core with the

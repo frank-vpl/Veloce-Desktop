@@ -50,9 +50,9 @@ fn engine(args: &[String]) -> Result<()> {
         let mut h = Sha256::new();
         std::io::copy(&mut std::fs::File::open(&path).map_err(err)?, &mut h).map_err(err)?;
         let expected = if cfg!(windows) {
-            "075ddce5084024402ad11588585a989e7e063595f737f9871985edd207110fd5"
+            "4c9e836089dab46c086d99cf05f464891029335cc4214f178db3c0d334ba7e6d"
         } else {
-            "943abcefa97b0bda215a3253ded43f58f217f74ef617d7d098c901e9fdbec7f7"
+            "bc655f76f19d9989210d826ffe1b93db4a674be0d47a31259845d12f1e547b1f"
         };
         if format!("{:x}", h.finalize()) != expected {
             return Err("Unexpected Hiddify Core checksum".into());
@@ -66,7 +66,7 @@ fn engine(args: &[String]) -> Result<()> {
         .iter()
         .map(|x| x.as_ptr() as *mut c_char)
         .collect::<Vec<_>>();
-    // ABI from hiddify-core v6.1.1 platform/desktop/cmd_interface.go
+    // ABI from hiddify-core v6.2.1 platform/desktop/cmd_interface.go
     unsafe {
         let lib = Box::leak(Box::new(libloading::Library::new(path).map_err(err)?));
         let parse: libloading::Symbol<unsafe extern "C" fn(i32, *mut *mut c_char) -> *mut c_char> =
@@ -566,8 +566,9 @@ impl Session {
         // before a potentially minutes-long gateway scan.
         {
             let mut check = req.clone();
-            if crate::aether::is_aether(&check.node) {
+            if crate::aether::is_aether(&check.node) || crate::aether::is_psiphon(&check.node) {
                 check.aether_port = Some(1);
+                check.chain_port = Some(2);
             }
             config::build(&check, &root, port, api, &secret, probe)?;
         }
@@ -577,11 +578,26 @@ impl Session {
             // spawned below, from this unelevated main process.
             ensure_helper()?;
         }
-        // Aether starts before sing-box and, in system-proxy mode,
-        // before the system proxy is set (Proxy::start runs after
-        // Session::start returns), with a cleaned proxy environment.
+        // Aether/Psiphon start before sing-box and, in system-proxy
+        // mode, before the system proxy is set (Proxy::start runs
+        // after Session::start returns), with a cleaned proxy
+        // environment. The one exception is Psiphon after server:
+        // Psiphon dials through the embedded VLESS outbound, so
+        // sing-box (with its chain inbound) must start first and
+        // Psiphon is spawned after the core is ready, below.
+        let psiphon_after_server = crate::aether::is_psiphon(&req.node)
+            && crate::aether::psiphon_mode(&req.node) == "after-server";
+        if psiphon_after_server {
+            req.aether_port = Some(bind()?.local_addr().map_err(err)?.port());
+            req.chain_port = Some(bind()?.local_addr().map_err(err)?.port());
+        }
         let aether = if crate::aether::is_aether(&req.node) {
             let started = crate::aether::start(&root, base, &req.node, probe, cancel)?;
+            req.aether_port = Some(started.port);
+            Some(started)
+        } else if crate::aether::is_psiphon(&req.node) && !psiphon_after_server {
+            let started =
+                crate::aether::start_psiphon(&root, base, &req.node, probe, cancel, None, None)?;
             req.aether_port = Some(started.port);
             Some(started)
         } else {
@@ -655,7 +671,7 @@ impl Session {
             stream.set_nonblocking(true).map_err(err)?;
             (Some(stream), helper)
         };
-        let session = Self {
+        let mut session = Self {
             control,
             helper,
             tun,
@@ -678,6 +694,21 @@ impl Session {
                 );
             }
             if session.stats().is_some() && TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                if psiphon_after_server {
+                    // sing-box and its VLESS chain inbound are up;
+                    // now Psiphon can dial through them. Dropping
+                    // the session on error stops the core again.
+                    let started = crate::aether::start_psiphon(
+                        &root,
+                        base,
+                        &req.node,
+                        probe,
+                        cancel,
+                        req.chain_port,
+                        req.aether_port,
+                    )?;
+                    session.aether = Some(started);
+                }
                 return Ok(session);
             }
             thread::sleep(Duration::from_millis(100))

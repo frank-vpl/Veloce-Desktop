@@ -20,19 +20,35 @@ import {
 import {
   type Obj,
   type Source,
+  type Server,
   incoming,
   unpack,
   normalize,
-  isWireGuard,
+  decodeLayers,
+  detectFormat,
   nativeWireGuard,
   nativeAether,
   wireguard,
+  wireguardFields,
+  wireguardManual,
+  profileError,
+  type WireGuardFields,
+  openvpn,
+  sip008,
   protocol,
   aetherDefaults,
   aetherError,
   aetherRaw,
   aetherSettings,
   type AetherSettings,
+  psiphonError,
+  psiphonRaw,
+  psiphonSettings,
+  nativePsiphon,
+  chainable,
+  psiphonChoice,
+  type PsiphonChoice,
+  type PsiphonSettings,
 } from "./model";
 import protocolData from "./protocols.json";
 import extra from "./fields.json";
@@ -144,19 +160,110 @@ const describe = (s: string) =>
         : x[0].toUpperCase() + x.slice(1),
     )
     .join(" ");
-function Manual({
+// Manual WireGuard creation/editing: the same fields a .conf file
+// carries, as a form. Emits the endpoint JSON the .conf importer
+// produces, so both paths connect identically.
+function WireGuardForm({
   value,
   set,
   t,
 }: {
+  value: WireGuardFields;
+  set: (v: WireGuardFields) => void;
+  t: T;
+}) {
+  const put = (k: keyof WireGuardFields) => (e: any) =>
+    set({ ...value, [k]: e.target.value });
+  const field = (
+    k: keyof WireGuardFields,
+    label: string,
+    opts: { password?: boolean; number?: boolean; placeholder?: string } = {},
+  ) => (
+    <Label key={k} title={t(label)}>
+      <input
+        dir="ltr"
+        type={opts.password ? "password" : opts.number ? "number" : "text"}
+        placeholder={opts.placeholder || ""}
+        value={value[k]}
+        onChange={put(k)}
+      />
+    </Label>
+  );
+  const error = wireguardManual(value).error;
+  return (
+    <>
+      {field("tag", "Tag")}
+      {field("privateKey", "Private key", { password: true })}
+      {field("address", "Address", { placeholder: "10.2.0.2/32" })}
+      {field("dns", "DNS", { placeholder: "10.2.0.1, 1.1.1.1" })}
+      {field("mtu", "MTU", { number: true, placeholder: "1280" })}
+      {field("publicKey", "Public key")}
+      {field("presharedKey", "Preshared key", { password: true })}
+      {field("endpointHost", "Endpoint host", {
+        placeholder: "wg.example.com",
+      })}
+      {field("endpointPort", "Endpoint port", {
+        number: true,
+        placeholder: "51820",
+      })}
+      {field("allowedIps", "Allowed IPs", {
+        placeholder: "0.0.0.0/0, ::/0",
+      })}
+      {field("keepalive", "Persistent keepalive", {
+        number: true,
+        placeholder: "25",
+      })}
+      {error && value.privateKey && <p className="error">{t(error)}</p>}
+    </>
+  );
+}
+
+function Manual({
+  value,
+  set,
+  t,
+  types,
+}: {
   value: string;
   set: (s: string) => void;
   t: T;
+  types?: string[];
 }) {
   const [view, change] = useState("form");
-  const [fields, edit] = useState<Record<string, string>>({});
+  // Editing an existing profile (the pencil on any server row)
+  // prefills every field from its raw config; unknown fields are
+  // carried through untouched so an edit never silently drops
+  // options the form does not render.
+  const initial = (() => {
+    try {
+      const parsed = JSON.parse(value || "{}");
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
+    } catch {
+      return {};
+    }
+  })();
+  const [fields, edit] = useState<Record<string, string>>(() => {
+    const flat: Record<string, string> = {};
+    const walk = (obj: Obj, prefix: string) => {
+      for (const [k, v] of Object.entries(obj)) {
+        if (prefix === "" && k === "type") continue;
+        const path = prefix ? `${prefix}.${k}` : k;
+        if (v && typeof v === "object" && !Array.isArray(v)) walk(v, path);
+        else flat[path] = typeof v === "string" ? v : JSON.stringify(v);
+      }
+    };
+    walk(initial, "");
+    return flat;
+  });
   const [all, more] = useState(false);
-  const [type, select] = useState("vless");
+  const [type, select] = useState(
+    initial.type && schema[initial.type] ? initial.type : types?.[0] || "vless",
+  );
+  const [wg, setWg] = useState<WireGuardFields>(() =>
+    wireguardFields(initial.type === "wireguard" ? initial : {}),
+  );
   const defs: Record<string, string[]> = {
     ...schema[type],
     ...(all ? extra.dial : {}),
@@ -177,9 +284,23 @@ function Manual({
             const field = keys.pop()!;
             let o = out;
             for (const part of keys) o = o[part] ??= {};
-            const [format] = keys.length
-              ? (extra as any)[keys[0]]?.[field] || ["string"]
-              : defs[field] || ["string"];
+            let format = keys.length
+              ? (extra as any)[keys[0]]?.[field]?.[0]
+              : defs[field]?.[0];
+            if (!format) {
+              let orig: any = initial;
+              for (const part of [...keys, field]) orig = orig?.[part];
+              format =
+                typeof orig === "number"
+                  ? "integer"
+                  : typeof orig === "boolean"
+                    ? "boolean"
+                    : Array.isArray(orig)
+                      ? "array"
+                      : orig && typeof orig === "object"
+                        ? "object"
+                        : "string";
+            }
             o[field] =
               format === "integer"
                 ? Number(str)
@@ -194,6 +315,38 @@ function Manual({
           set("");
         }
       };
+      if (!prefix && key === "tls" && type === "openconnect")
+        return (
+          <details key={k}>
+            <summary>TLS</summary>
+            {form(
+              {
+                insecure: ["boolean"],
+                server_name: ["string"],
+                certificate_authority: ["string"],
+                client_certificate: ["string"],
+                client_key: ["string"],
+                client_key_password: ["string"],
+              },
+              "tls.",
+            )}
+          </details>
+        );
+      if (!prefix && key === "tls" && type === "openvpn-client")
+        return (
+          <details key={k}>
+            <summary>TLS</summary>
+            {form(
+              {
+                server_name: ["string"],
+                certificate: ["string"],
+                client_certificate: ["string"],
+                client_key: ["string"],
+              },
+              "tls.",
+            )}
+          </details>
+        );
       if (!prefix && key === "tls")
         return (
           <details key={k}>
@@ -259,6 +412,14 @@ function Manual({
                 <option key={x}>{x}</option>
               ))}
             </select>
+          ) : /certificate|client_key|^key$/.test(key) ? (
+            <textarea
+              dir="ltr"
+              rows={4}
+              placeholder="-----BEGIN CERTIFICATE-----"
+              value={v}
+              onChange={(e) => update(e.target.value)}
+            />
           ) : (
             <input
               dir="ltr"
@@ -268,7 +429,9 @@ function Manual({
               type={
                 kind === "integer"
                   ? "number"
-                  : /password|private_key|auth_key|psk/.test(key)
+                  : /password|private_key|auth_key|psk|pre_shared_key|cookie/.test(
+                        key,
+                      )
                     ? "password"
                     : "text"
               }
@@ -304,20 +467,35 @@ function Manual({
               onChange={(e) => {
                 select(e.target.value);
                 edit({});
+                setWg(wireguardFields({}));
                 set(JSON.stringify({ type: e.target.value }));
               }}
             >
-              {Object.keys(schema).map((k) => (
+              {(types || Object.keys(schema)).map((k) => (
                 <option value={k} key={k}>
                   {protocol(k)}
                 </option>
               ))}
             </select>
           </Label>
-          {form(defs)}
-          <button className="link" onClick={() => more(!all)}>
-            {t(all ? "Hide optional fields" : "Show all optional fields")}
-          </button>
+          {type === "wireguard" ? (
+            <WireGuardForm
+              t={t}
+              value={wg}
+              set={(next) => {
+                setWg(next);
+                const built = wireguardManual(next);
+                set(built.raw ? JSON.stringify(built.raw, null, 2) : "");
+              }}
+            />
+          ) : (
+            form(defs)
+          )}
+          {type !== "wireguard" && (
+            <button className="link" onClick={() => more(!all)}>
+              {t(all ? "Hide optional fields" : "Show all optional fields")}
+            </button>
+          )}
         </>
       )}
     </>
@@ -590,6 +768,140 @@ function AetherForm({
     </>
   );
 }
+
+// Psiphon profile form: free Psiphon alone or chained with any
+// sing-box server (every protocol, not only VLESS) or Aether WARP
+// in either direction, for networks that filter one of them. The
+// official Psiphon tunnel core runs inside the bundled Aether core;
+// region is the requested exit country.
+function PsiphonForm({
+  value,
+  set,
+  servers,
+  t,
+}: {
+  value: PsiphonSettings;
+  set: (v: PsiphonSettings) => void;
+  // Existing chainable servers the user can pick from.
+  servers: Server[];
+  t: T;
+}) {
+  const modes: Record<string, string> = {
+    alone: "Psiphon alone",
+    "server-after": "Server after Psiphon",
+    "after-server": "Psiphon after server",
+    "aether-after": "Aether after Psiphon",
+    "after-aether": "Psiphon after Aether",
+  };
+  const hints: Record<string, string> = {
+    alone: "Free Psiphon with no server or config file.",
+    "server-after":
+      "Traffic goes through Psiphon first, then your selected server. Use this when the server itself is filtered. Psiphon carries TCP, so UDP-based servers (WireGuard, Hysteria, TUIC, IKEv2) may not work in this mode.",
+    "after-server":
+      "Traffic goes through your selected server first, then Psiphon. Use this when Psiphon itself is filtered.",
+    "aether-after":
+      "Traffic goes through Psiphon first, then Aether WARP (MASQUE over HTTP/2). WireGuard cannot ride Psiphon.",
+    "after-aether":
+      "Traffic goes through Aether WARP first, then Psiphon, so the exit is Psiphon's.",
+  };
+  const serverMode = ["server-after", "after-server"].includes(value.mode);
+  const aetherMode = ["aether-after", "after-aether"].includes(value.mode);
+  const picked = servers.findIndex(
+    (n) =>
+      value.server && JSON.stringify(n.raw) === JSON.stringify(value.server),
+  );
+  return (
+    <>
+      <p>
+        {t(
+          "Free Psiphon, run by the official Psiphon tunnel core inside the bundled Aether core. Chain it with any of your servers or with Aether when one of them is filtered.",
+        )}
+      </p>
+      <Label title={t("Chain mode")}>
+        <select
+          value={value.mode}
+          onChange={(e) => set({ ...value, mode: e.target.value })}
+        >
+          {Object.entries(modes).map(([k, label]) => (
+            <option key={k} value={k}>
+              {t(label)}
+            </option>
+          ))}
+        </select>
+      </Label>
+      <p>{t(hints[value.mode])}</p>
+      <Label
+        title={t("Exit region")}
+        desc={t("Two-letter country, empty lets Psiphon choose.")}
+      >
+        <input
+          dir="ltr"
+          placeholder="DE"
+          maxLength={2}
+          value={value.region}
+          onChange={(e) =>
+            set({ ...value, region: e.target.value.toUpperCase() })
+          }
+        />
+      </Label>
+      {serverMode && (
+        <>
+          <Label title={t("Server")}>
+            <select
+              value={picked >= 0 ? String(picked) : ""}
+              onChange={(e) => {
+                const node = servers[Number(e.target.value)];
+                if (node) set({ ...value, server: node.raw, serverLink: "" });
+              }}
+            >
+              <option value="">{t("Paste a link or config below")}</option>
+              {servers.map((n, i) => (
+                <option key={n.id + i} value={i}>
+                  {n.name} · {protocol(n.raw.type)}
+                </option>
+              ))}
+            </select>
+          </Label>
+          <textarea
+            dir="ltr"
+            rows={4}
+            placeholder={t("Paste a server link or config (any protocol)")}
+            value={value.serverLink}
+            onChange={(e) =>
+              set({ ...value, serverLink: e.target.value, server: null })
+            }
+          />
+          {value.server && !value.serverLink && (
+            <p>
+              {t("Selected server")}: {value.server.tag || ""} ·{" "}
+              {protocol(value.server.type)}
+            </p>
+          )}
+        </>
+      )}
+      {aetherMode && (
+        <Label title={t("Aether protocol")}>
+          <select
+            dir="ltr"
+            value={value.aether.protocol}
+            onChange={(e) =>
+              set({
+                ...value,
+                aether: { ...value.aether, protocol: e.target.value },
+              })
+            }
+          >
+            <option value="masque">MASQUE</option>
+            <option value="wg">WireGuard</option>
+            <option value="gool">Gool</option>
+            <option value="gool-classic">Gool classic</option>
+            <option value="mim">MASQUE-in-MASQUE</option>
+          </select>
+        </Label>
+      )}
+    </>
+  );
+}
 export async function receive(
   text: string,
   url: boolean,
@@ -597,15 +909,25 @@ export async function receive(
   id: string,
   name = "",
 ) {
-  // WireGuard .conf is converted locally to a sing-box endpoint; every
-  // other format still goes through the core parser.
+  // WireGuard .conf, OpenVPN .ovpn and SIP008 are converted locally
+  // to sing-box endpoints/outbounds; every other format (share
+  // links, Base64, sing-box JSON, Clash YAML/JSON) goes through the
+  // core parser. The format is sniffed from the content, never from
+  // a file extension.
   if (!url) {
-    const wg = wireguard(text, name);
+    const decoded = decodeLayers(text);
+    const wg = wireguard(decoded, name);
     if (wg) return unpack({ endpoints: [wg] }, id);
-    const native = nativeWireGuard(text);
+    const ovpn = openvpn(decoded, name);
+    if (ovpn) return unpack({ endpoints: [ovpn] }, id);
+    const sip = sip008(decoded);
+    if (sip) return unpack(sip, id);
+    const native = nativeWireGuard(decoded);
     if (native) return unpack(native, id);
-    const aether = nativeAether(text);
+    const aether = nativeAether(decoded);
     if (aether) return unpack(aether, id);
+    const psiphon = nativePsiphon(decoded);
+    if (psiphon) return unpack(psiphon, id);
   }
   const data = await invoke<Obj>("import_profiles", {
     text: url ? text : normalize(text, name),
@@ -616,31 +938,67 @@ export async function receive(
 }
 export function Import({
   source,
+  node,
+  locals = [],
+  servers = [],
+  target,
   link,
   t,
   close,
   submit,
 }: {
   source?: Source;
+  // The single node being edited (the pencil on an Aether row), when
+  // it lives inside a larger profile or local subscription.
+  node?: Server;
+  // Existing local subscriptions the new configs can be added into.
+  locals?: Source[];
+  // Existing servers that can be chained with Psiphon.
+  servers?: Server[];
+  // Preselected local subscription (the + on its Profiles row).
+  target?: Source;
   link?: string;
   t: T;
   close: () => void;
-  submit: (value: Source) => void;
+  submit: (value: Source, append?: boolean) => void;
 }) {
   const editingAether =
-    source &&
-    !source.url &&
-    source.nodes.length === 1 &&
-    source.nodes[0].raw.type === "aether"
-      ? source.nodes[0]
-      : undefined;
+    node?.raw.type === "aether"
+      ? node
+      : source &&
+          !source.url &&
+          source.nodes.length === 1 &&
+          source.nodes[0].raw.type === "aether"
+        ? source.nodes[0]
+        : undefined;
+  const editingPsiphon =
+    node?.raw.type === "psiphon"
+      ? node
+      : source &&
+          !source.url &&
+          source.nodes.length === 1 &&
+          source.nodes[0].raw.type === "psiphon"
+        ? source.nodes[0]
+        : undefined;
+  const editingNode =
+    node && !editingAether && !editingPsiphon ? node : undefined;
   const [tab, go] = useState(
-    editingAether ? "aether" : source && !source.url ? "text" : "url",
+    editingAether
+      ? "aether"
+      : editingPsiphon
+        ? "psiphon"
+        : editingNode
+          ? "manual"
+          : source && !source.url
+            ? "text"
+            : "url",
   );
-  const [name, setName] = useState(source?.name || "");
+  const [name, setName] = useState(
+    editingNode ? editingNode.name : source?.name || "",
+  );
   const [url, setURL] = useState(source?.url || link || "");
   const [text, setText] = useState(
-    source && !source.url
+    source && !source.url && !editingAether && !editingPsiphon
       ? JSON.stringify(
           {
             outbounds: source.nodes
@@ -656,111 +1014,348 @@ export function Import({
   const [aether, setAether] = useState<AetherSettings>(
     editingAether ? aetherSettings(editingAether.raw) : aetherDefaults,
   );
-  const [manual, setManual] = useState(""),
-    [wg, setWG] = useState(""),
-    [wgFile, setWGFile] = useState(""),
+  const [psiphon, setPsiphon] = useState<PsiphonSettings>(() =>
+    editingPsiphon
+      ? psiphonSettings(editingPsiphon.raw)
+      : {
+          mode: "alone",
+          region: "",
+          serverLink: "",
+          server: null,
+          aether: aetherDefaults,
+        },
+  );
+  const [manual, setManual] = useState(
+      editingNode ? JSON.stringify(editingNode.raw, null, 2) : "",
+    ),
+    [vpn, setVPN] = useState(""),
+    [ovpn, setOvpn] = useState(""),
+    [ovpnFile, setOvpnFile] = useState(""),
+    [vpnUser, setVpnUser] = useState(""),
+    [vpnPass, setVpnPass] = useState(""),
+    [files, setFiles] = useState<{ name: string; content: string }[]>([]),
+    // Where local configs go: "" standalone profile, "new" a fresh
+    // local subscription, otherwise the id of an existing one.
+    [dest, setDest] = useState(target?.id || ""),
+    [localName, setLocalName] = useState(""),
     [allow, consent] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
   const isUrl = tab === "url";
+  const editing = !!source;
   let http = false;
   try {
     http = incoming(url).http;
   } catch {}
+  // Merge freshly imported nodes into the chosen destination: an
+  // existing local subscription keeps its name and earlier configs
+  // (duplicates by identity are dropped), a new one is created, and
+  // a standalone profile behaves exactly as before.
+  function destination(
+    nodes: Server[],
+    fallbackName: string,
+    id: string,
+  ): Source {
+    if (editing && source)
+      return {
+        id: source.id,
+        name: name.trim() || source.name,
+        url: source.url,
+        ...(source.local ? { local: true } : {}),
+        nodes,
+        updated: Date.now(),
+      };
+    const existing = locals.find((x) => x.id === dest);
+    if (existing) {
+      const seen = new Set(existing.nodes.map((n) => n.id));
+      return {
+        ...existing,
+        nodes: [...existing.nodes, ...nodes.filter((n) => !seen.has(n.id))],
+        updated: Date.now(),
+      };
+    }
+    if (dest === "new")
+      return {
+        id,
+        name: localName.trim() || name.trim() || fallbackName,
+        url: "",
+        local: true,
+        nodes,
+        updated: Date.now(),
+      };
+    return {
+      id,
+      name: name.trim() || fallbackName,
+      url: "",
+      nodes,
+      updated: Date.now(),
+    };
+  }
   async function submitForm() {
     fail("");
     wait(true);
     try {
       if (preview)
         throw Error(t("Download the desktop build for live network actions."));
-      const a = isUrl ? incoming(url) : null;
-      if (a?.http && !allow) throw Error(t("Allow HTTP for this subscription"));
-      const id = source?.id || crypto.randomUUID();
-      if (tab === "aether") {
-        const problem = aetherError(aether);
-        if (problem) throw Error(problem);
-        const raw = aetherRaw(
-          name.trim() || "Aether",
-          aether,
-          editingAether?.raw.aether_id || crypto.randomUUID(),
-        );
+      if (tab === "local") {
+        // Create an empty local subscription; configs are added into
+        // it afterwards, one by one or as a list.
+        const title = name.trim();
+        if (!title) throw Error(t("Name the local subscription first"));
         submit({
-          id,
-          name: raw.tag,
+          id: crypto.randomUUID(),
+          name: title,
           url: "",
-          nodes: unpack({ outbounds: [raw] }, id),
+          local: true,
+          nodes: [],
           updated: Date.now(),
         });
         return;
       }
-      const nodes = await receive(
-        a?.url || (tab === "manual" ? manual : tab === "wireguard" ? wg : text),
-        isUrl,
-        allow,
-        id,
-        name.trim() || wgFile,
-      );
-      submit({
-        id,
-        name: name.trim() || a?.name || nodes[0].name,
-        url: a?.url || "",
-        nodes,
-        updated: Date.now(),
-      });
+      const a = isUrl ? incoming(url) : null;
+      if (a?.http && !allow) throw Error(t("Allow HTTP for this subscription"));
+      const existing = locals.find((x) => x.id === dest);
+      const id = source?.id || existing?.id || crypto.randomUUID();
+      if (tab === "psiphon") {
+        let settings = psiphon;
+        if (
+          ["server-after", "after-server"].includes(settings.mode) &&
+          !chainable(settings.server?.type)
+        ) {
+          if (!settings.serverLink.trim())
+            throw Error(
+              t(
+                "Choose a server or paste its link or config for this Psiphon chain mode",
+              ),
+            );
+          const parsed = await receive(settings.serverLink, false, allow, id);
+          const server = parsed.find((n) => chainable(n.raw.type));
+          if (!server)
+            throw Error(
+              t(
+                "Choose a server or paste its link or config for this Psiphon chain mode",
+              ),
+            );
+          settings = { ...settings, server: server.raw };
+          setPsiphon(settings);
+        }
+        const problem = psiphonError(settings);
+        if (problem) throw Error(problem);
+        const raw = psiphonRaw(
+          name.trim() || editingPsiphon?.name || "Psiphon",
+          settings,
+          editingPsiphon?.raw.psiphon_id || crypto.randomUUID(),
+        );
+        const nodes = unpack({ outbounds: [raw] }, id);
+        if (editingPsiphon && source) {
+          submit(
+            {
+              ...source,
+              name: source.nodes.length === 1 ? raw.tag : source.name,
+              nodes: source.nodes.map((n) =>
+                n.id === editingPsiphon.id
+                  ? { ...nodes[0], id: editingPsiphon.id }
+                  : n,
+              ),
+              updated: Date.now(),
+            },
+            true,
+          );
+        } else submit(destination(nodes, raw.tag, id), !!existing);
+        return;
+      }
+      if (tab === "aether") {
+        const problem = aetherError(aether);
+        if (problem) throw Error(problem);
+        const raw = aetherRaw(
+          name.trim() || editingAether?.name || "Aether",
+          aether,
+          editingAether?.raw.aether_id || crypto.randomUUID(),
+        );
+        const nodes = unpack({ outbounds: [raw] }, id);
+        if (editingAether && source) {
+          // Replace only this node inside its profile/group.
+          submit(
+            {
+              ...source,
+              name: source.nodes.length === 1 ? raw.tag : source.name,
+              nodes: source.nodes.map((n) =>
+                n.id === editingAether.id
+                  ? { ...nodes[0], id: editingAether.id }
+                  : n,
+              ),
+              updated: Date.now(),
+            },
+            true,
+          );
+        } else submit(destination(nodes, raw.tag, id), !!existing);
+        return;
+      }
+      let nodes: Server[];
+      if (tab === "file" && files.length) {
+        nodes = [];
+        for (const f of files) {
+          const base = f.name.replace(/\.[^.]+$/, "").trim();
+          nodes.push(...(await receive(f.content, false, allow, id, base)));
+        }
+        const seen = new Set<string>();
+        nodes = nodes.filter((n) =>
+          seen.has(n.id) ? false : (seen.add(n.id), true),
+        );
+      } else {
+        const content =
+          a?.url ||
+          (tab === "manual"
+            ? manual
+            : tab === "vpn"
+              ? ovpn.trim()
+                ? ovpn
+                : vpn
+              : text);
+        if (tab === "vpn" && ovpn.trim() && detectFormat(ovpn) !== "openvpn")
+          throw Error(t("Invalid OpenVPN configuration"));
+        if (
+          (tab === "manual" || (tab === "vpn" && !ovpn.trim())) &&
+          content.trim()
+        ) {
+          try {
+            const problem = profileError(JSON.parse(content));
+            if (problem) throw Error(t(problem));
+          } catch (e) {
+            if (e instanceof SyntaxError)
+              throw Error(t("Invalid configuration"));
+            throw e;
+          }
+        }
+        nodes = await receive(
+          content,
+          isUrl,
+          allow,
+          id,
+          name.trim() || ovpnFile,
+        );
+      }
+      // Credentials typed in the VPN tab fill an .ovpn that carries
+      // none of its own (auth-user-pass without an inline block).
+      if (tab === "vpn" && (vpnUser || vpnPass))
+        for (const n of nodes)
+          if (n.raw.type === "openvpn-client") {
+            if (vpnUser) n.raw.username = vpnUser;
+            if (vpnPass) n.raw.password = vpnPass;
+          }
+      if (editingNode && source) {
+        // Replace only this node inside its profile, local
+        // subscription or subscription, keeping its id so the
+        // selection and favorites survive the edit.
+        const edited = { ...nodes[0], id: editingNode.id };
+        if (name.trim() && name.trim() !== editingNode.name) {
+          edited.name = name.trim();
+          edited.raw = { ...edited.raw, tag: name.trim() };
+        }
+        submit(
+          {
+            ...source,
+            nodes: source.nodes.map((n) =>
+              n.id === editingNode.id ? edited : n,
+            ),
+            updated: Date.now(),
+          },
+          true,
+        );
+      } else if (isUrl)
+        submit({
+          id,
+          name: name.trim() || a?.name || nodes[0].name,
+          url: a?.url || "",
+          nodes,
+          updated: Date.now(),
+        });
+      else submit(destination(nodes, nodes[0].name, id), !!existing);
     } catch (e) {
       fail(t(String(e).replace(/^Error:\s*/, "")));
     } finally {
       wait(false);
     }
   }
-  async function file(f: File, wireguardOnly = false) {
+  async function file(list: FileList) {
     try {
-      if (f.size > 4194304) throw Error("4 MiB");
-      if (wireguardOnly) {
-        const content = await f.text();
-        if (!isWireGuard(content))
-          throw Error("Invalid WireGuard configuration");
-        fill(content, f.name);
-      } else if (f.type.startsWith("image/")) {
-        const img = await createImageBitmap(f);
-        const canvas = document.createElement("canvas");
-        const scale = Math.min(1, 1800 / Math.max(img.width, img.height));
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        const ctx = canvas.getContext("2d")!;
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        img.close();
-        const qr = (await import("jsqr")).default(
-          ctx.getImageData(0, 0, canvas.width, canvas.height).data,
-          canvas.width,
-          canvas.height,
-        );
-        if (!qr) throw Error("Invalid QR");
-        fill(qr.data);
-      } else fill(await f.text(), f.name);
+      const picked: { name: string; content: string }[] = [];
+      for (const f of Array.from(list)) {
+        if (f.size > 4194304) throw Error("4 MiB");
+        if (f.type.startsWith("image/")) {
+          const img = await createImageBitmap(f);
+          const canvas = document.createElement("canvas");
+          const scale = Math.min(1, 1800 / Math.max(img.width, img.height));
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext("2d")!;
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          img.close();
+          const qr = (await import("jsqr")).default(
+            ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+            canvas.width,
+            canvas.height,
+          );
+          if (!qr) throw Error("Invalid QR");
+          fill(qr.data);
+          return;
+        }
+        picked.push({ name: f.name, content: await f.text() });
+      }
+      if (picked.length === 1 && tab !== "file") {
+        fill(picked[0].content, picked[0].name);
+        return;
+      }
+      setFiles(picked);
+      const base = picked[0]?.name.replace(/\.[^.]+$/, "").trim();
+      if (picked.length === 1 && base && !name.trim()) setName(base);
+      go("file");
     } catch (e) {
       fail(t(String(e).replace(/^Error:\s*/, "")));
     }
   }
   function fill(s: string, filename = "") {
-    if (isWireGuard(s)) {
-      const base = filename.replace(/\.[^.]+$/, "").trim();
-      setWG(s);
-      setWGFile(base);
+    const format = detectFormat(s);
+    const base = filename.replace(/\.[^.]+$/, "").trim();
+    if (format === "openvpn") {
+      setOvpn(s);
+      setOvpnFile(base);
       if (base && !name.trim()) setName(base);
-      go("wireguard");
+      go("vpn");
     } else if (
-      /^veloce:\/\//i.test(s) ||
-      (/^https?:\/\//i.test(s) && !s.trim().includes("\n") && !s.includes("@"))
+      /^veloce:\/\//i.test(s.trim()) ||
+      (/^https?:\/\//i.test(s.trim()) &&
+        !s.trim().includes("\n") &&
+        !s.includes("@"))
     ) {
       setURL(s.trim());
       go("url");
     } else {
+      // WireGuard .conf, SIP008, Clash YAML, JSON, Base64 and share
+      // links all land in Text, where content sniffing imports them.
       setText(s);
+      setFiles([]);
+      if (base && !name.trim()) setName(base);
       go("text");
     }
     consent(false);
   }
+  const ready =
+    tab === "local"
+      ? !!name.trim()
+      : tab === "aether" || tab === "psiphon"
+        ? true
+        : tab === "file"
+          ? files.length > 0 || !!text.trim()
+          : !!(
+              isUrl
+                ? url
+                : tab === "manual"
+                  ? manual
+                  : tab === "vpn"
+                    ? ovpn.trim() || vpn
+                    : text
+            ).trim();
   return (
     <Modal
       title={source ? "Edit profile" : "Add profile"}
@@ -773,7 +1368,9 @@ export function Import({
           url: "URL",
           text: "Text",
           file: "File",
-          wireguard: "WireGuard",
+          local: "Local",
+          vpn: "VPN",
+          psiphon: "Psiphon",
           aether: "Aether",
           manual: "Manual",
         }}
@@ -785,11 +1382,26 @@ export function Import({
       />
       <div className="body">
         <input
-          placeholder={t("Name (optional)")}
+          placeholder={t(
+            tab === "local" ? "Local subscription name" : "Name (optional)",
+          )}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        {tab === "aether" ? (
+        {tab === "local" ? (
+          <p>
+            {t(
+              "A local subscription is a named group with no URL. Add configs into it one by one or as a list; it is never refreshed from the network.",
+            )}
+          </p>
+        ) : tab === "psiphon" ? (
+          <PsiphonForm
+            t={t}
+            value={psiphon}
+            set={setPsiphon}
+            servers={servers}
+          />
+        ) : tab === "aether" ? (
           <AetherForm t={t} value={aether} set={setAether} />
         ) : isUrl ? (
           <>
@@ -814,40 +1426,77 @@ export function Import({
           </>
         ) : tab === "manual" ? (
           <Manual t={t} value={manual} set={setManual} />
-        ) : tab === "wireguard" ? (
+        ) : tab === "vpn" ? (
           <>
-            <p>{t("Import a WireGuard .conf file or paste its contents.")}</p>
-            <textarea
-              dir="ltr"
-              rows={9}
-              placeholder={t("Paste WireGuard configuration")}
-              value={wg}
-              onChange={(e) => setWG(e.target.value)}
+            <p>
+              {t(
+                "WireGuard, OpenConnect, OpenVPN and IKEv2 run inside the sing-box (Hiddify) core. Fill the form, or import an OpenVPN .ovpn file below.",
+              )}
+            </p>
+            <Manual
+              t={t}
+              value={vpn}
+              set={setVPN}
+              types={[
+                "wireguard",
+                "openconnect",
+                "openvpn-client",
+                "ikev2-client",
+              ]}
             />
             <label className="drop">
               <FileUp />
-              {t("Choose .conf file")}
-              {wgFile && <> · {wgFile}</>}
+              {t("Choose .ovpn file")}
+              {ovpnFile && <> · {ovpnFile}</>}
               <input
                 hidden
                 type="file"
-                accept=".conf,.txt,text/plain"
-                onChange={(e) =>
-                  e.target.files?.[0] && file(e.target.files[0], true)
-                }
+                accept=".ovpn,.conf,.txt,text/plain"
+                onChange={(e) => e.target.files && file(e.target.files)}
               />
             </label>
+            <textarea
+              dir="ltr"
+              rows={5}
+              placeholder={t("Or paste OpenVPN .ovpn contents")}
+              value={ovpn}
+              onChange={(e) => setOvpn(e.target.value)}
+            />
+            <input
+              dir="ltr"
+              placeholder={t("Username (for .ovpn without credentials)")}
+              value={vpnUser}
+              onChange={(e) => setVpnUser(e.target.value)}
+            />
+            <input
+              dir="ltr"
+              type="password"
+              placeholder={t("Password (for .ovpn without credentials)")}
+              value={vpnPass}
+              onChange={(e) => setVpnPass(e.target.value)}
+            />
           </>
         ) : tab === "file" ? (
-          <label className="drop">
-            <FileUp />
-            {t("Choose file")} · {t("QR image")} · WireGuard .conf
-            <input
-              hidden
-              type="file"
-              onChange={(e) => e.target.files?.[0] && file(e.target.files[0])}
-            />
-          </label>
+          <>
+            <label className="drop">
+              <FileUp />
+              {t("Choose file")} · {t("QR image")}
+              <input
+                hidden
+                type="file"
+                multiple
+                onChange={(e) => e.target.files && file(e.target.files)}
+              />
+            </label>
+            <p>
+              {t(
+                "WireGuard .conf, OpenVPN .ovpn, .txt share links, sing-box JSON, Clash YAML, Base64 and SIP008 are detected from the file contents, whatever the extension.",
+              )}
+            </p>
+            {files.length > 0 && (
+              <p dir="ltr">{files.map((f) => f.name).join(" · ")}</p>
+            )}
+          </>
         ) : (
           <textarea
             dir="ltr"
@@ -857,7 +1506,45 @@ export function Import({
             onChange={(e) => setText(e.target.value)}
           />
         )}
-        {(isUrl || tab === "text" || tab === "wireguard") && (
+        {!editing && !isUrl && tab !== "local" && (
+          <>
+            <Label title={t("Local subscription")}>
+              <select value={dest} onChange={(e) => setDest(e.target.value)}>
+                <option value="">{t("Standalone profile")}</option>
+                {locals.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+                <option value="new">
+                  {t("Create new local subscription")}
+                </option>
+              </select>
+            </Label>
+            {dest === "new" && (
+              <input
+                placeholder={t("Local subscription name")}
+                value={localName}
+                onChange={(e) => setLocalName(e.target.value)}
+              />
+            )}
+            {!locals.length && dest !== "new" && (
+              <p>
+                {t(
+                  "No local subscription yet. Create one to group configs you add yourself.",
+                )}
+              </p>
+            )}
+          </>
+        )}
+        {editingNode && source?.url && (
+          <p>
+            {t(
+              "This server came from a subscription; your edit lasts until the next refresh.",
+            )}
+          </p>
+        )}
+        {(isUrl || tab === "text" || tab === "vpn") && (
           <button
             className="link"
             onClick={async () => {
@@ -884,23 +1571,150 @@ export function Import({
         <button
           className="primary"
           onClick={submitForm}
-          disabled={
-            busy ||
-            (tab !== "aether" &&
-              !(
-                isUrl
-                  ? url
-                  : tab === "manual"
-                    ? manual
-                    : tab === "wireguard"
-                      ? wg
-                      : text
-              ).trim()) ||
-            (isUrl && http && !allow)
-          }
+          disabled={busy || !ready || (isUrl && http && !allow)}
         >
           {busy ? <LoaderCircle className="spin" /> : <Plus size={16} />}
-          {t(source ? "Save changes" : "Import servers")}
+          {t(
+            tab === "local"
+              ? "Create local subscription"
+              : source
+                ? "Save changes"
+                : "Import servers",
+          )}
+        </button>
+      </footer>
+    </Modal>
+  );
+}
+
+// Connect-time Psiphon picker: shown before a manual connect so the
+// user chooses which existing config (any protocol, or Aether) goes
+// behind or before Psiphon, Psiphon alone, or no Psiphon at all.
+// The last choice is persisted in settings and preselected here.
+export function PsiphonPicker({
+  selected,
+  servers,
+  initial,
+  ask,
+  t,
+  close,
+  confirm,
+}: {
+  // The server the user pressed Connect on.
+  selected: Server;
+  // All existing configs that can chain (Aether included).
+  servers: Server[];
+  initial: PsiphonChoice;
+  ask: boolean;
+  t: T;
+  close: () => void;
+  confirm: (choice: PsiphonChoice, ask: boolean) => void;
+}) {
+  const [choice, setChoice] = useState<PsiphonChoice>(() => {
+    const c = psiphonChoice(initial);
+    if (c.kind === "chain" && !servers.some((n) => n.id === c.partnerId))
+      return { ...c, kind: "none", partnerId: selected.id };
+    return { ...c, partnerId: c.partnerId || selected.id };
+  });
+  const [askAgain, setAskAgain] = useState(ask);
+  const partner = servers.find((n) => n.id === choice.partnerId);
+  const aetherPartner = partner?.raw.type === "aether";
+  const set = (patch: Partial<PsiphonChoice>) =>
+    setChoice({ ...choice, ...patch });
+  return (
+    <Modal title="Connect" close={close} t={t}>
+      <div className="form">
+        <p>
+          {t(
+            "Chain Psiphon with a config when one side is filtered, use Psiphon alone, or connect without it.",
+          )}
+        </p>
+        <Label title={t("Psiphon chaining")}>
+          <select
+            value={choice.kind}
+            onChange={(e) =>
+              set({ kind: e.target.value as PsiphonChoice["kind"] })
+            }
+          >
+            <option value="none">
+              {selected.raw.type === "psiphon"
+                ? t("Use the Psiphon profile as saved")
+                : t("No Psiphon")}
+            </option>
+            <option value="alone">{t("Psiphon alone")}</option>
+            <option value="chain">{t("Chain with a config")}</option>
+          </select>
+        </Label>
+        {choice.kind === "chain" && (
+          <>
+            <Label title={t("Config")}>
+              <select
+                value={choice.partnerId}
+                onChange={(e) => set({ partnerId: e.target.value })}
+              >
+                {servers.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.name} · {protocol(n.raw.type)}
+                  </option>
+                ))}
+              </select>
+            </Label>
+            <Label title={t("Direction")}>
+              <select
+                value={choice.direction}
+                onChange={(e) =>
+                  set({
+                    direction: e.target.value as PsiphonChoice["direction"],
+                  })
+                }
+              >
+                <option value="partner-after">
+                  {aetherPartner
+                    ? t("Aether after Psiphon")
+                    : t("Server after Psiphon")}
+                </option>
+                <option value="after-partner">
+                  {aetherPartner
+                    ? t("Psiphon after Aether")
+                    : t("Psiphon after server")}
+                </option>
+              </select>
+            </Label>
+            <p>
+              {t(
+                choice.direction === "partner-after"
+                  ? "Traffic goes through Psiphon first, then the config. Use this when the config's server is filtered. Psiphon carries TCP, so UDP-based servers (WireGuard, Hysteria, TUIC, IKEv2) may not work in this mode."
+                  : "Traffic goes through the config first, then Psiphon. Use this when Psiphon itself is filtered.",
+              )}
+            </p>
+          </>
+        )}
+        {choice.kind !== "none" && (
+          <Label
+            title={t("Exit region")}
+            desc={t("Two-letter country, empty lets Psiphon choose.")}
+          >
+            <input
+              dir="ltr"
+              placeholder="DE"
+              maxLength={2}
+              value={choice.region}
+              onChange={(e) => set({ region: e.target.value.toUpperCase() })}
+            />
+          </Label>
+        )}
+        <Label title={t("Ask on every connect")}>
+          <Switch value={askAgain} set={setAskAgain} />
+        </Label>
+      </div>
+      <footer>
+        <button onClick={close}>{t("Cancel")}</button>
+        <button
+          className="primary"
+          disabled={choice.kind === "chain" && !partner}
+          onClick={() => confirm(choice, askAgain)}
+        >
+          {t("Connect")}
         </button>
       </footer>
     </Modal>
@@ -1180,6 +1994,11 @@ export function Settings({
                   </Label>
                   {toggle("auto", "Auto-connect")}
                   {toggle(
+                    "psiphonAsk",
+                    "Ask about Psiphon chaining on connect",
+                    "Choose a config, direction, Psiphon alone or no Psiphon before connecting.",
+                  )}
+                  {toggle(
                     "refresh",
                     "Refresh on launch",
                     "Update feeds older than 24 hours when disconnected",
@@ -1342,7 +2161,7 @@ export function Settings({
                       {info.platform} · {info.arch}
                     </span>
                   </Label>
-                  <Label title="sing-box (Hiddify) Core 6.1.1">
+                  <Label title="sing-box (Hiddify) Core 6.2.1">
                     <span>
                       {info.core ? <Check size={16} /> : t("Missing core")}
                     </span>
@@ -1350,6 +2169,16 @@ export function Settings({
                   <Label
                     title={"Aether Core " + (info.aetherVersion || "2.5.0")}
                     desc={t("Cloudflare WARP core by CluvexStudio · AGPL-3.0")}
+                  >
+                    <span>
+                      {info.aether ? <Check size={16} /> : t("Missing core")}
+                    </span>
+                  </Label>
+                  <Label
+                    title={t("Psiphon tunnel core")}
+                    desc={t(
+                      "Official Psiphon core (psiphon-labs/psiphon-tunnel-core) · GPL-3.0, run by the Aether core",
+                    )}
                   >
                     <span>
                       {info.aether ? <Check size={16} /> : t("Missing core")}

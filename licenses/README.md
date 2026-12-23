@@ -12,13 +12,17 @@
 
 ---
 
-## 🚀 The cores: Hiddify and Aether
+## 🚀 The cores: sing-box (Hiddify), Aether and Psiphon
 
 Veloce Desktop does not fork or modify its proxy core. At build time, `scripts/core.py`
-downloads the official [Hiddify Core](https://github.com/hiddify/hiddify-core) **v6.1.1**
+downloads the official [sing-box (Hiddify) core](https://github.com/hiddify/hiddify-core) **v6.2.1**
 shared library for the target platform, verifies the published archive digest, and extracts only
 the expected files; release packages ship that library and run it in a dedicated worker process.
-Hiddify Core is GPL-3.0 and is itself based on [sing-box](https://github.com/sagernet/sing-box).
+The sing-box (Hiddify) core is GPL-3.0 and is itself based on
+[sing-box](https://github.com/sagernet/sing-box). WireGuard, OpenConnect,
+OpenVPN and IKEv2 are endpoints inside this same core — Veloce bundles no
+separate OpenConnect/OpenVPN/strongSwan binary, so no extra component or
+license is added for them.
 
 ### The WARP core: Aether
 
@@ -31,13 +35,30 @@ Aether is **AGPL-3.0**; the corresponding source is the upstream repository at t
 third-party notices for Aether's own dependencies ship in
 `resources/aether-licenses/` inside every package.
 
+### The Psiphon core
+
+Psiphon profiles and connect-time chaining run the official
+[Psiphon tunnel core](https://github.com/psiphon-labs/psiphon-tunnel-core) —
+unmodified, **GPL-3.0** — which the bundled Aether core drives as its
+pluggable transport. The binary is taken unchanged from the `pt/` folder of
+the pinned, SHA-256-verified Aether v2.5.0 release archive (so the same
+archive checksum pinning covers it) and installed as
+`resources/pt/psiphon-tunnel-core` (`.exe` on Windows; a universal binary on
+macOS). Its license and third-party notices ship in
+`resources/aether-licenses/` inside every package
+(`psiphon-tunnel-core-LICENSE.txt` and
+`psiphon-tunnel-core-THIRD-PARTY-NOTICES.txt`); the corresponding source is
+the upstream repository above. The Tor helper (`lyrebird`) from the Aether
+archive is not bundled.
+
 ## Components
 
 | Component | Version | License | Upstream | Role | Local text |
 | --- | --- | --- | --- | --- | --- |
+| Psiphon tunnel core | via Aether v2.5.0 archive | GPL-3.0 | [psiphon-labs/psiphon-tunnel-core](https://github.com/psiphon-labs/psiphon-tunnel-core) | Free Psiphon core (driven by Aether) | notices in package `resources/aether-licenses/` |
 | Aether Core | v2.5.0 | AGPL-3.0 | [CluvexStudio/Aether](https://github.com/CluvexStudio/Aether/tree/v2.5.0) | Cloudflare WARP core (separate process) | [Aether.txt](Aether.txt) |
-| Hiddify Core | v6.1.1 | GPL-3.0 | [hiddify/hiddify-core](https://github.com/hiddify/hiddify-core/tree/v6.1.1) | Proxy core (sing-box based) | [Hiddify-Core.txt](Hiddify-Core.txt) |
-| sing-box | via Hiddify Core | GPL-3.0 | [SagerNet/sing-box](https://github.com/sagernet/sing-box) | Core engine | [GPL-3.0-sing-box.txt](GPL-3.0-sing-box.txt) |
+| sing-box (Hiddify) Core | v6.2.1 | GPL-3.0 | [hiddify/hiddify-core](https://github.com/hiddify/hiddify-core/tree/v6.2.1) | Proxy + VPN endpoint core (WireGuard/OpenConnect/OpenVPN/IKEv2) | [Hiddify-Core.txt](Hiddify-Core.txt) |
+| sing-box | via sing-box (Hiddify) Core | GPL-3.0 | [SagerNet/sing-box](https://github.com/sagernet/sing-box) | Core engine | [GPL-3.0-sing-box.txt](GPL-3.0-sing-box.txt) |
 | Region rule sets | bundled `.srs` | GPL-3.0 | [hiddify/hiddify-geo](https://github.com/hiddify/hiddify-geo/tree/rule-set) | GeoIP/GeoSite region routing | [GPL-3.0-Iran-sing-box-rules.txt](GPL-3.0-Iran-sing-box-rules.txt) |
 | Tauri | 2 | MIT / Apache-2.0 | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) | Desktop shell | — |
 | React | 19.1 | MIT | [facebook/react](https://github.com/facebook/react) | Interface | — |

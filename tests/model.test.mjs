@@ -233,3 +233,431 @@ test("Aether profile: defaults, validation and stable identity", async () => {
     "",
   );
 });
+
+test("OpenVPN .ovpn converts to a sing-box endpoint", async () => {
+  const { isOpenVPN, openvpn, detectFormat } = await import("../src/model.ts");
+  const ovpn = `client
+dev tun
+proto udp
+remote vpn.example.com 1194
+remote backup.example.com 443 tcp
+auth-user-pass
+cipher AES-256-GCM
+data-ciphers AES-256-GCM:AES-128-GCM
+auth SHA256
+key-direction 1
+dhcp-option DNS 10.8.0.1
+up /etc/openvpn/evil.sh
+<ca>
+-----BEGIN CERTIFICATE-----
+CA-DATA
+-----END CERTIFICATE-----
+</ca>
+<cert>
+CERT-DATA
+</cert>
+<key>
+KEY-DATA
+</key>
+<tls-auth>
+TA-DATA
+</tls-auth>
+<auth-user-pass>
+alice
+wonderland
+</auth-user-pass>
+`;
+  assert.equal(isOpenVPN(ovpn), true);
+  assert.equal(detectFormat(ovpn), "openvpn");
+  assert.equal(openvpn("vless://test@localhost:443"), null);
+  const ep = openvpn(ovpn, "My OVPN");
+  assert.equal(ep.type, "openvpn-client");
+  assert.equal(ep.tag, "My OVPN");
+  assert.equal(ep.server, "vpn.example.com");
+  assert.equal(ep.server_port, 1194);
+  assert.equal(ep.network, "udp");
+  assert.equal(ep.servers.length, 2);
+  assert.equal(ep.username, "alice");
+  assert.equal(ep.password, "wonderland");
+  assert.equal(ep.cipher, undefined);
+  assert.equal(ep.data_ciphers_fallback, "AES-256-GCM");
+  assert.deepEqual(ep.data_ciphers, ["AES-256-GCM", "AES-128-GCM"]);
+  assert.deepEqual(ep.dns, ["10.8.0.1"]);
+  assert.ok(ep.tls.certificate.includes("CA-DATA"));
+  assert.equal(ep.tls.client_certificate, "CERT-DATA");
+  assert.equal(ep.tls.client_key, "KEY-DATA");
+  assert.deepEqual(ep.tls.control_wrap, {
+    type: "tls_auth",
+    key: "TA-DATA",
+    direction: "client",
+  });
+  assert.ok(!JSON.stringify(ep).includes("evil.sh"));
+  const nodes = unpack(JSON.parse(normalize(ovpn, "My OVPN")), "src");
+  assert.equal(nodes[0].endpoint, true);
+  assert.throws(
+    () => openvpn("client\ndev tap\nremote vpn.example.com\n"),
+    /TAP mode is not supported/,
+  );
+  // Without a remote line it is not sniffed as OpenVPN at all; the
+  // VPN tab reports that as an invalid .ovpn instead.
+  assert.equal(openvpn("client\ndev tun\nauth-user-pass\n"), null);
+});
+test("SIP008 and content sniffing ignore file extensions", async () => {
+  const { sip008, detectFormat } = await import("../src/model.ts");
+  const sip = JSON.stringify({
+    version: 1,
+    servers: [
+      {
+        id: "1",
+        remarks: "SS008",
+        server: "ss.example.com",
+        server_port: 8388,
+        password: "secret1",
+        method: "aes-256-gcm",
+        plugin: "obfs-local",
+        plugin_opts: "obfs=http",
+      },
+    ],
+  });
+  assert.equal(detectFormat(sip), "sip008");
+  const out = sip008(sip).outbounds[0];
+  assert.equal(out.type, "shadowsocks");
+  assert.equal(out.tag, "SS008");
+  assert.equal(out.plugin_opts, "obfs=http");
+  assert.equal(sip008('{"type":"vless"}'), null);
+  assert.equal(
+    detectFormat("proxies:\n  - {name: A, type: ss, server: s, port: 1}\n"),
+    "clash",
+  );
+  assert.equal(detectFormat('{"proxies":[]}'), "clash");
+  assert.equal(detectFormat('{"outbounds":[]}'), "json");
+  assert.equal(detectFormat(wgConf), "wireguard");
+  assert.equal(detectFormat(btoa(wgConf)), "wireguard");
+  assert.equal(detectFormat("vless://test@localhost:443"), "links");
+  // Base64-wrapped .ovpn still converts locally.
+  const wrapped = btoa("client\ndev tun\nremote vpn.example.com 1194\n");
+  assert.equal(
+    JSON.parse(normalize(wrapped)).endpoints[0].type,
+    "openvpn-client",
+  );
+});
+test("local subscription sources survive replaceSource", () => {
+  const local = { id: "loc", name: "Mine", url: "", local: true, nodes: [] };
+  const store = replaceSource(
+    { sources: [], settings: {}, stars: [], selected: "" },
+    local,
+  );
+  assert.equal(store.sources[0].local, true);
+  assert.equal(store.sources[0].nodes.length, 0);
+  const withNode = replaceSource(store, {
+    ...local,
+    nodes: [{ id: "loc-a-0" }],
+  });
+  assert.equal(withNode.sources[0].nodes.length, 1);
+});
+test("manual WireGuard form builds an endpoint and validates", async () => {
+  const { wireguardManual, wireguardFields, profileError } =
+    await import("../src/model.ts");
+  const built = wireguardManual({
+    tag: "Manual WG",
+    privateKey: wgKey,
+    address: "10.2.0.2/32",
+    dns: "10.2.0.1",
+    mtu: "1280",
+    publicKey: "B".repeat(43) + "=",
+    presharedKey: "",
+    endpointHost: "wg.example.com",
+    endpointPort: "51820",
+    allowedIps: "",
+    keepalive: "25",
+  });
+  assert.equal(built.error, "");
+  assert.equal(built.raw.type, "wireguard");
+  assert.deepEqual(built.raw.peers[0].allowed_ips, ["0.0.0.0/0", "::/0"]);
+  assert.equal(built.raw.peers[0].persistent_keepalive_interval, 25);
+  assert.deepEqual(built.raw.dns, ["10.2.0.1"]);
+  // Round trip: editing prefills the same fields.
+  const fields = wireguardFields(built.raw);
+  assert.equal(fields.endpointHost, "wg.example.com");
+  assert.equal(fields.privateKey, wgKey);
+  assert.equal(
+    wireguardManual({ ...fields, privateKey: "short" }).error,
+    "Invalid WireGuard private key",
+  );
+  assert.equal(profileError(built.raw), "");
+  assert.equal(
+    profileError({ type: "openconnect", username: "u" }),
+    "Missing server",
+  );
+  assert.equal(
+    profileError({ type: "ikev2-client", server: "ike.example.com" }),
+    "",
+  );
+  assert.equal(
+    profileError({ type: "ikev2-client", server: "v", server_port: 0 }),
+    "Invalid server port",
+  );
+});
+test("editing VLESS and WireGuard keeps id, selection and favorite", async () => {
+  const { wireguardManual } = await import("../src/model.ts");
+  const vless = {
+    type: "vless",
+    tag: "V1",
+    server: "v.example.com",
+    server_port: 443,
+    uuid: "00000000-0000-4000-8000-000000000000",
+    tls: { enabled: true, server_name: "v.example.com" },
+  };
+  const wg = wireguardManual({
+    tag: "WG1",
+    privateKey: wgKey,
+    address: "10.2.0.2/32",
+    dns: "",
+    mtu: "",
+    publicKey: "B".repeat(43) + "=",
+    presharedKey: "",
+    endpointHost: "wg.example.com",
+    endpointPort: "51820",
+    allowedIps: "",
+    keepalive: "",
+  }).raw;
+  const source = {
+    id: "loc",
+    name: "Mine",
+    url: "",
+    local: true,
+    updated: 1,
+    nodes: unpack({ outbounds: [vless], endpoints: [wg] }, "loc"),
+  };
+  const [vNode, wgNode] = source.nodes;
+  assert.equal(vNode.raw.type, "vless");
+  assert.equal(wgNode.endpoint, true);
+  // Simulate the pencil edit: change server/port, replace the node
+  // in its local subscription with the id forced to the old one.
+  const editedVless = {
+    ...unpack(
+      {
+        outbounds: [{ ...vless, server: "new.example.com", server_port: 8443 }],
+      },
+      "loc",
+    )[0],
+    id: vNode.id,
+  };
+  const editedWg = {
+    ...unpack(
+      {
+        endpoints: [
+          {
+            ...wg,
+            peers: [
+              { ...wg.peers[0], address: "wg2.example.com", port: 51821 },
+            ],
+          },
+        ],
+      },
+      "loc",
+    )[0],
+    id: wgNode.id,
+  };
+  const store = replaceSource(
+    {
+      sources: [source],
+      settings: {},
+      selected: vNode.id,
+      stars: [vNode.id, wgNode.id],
+    },
+    { ...source, nodes: [editedVless, editedWg] },
+  );
+  assert.equal(store.selected, vNode.id);
+  assert.deepEqual(store.stars, [vNode.id, wgNode.id]);
+  assert.equal(store.sources[0].local, true);
+  assert.equal(store.sources[0].nodes[0].raw.server, "new.example.com");
+  assert.equal(
+    store.sources[0].nodes[1].raw.peers[0].address,
+    "wg2.example.com",
+  );
+});
+test("Psiphon modes, validation and stable identity", async () => {
+  const {
+    psiphonError,
+    psiphonRaw,
+    psiphonSettings,
+    nativePsiphon,
+    aetherDefaults,
+  } = await import("../src/model.ts");
+  const base = {
+    mode: "alone",
+    region: "de",
+    serverLink: "",
+    server: null,
+    aether: aetherDefaults,
+  };
+  assert.equal(psiphonError(base), "");
+  assert.equal(
+    psiphonError({ ...base, region: "DEU" }),
+    "Invalid Psiphon region",
+  );
+  assert.equal(
+    psiphonError({ ...base, mode: "server-after" }),
+    "Choose a server or paste its link or config for this Psiphon chain mode",
+  );
+  // Any sing-box protocol chains with Psiphon, not only VLESS.
+  for (const server of [
+    { type: "vless", server: "v.example.com", server_port: 443, uuid: "u" },
+    {
+      type: "trojan",
+      server: "t.example.com",
+      server_port: 443,
+      password: "p",
+    },
+    {
+      type: "shadowsocks",
+      server: "s.example.com",
+      server_port: 8388,
+      method: "aes-256-gcm",
+      password: "p",
+    },
+    {
+      type: "wireguard",
+      address: ["10.0.0.2/32"],
+      private_key: "k",
+      peers: [],
+    },
+    {
+      type: "openconnect",
+      server: "oc.example.com",
+      username: "u",
+      password: "p",
+    },
+  ]) {
+    assert.equal(
+      psiphonError({ ...base, mode: "server-after", server }),
+      "",
+      server.type,
+    );
+    assert.equal(
+      psiphonError({ ...base, mode: "after-server", server }),
+      "",
+      server.type,
+    );
+  }
+  // Aether/Psiphon themselves are not chainable servers.
+  assert.notEqual(
+    psiphonError({ ...base, mode: "after-server", server: { type: "aether" } }),
+    "",
+  );
+  // Legacy VLESS-specific profile shape still loads.
+  const legacy = psiphonSettings({
+    type: "psiphon",
+    psiphon: {
+      mode: "after-vless",
+      vlessLink: "vless://x",
+      vless: { type: "vless", server: "v.example.com" },
+    },
+  });
+  assert.equal(legacy.mode, "after-server");
+  assert.equal(legacy.server.type, "vless");
+  assert.equal(psiphonError(legacy), "");
+  assert.match(
+    psiphonError({
+      ...base,
+      mode: "aether-after",
+      aether: { ...aetherDefaults, protocol: "wg" },
+    }),
+    /cannot ride Psiphon/,
+  );
+  const raw = psiphonRaw("Chain", { ...base, mode: "after-aether" }, "id-9");
+  assert.equal(raw.psiphon.region, "DE");
+  const nodes = unpack({ outbounds: [raw] }, "src");
+  assert.equal(nodes[0].raw.type, "psiphon");
+  const edited = psiphonRaw("Renamed", psiphonSettings(raw), "id-9");
+  assert.equal(unpack({ outbounds: [edited] }, "src")[0].id, nodes[0].id);
+  assert.deepEqual(nativePsiphon(JSON.stringify(raw)), { outbounds: [raw] });
+  assert.equal(nativePsiphon('{"type":"vless"}'), null);
+});
+test("connect-time Psiphon choice builds ephemeral chain nodes", async () => {
+  const { psiphonChoice, psiphonChoiceNode, aetherRaw, aetherDefaults } =
+    await import("../src/model.ts");
+  const trojan = {
+    id: "t1",
+    name: "Trojan DE",
+    raw: {
+      type: "trojan",
+      tag: "Trojan DE",
+      server: "t.example.com",
+      server_port: 443,
+      password: "p",
+    },
+    endpoint: false,
+    deps: {},
+  };
+  const aether = {
+    id: "a1",
+    name: "Aether",
+    raw: aetherRaw("Aether", aetherDefaults, "aether-1"),
+    endpoint: false,
+    deps: {},
+  };
+  assert.equal(psiphonChoiceNode(psiphonChoice(null), trojan), null);
+  const alone = psiphonChoiceNode(
+    psiphonChoice({ kind: "alone", region: "de" }),
+    undefined,
+  );
+  assert.equal(alone.raw.psiphon.mode, "alone");
+  assert.equal(alone.raw.psiphon.region, "DE");
+  const after = psiphonChoiceNode(
+    psiphonChoice({
+      kind: "chain",
+      partnerId: "t1",
+      direction: "partner-after",
+    }),
+    trojan,
+  );
+  assert.equal(after.raw.psiphon.mode, "server-after");
+  assert.equal(after.raw.psiphon.server.type, "trojan");
+  const before = psiphonChoiceNode(
+    psiphonChoice({
+      kind: "chain",
+      partnerId: "t1",
+      direction: "after-partner",
+    }),
+    trojan,
+  );
+  assert.equal(before.raw.psiphon.mode, "after-server");
+  const aetherAfter = psiphonChoiceNode(
+    psiphonChoice({
+      kind: "chain",
+      partnerId: "a1",
+      direction: "partner-after",
+    }),
+    aether,
+  );
+  assert.equal(aetherAfter.raw.psiphon.mode, "aether-after");
+  const psiphonAfterAether = psiphonChoiceNode(
+    psiphonChoice({
+      kind: "chain",
+      partnerId: "a1",
+      direction: "after-partner",
+    }),
+    aether,
+  );
+  assert.equal(psiphonAfterAether.raw.psiphon.mode, "after-aether");
+  assert.throws(
+    () =>
+      psiphonChoiceNode(
+        psiphonChoice({ kind: "chain", partnerId: "gone" }),
+        undefined,
+      ),
+    /Choose a server/,
+  );
+  // Persisted choice round-trips through settings JSON.
+  const saved = JSON.parse(
+    JSON.stringify({
+      kind: "chain",
+      partnerId: "t1",
+      direction: "after-partner",
+      region: "NL",
+    }),
+  );
+  assert.deepEqual(psiphonChoice(saved), saved);
+});

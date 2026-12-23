@@ -17,8 +17,15 @@ interface tests, Rust format check and Rust tests on every build, and the smoke 
 
 ## Manual checklist
 
-- Import a subscription, share links, a file, a QR image and sing-box JSON
-- Add a server with the manual form for each protocol family you use
+- Import a subscription, share links, a QR image and files of every format
+  (WireGuard `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64, SIP008),
+  including a file whose extension lies about its contents
+- Create a local subscription, add configs into it one by one and as a list,
+  and add a local config choosing it (or a new one) as the destination
+- Add WireGuard, OpenConnect, OpenVPN and IKEv2 profiles with the manual
+  forms; connect, cancel while connecting, disconnect; run their delay test
+- Edit a VLESS and a WireGuard server with the pencil; check the selection,
+  favorite and group survive, and the new settings connect
 - Run URL, TCP and ICMP tests, single and all; stop a batch mid-run
 - Connect in System Proxy and TUN mode; switch servers while connected
 - Region routing Off / Automatic / Custom with GeoSite and GeoIP toggles

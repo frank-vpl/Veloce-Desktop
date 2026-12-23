@@ -1,7 +1,7 @@
 # FAQ
 
 **Is there a downloadable release?**
-Yes — version 0.2.3 packages are published on
+Yes — version 0.3.0 packages are published on
 [GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases).
 
 **System Proxy or TUN?**
@@ -36,6 +36,6 @@ English, Persian, Arabic, Chinese, Russian, German and Turkish, with RTL layout 
 Arabic. Some desktop-only labels and errors remain in English.
 
 **How is this different from Veloce for Android?**
-Same developer, same Hiddify and Aether cores and protocol coverage, but a Tauri/Rust desktop app with
+Same developer, same sing-box (Hiddify) and Aether cores and protocol coverage, but a Tauri/Rust desktop app with
 System Proxy/TUN modes and per-process routing instead of Android's per-app VPN. Android:
 [frank-vpl/Veloce](https://github.com/frank-vpl/Veloce).

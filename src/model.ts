@@ -13,6 +13,11 @@ export interface Source {
   url: string;
   updated: number;
   nodes: Server[];
+  // A local subscription is a named group with no URL: configs are
+  // added into it one by one or as a list and it is never refreshed
+  // from the network. Sources saved before this flag existed simply
+  // have it undefined and keep working as standalone profiles.
+  local?: boolean;
 }
 export type Store = {
   sources: Source[];
@@ -59,6 +64,10 @@ export const defaults: Obj = {
   auto: false,
   updates: false,
   hold: false,
+  // Connect-time Psiphon chaining: ask on every manual connect
+  // (psiphonAsk) and remember the last choice (psiphonChain).
+  psiphonAsk: true,
+  psiphonChain: null,
 };
 export const endpoints = [
   "wireguard",
@@ -92,6 +101,10 @@ export const supported = [
   // Aether core (Cloudflare WARP) itself and points sing-box at its local
   // SOCKS5 listener. It rides along in profiles like any other node.
   "aether",
+  // Psiphon likewise runs outside sing-box: the bundled Aether core
+  // drives the official Psiphon tunnel core (psiphon-labs/
+  // psiphon-tunnel-core, GPL-3.0) and serves loopback SOCKS5.
+  "psiphon",
   ...endpoints,
 ];
 export const protocols: Record<string, string> = {
@@ -103,6 +116,13 @@ export const protocols: Record<string, string> = {
   trojan: "Trojan",
   shadowtls: "ShadowTLS",
   aether: "Aether",
+  psiphon: "Psiphon",
+  openconnect: "OpenConnect",
+  "openvpn-client": "OpenVPN",
+  "ikev2-client": "IKEv2",
+  "sstp-client": "SSTP",
+  "masque-client": "MASQUE",
+  tailscale: "Tailscale",
 };
 export const protocol = (type: string) =>
   protocols[type] || type.replace("-client", "").toUpperCase();
@@ -360,22 +380,40 @@ export function nativeWireGuard(raw: string): Obj | null {
     return null;
   return { endpoints: entries };
 }
-export function normalize(raw: string, name = "") {
+// Peel up to three Base64 layers (a subscription body, or a Base64
+// wrapped WireGuard/OpenVPN/SIP008 file) so content sniffing below
+// sees the real format, whatever the file name claimed.
+export function decodeLayers(raw: string) {
   let text = raw.trim();
-  const wg = wireguard(text, name);
-  if (wg) return JSON.stringify({ endpoints: [wg] });
   for (let n = 0; n < 3 && /^[a-z0-9+/_=\s-]+$/i.test(text); n++) {
     try {
       const b = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
       const x = new TextDecoder("utf-8", { fatal: true })
         .decode(Uint8Array.from(b, (c) => c.charCodeAt(0)))
         .trim();
-      if (!x) break;
+      if (!x || x === text) break;
       text = x;
     } catch {
       break;
     }
   }
+  return text;
+}
+export function normalize(raw: string, name = "") {
+  let text = raw.trim();
+  const wg = wireguard(text, name);
+  if (wg) return JSON.stringify({ endpoints: [wg] });
+  const ovpn = openvpn(text, name);
+  if (ovpn) return JSON.stringify({ endpoints: [ovpn] });
+  const sip = sip008(text);
+  if (sip) return JSON.stringify(sip);
+  text = decodeLayers(text);
+  const wg2 = wireguard(text, name);
+  if (wg2) return JSON.stringify({ endpoints: [wg2] });
+  const ovpn2 = openvpn(text, name);
+  if (ovpn2) return JSON.stringify({ endpoints: [ovpn2] });
+  const sip2 = sip008(text);
+  if (sip2) return JSON.stringify(sip2);
   if (text.startsWith("{") || text.startsWith("[")) {
     try {
       const a = JSON.parse(text);
@@ -444,7 +482,11 @@ export function unpack(cfg: Obj, sourceId: string): Server[] {
       // Aether profiles carry a stable id so renaming or editing the
       // settings keeps the node (and the selection) instead of
       // silently becoming a different server.
-      raw.type === "aether" ? raw.aether_id || name : name,
+      raw.type === "aether"
+        ? raw.aether_id || name
+        : raw.type === "psiphon"
+          ? raw.psiphon_id || name
+          : name,
       raw.peers?.[0]?.address,
     ]);
     let hash = 2166136261;
@@ -702,4 +744,657 @@ export function nativeAether(raw: string): Obj | null {
   )
     return null;
   return { outbounds: entries };
+}
+
+// ---- OpenVPN (.ovpn), OpenConnect and IKEv2 ----
+// All three run inside the bundled sing-box (Hiddify) core as
+// endpoints (openconnect, openvpn-client, ikev2-client): no extra
+// binary, no subprocess, so TUN mode needs no process loop guard for
+// them — the core dials their servers through the physical interface
+// exactly like a WireGuard endpoint. Credentials and certificates
+// stay in the app vault with the rest of the profile and are never
+// logged. The .ovpn converter below maps the client directives a
+// provider file normally carries onto the core's endpoint options;
+// script hooks (up/down/plugin/...) and external file references are
+// never executed or read — inline <ca>/<cert>/<key> blocks are used.
+export const isOpenVPN = (text: string) =>
+  !isWireGuard(text) &&
+  /^[ \t]*remote[ \t]+\S+/im.test(text) &&
+  /^[ \t]*(client|dev[ \t]+tun|proto[ \t]+(udp|tcp)|auth-user-pass|tls-(auth|crypt)|<ca>|<cert>|<key>|cipher[ \t]|data-ciphers[ \t])/im.test(
+    text,
+  );
+export function openvpn(raw: string, name = ""): Obj | null {
+  const text = raw.replace(/^\uFEFF/, "");
+  if (!isOpenVPN(text)) return null;
+  const bad = (key: string): never => {
+    throw Error(key);
+  };
+  const blocks: Record<string, string> = {};
+  const body = text.replace(
+    /<([a-z0-9-]+)>([\s\S]*?)<\/\1>/gi,
+    (_m, tag: string, inner: string) => {
+      blocks[tag.toLowerCase()] = inner.trim();
+      return "";
+    },
+  );
+  const remotes: { server: string; server_port: number; network?: string }[] =
+    [];
+  const out: Obj = { type: "openvpn-client" };
+  const tls: Obj = {};
+  let defaultPort = 1194,
+    network = "",
+    keyDirection = "",
+    wrapType = "",
+    wrapKey = "",
+    username = "",
+    password = "";
+  const dns: string[] = [];
+  const int = (v: string, min: number, max: number, key: string) => {
+    if (!/^\d+$/.test(v) || Number(v) < min || Number(v) > max) bad(key);
+    return Number(v);
+  };
+  for (const line of body.split(/\r?\n/)) {
+    const clean = line.replace(/^\s*[#;].*$/, "").trim();
+    if (!clean) continue;
+    const parts = clean.match(/"([^"]*)"|'([^']*)'|\S+/g) || [];
+    const args = parts.map((x) => x.replace(/^["']|["']$/g, ""));
+    const [directive, ...rest] = args;
+    const key = directive.toLowerCase().replace(/^--/, "");
+    const value = rest[0] || "";
+    switch (key) {
+      case "dev":
+        if (/^tap/i.test(value))
+          bad("OpenVPN TAP mode is not supported; use a TUN (dev tun) profile");
+        break;
+      case "proto":
+        network = value.toLowerCase();
+        break;
+      case "port":
+        defaultPort = int(value, 1, 65535, "Invalid OpenVPN port");
+        break;
+      case "remote": {
+        if (!value) bad("OpenVPN configuration is missing remote");
+        const port = rest[1]
+          ? int(rest[1], 1, 65535, "Invalid OpenVPN port")
+          : defaultPort;
+        remotes.push({
+          server: value,
+          server_port: port,
+          ...(rest[2] ? { network: rest[2].toLowerCase() } : {}),
+        });
+        break;
+      }
+      case "remote-random":
+        out.remote_random = true;
+        break;
+      case "auth-user-pass": {
+        // Only the inline <auth-user-pass> block carries credentials;
+        // a file name is never read from disk.
+        const lines = (blocks["auth-user-pass"] || "")
+          .split(/\r?\n/)
+          .map((x) => x.trim())
+          .filter(Boolean);
+        if (lines.length) [username, password] = [lines[0], lines[1] || ""];
+        break;
+      }
+      case "cipher":
+        // In TLS mode the core rejects `cipher` (it is the static-key
+        // cipher there); a provider file's cipher is the negotiated
+        // fallback, which is data_ciphers_fallback. Static-key mode
+        // is detected below and restores it.
+        out.data_ciphers_fallback = value;
+        out.cipher = value;
+        break;
+      case "data-ciphers":
+        out.data_ciphers = value.split(":").filter(Boolean);
+        break;
+      case "data-ciphers-fallback":
+        out.data_ciphers_fallback = value;
+        break;
+      case "auth":
+        out.auth = value;
+        break;
+      case "compress":
+        if (value) out.compression = value === "lz4" ? "lz4" : value;
+        break;
+      case "comp-lzo":
+        out.compression_lzo = value || "yes";
+        break;
+      case "key-direction":
+        keyDirection = value === "0" ? "server" : "client";
+        break;
+      case "tls-auth":
+        wrapType = "tls_auth";
+        if (rest[1] === "0" || rest[1] === "1")
+          keyDirection = rest[1] === "0" ? "server" : "client";
+        break;
+      case "tls-crypt":
+        wrapType = "tls_crypt";
+        break;
+      case "tls-crypt-v2":
+        wrapType = "tls_crypt_v2";
+        break;
+      case "secret":
+        out.mode = "static_key";
+        if (rest[1] === "0" || rest[1] === "1")
+          out.key_direction = rest[1] === "0" ? "server" : "client";
+        break;
+      case "ifconfig":
+        if (value) out.address = [`${value}/32`];
+        if (rest[1]) out.peer_address = rest[1];
+        break;
+      case "tun-mtu":
+        out.mtu = int(value, 576, 9000, "Invalid OpenVPN MTU");
+        break;
+      case "fragment":
+        out.fragment = int(value, 0, 65535, "Invalid OpenVPN fragment");
+        break;
+      case "mssfix":
+        if (value) out.mss_fix = int(value, 0, 65535, "Invalid OpenVPN MSS");
+        break;
+      case "ping":
+        out.ping_interval = `${int(value, 1, 3600, "Invalid OpenVPN ping")}s`;
+        break;
+      case "ping-restart":
+        out.ping_restart = `${int(value, 0, 3600, "Invalid OpenVPN ping")}s`;
+        break;
+      case "reneg-sec":
+        out.renegotiate_interval = `${int(value, 0, 86400, "Invalid OpenVPN renegotiation")}s`;
+        break;
+      case "explicit-exit-notify":
+        out.explicit_exit_notify = int(
+          value || "1",
+          0,
+          255,
+          "Invalid OpenVPN exit notify",
+        );
+        break;
+      case "route-nopull":
+        out.route_no_pull = true;
+        break;
+      case "redirect-gateway":
+        out.redirect_gateway = true;
+        if (rest.length) out.redirect_gateway_flags = rest;
+        break;
+      case "verify-x509-name":
+        if (value) tls.server_name = value;
+        if (rest[1]) tls.server_name_type = rest[1];
+        break;
+      case "remote-cert-tls":
+        if (value) tls.remote_certificate_tls = value;
+        break;
+      case "remote-cert-eku":
+        if (value) tls.remote_certificate_eku = value;
+        break;
+      case "ns-cert-type":
+        if (value) tls.ns_certificate_type = value;
+        break;
+      case "tls-version-min":
+        if (value) tls.version_min = value;
+        break;
+      case "tls-version-max":
+        if (value) tls.version_max = value;
+        break;
+      case "tls-cipher":
+        if (value) tls.cipher = value;
+        break;
+      case "tls-groups":
+        if (value) tls.groups = value;
+        break;
+      case "dhcp-option":
+        if (value.toUpperCase() === "DNS" && rest[1]) dns.push(rest[1]);
+        break;
+      default:
+        // Everything else (resolv-retry, nobind, persist-*, verb,
+        // script hooks, management, setenv, ...) is either handled by
+        // the core itself or deliberately never carried over.
+        break;
+    }
+  }
+  if (!remotes.length) bad("OpenVPN configuration is missing remote");
+  if (blocks.ca) tls.certificate = blocks.ca;
+  if (blocks.cert) tls.client_certificate = blocks.cert;
+  if (blocks.key) tls.client_key = blocks.key;
+  wrapKey =
+    blocks["tls-auth"] || blocks["tls-crypt"] || blocks["tls-crypt-v2"] || "";
+  if (wrapKey) {
+    if (!wrapType)
+      wrapType = blocks["tls-crypt-v2"]
+        ? "tls_crypt_v2"
+        : blocks["tls-crypt"]
+          ? "tls_crypt"
+          : "tls_auth";
+    tls.control_wrap = {
+      type: wrapType,
+      key: wrapKey,
+      ...(keyDirection ? { direction: keyDirection } : {}),
+    };
+  }
+  if (blocks.secret) {
+    out.mode = "static_key";
+    out.static_key = blocks.secret;
+    delete out.data_ciphers_fallback;
+  } else {
+    delete out.cipher;
+  }
+  const first = remotes[0];
+  const tag =
+    name
+      .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+      .trim()
+      .slice(0, 60) || first.server;
+  return {
+    ...out,
+    tag,
+    server: first.server,
+    server_port: first.server_port,
+    ...(network ? { network } : {}),
+    ...(remotes.length > 1 ? { servers: remotes } : {}),
+    ...(username ? { username } : {}),
+    ...(password ? { password } : {}),
+    ...(Object.keys(tls).length ? { tls } : {}),
+    // Like the WireGuard Interface DNS list: consumed by the Rust
+    // config builder as the tunnel resolver, stripped before the
+    // core sees the endpoint.
+    ...(dns.length ? { dns } : {}),
+  };
+}
+
+// SIP008 (Shadowsocks online config): {"servers":[{...}]} or a single
+// server object. The core parser does not read it, so it is converted
+// locally like WireGuard/OpenVPN.
+export function sip008(raw: string): Obj | null {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw.trim());
+  } catch {
+    return null;
+  }
+  const entries = Array.isArray(parsed?.servers)
+    ? parsed.servers
+    : parsed?.server && parsed?.method
+      ? [parsed]
+      : null;
+  if (
+    !entries?.length ||
+    !entries.every(
+      (e: Obj) =>
+        typeof e?.server === "string" &&
+        Number.isInteger(e?.server_port) &&
+        typeof e?.method === "string" &&
+        typeof e?.password === "string",
+    )
+  )
+    return null;
+  return {
+    outbounds: entries.map((e: Obj) => ({
+      type: "shadowsocks",
+      tag: String(e.remarks || e.tag || e.server).slice(0, 60),
+      server: e.server,
+      server_port: e.server_port,
+      method: e.method,
+      password: e.password,
+      ...(e.plugin ? { plugin: e.plugin } : {}),
+      ...(e.plugin_opts || e.plugin_options
+        ? { plugin_opts: e.plugin_opts || e.plugin_options }
+        : {}),
+    })),
+  };
+}
+
+// Content sniffing for File/Text import: the format is decided by
+// what is inside the file, never by its extension alone, so a
+// WireGuard .conf renamed to .txt (or an .ovpn named .json) still
+// imports correctly.
+export function detectFormat(raw: string): string {
+  const text = decodeLayers(raw);
+  if (isWireGuard(text)) return "wireguard";
+  if (isOpenVPN(text)) return "openvpn";
+  if (sip008(text)) return "sip008";
+  if (/^[ \t]*(proxies|proxy-groups)[ \t]*:/m.test(text)) return "clash";
+  if (/^\s*[{[]/.test(text)) {
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed?.proxies)) return "clash";
+      return "json";
+    } catch {
+      return "text";
+    }
+  }
+  if (/^[a-z][a-z0-9+.-]*:\/\//im.test(text)) return "links";
+  return "text";
+}
+
+// Manual WireGuard form fields -> sing-box wireguard endpoint, the
+// same shape the .conf importer produces (including the Interface
+// DNS list the Rust builder consumes). Returns a message key in
+// `error` instead of throwing so the form can show it inline.
+export interface WireGuardFields {
+  tag: string;
+  privateKey: string;
+  address: string;
+  dns: string;
+  mtu: string;
+  publicKey: string;
+  presharedKey: string;
+  endpointHost: string;
+  endpointPort: string;
+  allowedIps: string;
+  keepalive: string;
+}
+export function wireguardFields(raw: Obj): WireGuardFields {
+  const peer = raw?.peers?.[0] || {};
+  const list = (v: any) => (Array.isArray(v) ? v.join(", ") : v || "");
+  return {
+    tag: raw?.tag || "",
+    privateKey: raw?.private_key || "",
+    address: list(raw?.address),
+    dns: list(raw?.dns),
+    mtu: raw?.mtu ? String(raw.mtu) : "",
+    publicKey: peer.public_key || "",
+    presharedKey: peer.pre_shared_key || "",
+    endpointHost: peer.address || "",
+    endpointPort: peer.port ? String(peer.port) : "",
+    allowedIps: list(peer.allowed_ips),
+    keepalive: peer.persistent_keepalive_interval
+      ? String(peer.persistent_keepalive_interval)
+      : "",
+  };
+}
+export function wireguardManual(f: WireGuardFields): {
+  raw?: Obj;
+  error: string;
+} {
+  const split = (v: string) =>
+    v
+      .split(/[,\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  const key32 = (v: string) => /^[A-Za-z0-9+/]{43}=$/.test(v.trim());
+  if (!key32(f.privateKey)) return { error: "Invalid WireGuard private key" };
+  const address = split(f.address);
+  if (!address.length)
+    return { error: "WireGuard configuration is missing Address" };
+  if (!key32(f.publicKey)) return { error: "Invalid WireGuard public key" };
+  if (f.presharedKey.trim() && !key32(f.presharedKey))
+    return { error: "Invalid WireGuard preshared key" };
+  const port = Number(f.endpointPort);
+  if (
+    !f.endpointHost.trim() ||
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535
+  )
+    return { error: "Invalid WireGuard endpoint" };
+  const mtu = f.mtu.trim() ? Number(f.mtu) : 0;
+  if (f.mtu.trim() && (!Number.isInteger(mtu) || mtu < 576 || mtu > 9000))
+    return { error: "Invalid WireGuard MTU" };
+  const keepalive = f.keepalive.trim() ? Number(f.keepalive) : 0;
+  if (
+    f.keepalive.trim() &&
+    (!Number.isInteger(keepalive) || keepalive < 0 || keepalive > 65535)
+  )
+    return { error: "Invalid WireGuard PersistentKeepalive" };
+  const dns = split(f.dns);
+  return {
+    error: "",
+    raw: {
+      type: "wireguard",
+      tag: f.tag.trim() || f.endpointHost.trim(),
+      address,
+      private_key: f.privateKey.trim(),
+      ...(mtu ? { mtu } : {}),
+      peers: [
+        {
+          address: f.endpointHost.trim(),
+          port,
+          public_key: f.publicKey.trim(),
+          ...(f.presharedKey.trim()
+            ? { pre_shared_key: f.presharedKey.trim() }
+            : {}),
+          allowed_ips: split(f.allowedIps).length
+            ? split(f.allowedIps)
+            : ["0.0.0.0/0", "::/0"],
+          ...(keepalive ? { persistent_keepalive_interval: keepalive } : {}),
+        },
+      ],
+      ...(dns.length ? { dns } : {}),
+    },
+  };
+}
+// Required-field check for manually created/edited profiles, so a
+// missing server or key is reported in the form instead of as a
+// core startup failure at connect time. Returns a message key.
+export function profileError(raw: Obj): string {
+  if (!raw?.type) return "Invalid configuration";
+  if (raw.type === "wireguard") {
+    if (!raw.private_key)
+      return "WireGuard configuration is missing PrivateKey";
+    if (!Array.isArray(raw.address) || !raw.address.length)
+      return "WireGuard configuration is missing Address";
+    const peer = raw.peers?.[0];
+    if (!peer?.public_key)
+      return "WireGuard configuration is missing PublicKey";
+    if (!peer?.address || !peer?.port) return "Invalid WireGuard endpoint";
+    return "";
+  }
+  if (
+    ["openconnect", "openvpn-client", "ikev2-client"].includes(raw.type) &&
+    !String(raw.server || "").trim() &&
+    !(Array.isArray(raw.servers) && raw.servers.length)
+  )
+    return "Missing server";
+  if (
+    raw.type === "openvpn-client" &&
+    raw.mode !== "static_key" &&
+    !raw.tls?.certificate &&
+    !raw.tls?.peer_fingerprint
+  )
+    return "OpenVPN needs a CA certificate; import the .ovpn file or paste the CA under TLS";
+  if (
+    raw.server_port !== undefined &&
+    (!Number.isInteger(raw.server_port) ||
+      raw.server_port < 1 ||
+      raw.server_port > 65535)
+  )
+    return "Invalid server port";
+  return "";
+}
+
+// ---- Psiphon (official psiphon-tunnel-core via the Aether core) ----
+// Free Psiphon with optional chaining. The bundled Aether core runs
+// the official Psiphon tunnel core (github.com/psiphon-labs/
+// psiphon-tunnel-core, GPL-3.0) as its pluggable transport and
+// exposes loopback SOCKS5; sing-box dials that, or chains it with
+// any sing-box server (every protocol, not only VLESS) through
+// detour/upstream. Modes:
+//   alone        Psiphon only
+//   server-after traffic -> Psiphon -> selected server -> internet
+//                (server dialed through Psiphon: use when the
+//                server itself is filtered; Psiphon carries TCP,
+//                so UDP-based servers may not work in this mode)
+//   after-server traffic -> selected server -> Psiphon -> internet
+//                (Psiphon dialed through the server: use when
+//                Psiphon itself is filtered)
+//   aether-after traffic -> Psiphon -> Aether WARP -> internet
+//                (WARP dialed through Psiphon, MASQUE over HTTP/2;
+//                WireGuard/gool-classic cannot ride Psiphon's TCP)
+//   after-aether traffic -> Aether WARP -> Psiphon -> internet
+export interface PsiphonSettings {
+  mode: string;
+  region: string; // "" = Psiphon chooses; else ISO country, e.g. DE
+  // The chained sing-box server: either picked from existing
+  // profiles or parsed from a pasted link/config (serverLink keeps
+  // the pasted text for editing). Any protocol except Aether and
+  // Psiphon themselves.
+  serverLink: string;
+  server: Obj | null;
+  aether: AetherSettings;
+}
+export const psiphonModes = [
+  "alone",
+  "server-after",
+  "after-server",
+  "aether-after",
+  "after-aether",
+];
+// Profiles saved by early builds used VLESS-specific names.
+const legacyPsiphonModes: Record<string, string> = {
+  "vless-after": "server-after",
+  "after-vless": "after-server",
+};
+export const psiphonMode = (mode: unknown): string =>
+  legacyPsiphonModes[String(mode)] ||
+  (psiphonModes.includes(String(mode)) ? String(mode) : "alone");
+export const chainable = (type: unknown): boolean =>
+  supported.includes(String(type)) &&
+  !["aether", "psiphon"].includes(String(type));
+export function psiphonError(p: PsiphonSettings): string {
+  if (!psiphonModes.includes(psiphonMode(p.mode)))
+    return "Invalid Psiphon mode";
+  if (p.region && !/^[A-Z]{2}$/.test(p.region.trim().toUpperCase()))
+    return "Invalid Psiphon region";
+  if (
+    ["server-after", "after-server"].includes(psiphonMode(p.mode)) &&
+    !chainable(p.server?.type)
+  )
+    return "Choose a server or paste its link or config for this Psiphon chain mode";
+  if (
+    psiphonMode(p.mode) === "aether-after" &&
+    ["wg", "gool-classic"].includes(p.aether.protocol)
+  )
+    return "Aether after Psiphon needs MASQUE, Gool or MASQUE-in-MASQUE; WireGuard cannot ride Psiphon";
+  if (["aether-after", "after-aether"].includes(psiphonMode(p.mode))) {
+    const problem = aetherError(p.aether);
+    if (problem) return problem;
+  }
+  return "";
+}
+export function psiphonSettings(raw: Obj): PsiphonSettings {
+  const p = raw?.psiphon || {};
+  const server = p.server || p.vless;
+  return {
+    mode: psiphonMode(p.mode),
+    region: String(p.region || "").toUpperCase(),
+    serverLink: String(p.serverLink || p.vlessLink || ""),
+    server: server && typeof server === "object" ? server : null,
+    aether: aetherSettings({ aether: p.aether || {} }),
+  };
+}
+export function psiphonRaw(
+  name: string,
+  settings: PsiphonSettings,
+  id = "",
+): Obj {
+  return {
+    type: "psiphon",
+    tag:
+      name
+        .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+        .trim()
+        .slice(0, 60) || "Psiphon",
+    ...(id ? { psiphon_id: id } : {}),
+    psiphon: {
+      mode: psiphonMode(settings.mode),
+      region: settings.region.trim().toUpperCase(),
+      serverLink: settings.serverLink.trim(),
+      server: settings.server,
+      aether: settings.aether,
+    },
+  };
+}
+export function nativePsiphon(raw: string): Obj | null {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw.trim());
+  } catch {
+    return null;
+  }
+  const entries = Array.isArray(parsed)
+    ? parsed
+    : parsed?.type === "psiphon"
+      ? [parsed]
+      : Array.isArray(parsed?.outbounds) && !(parsed.endpoints?.length > 0)
+        ? parsed.outbounds
+        : null;
+  if (
+    !entries?.length ||
+    !entries.every(
+      (e: Obj) =>
+        e?.type === "psiphon" &&
+        e.psiphon &&
+        typeof e.psiphon === "object" &&
+        !psiphonError(psiphonSettings(e)),
+    )
+  )
+    return null;
+  return { outbounds: entries };
+}
+
+// Connect-time Psiphon choice: picked in the connect dialog, not
+// only baked into a profile. kind "none" connects the selected
+// server as-is, "alone" is free Psiphon with no config, and "chain"
+// puts the chosen existing config (any protocol, or Aether) behind
+// or before Psiphon. The last choice persists in settings.
+export interface PsiphonChoice {
+  kind: "none" | "alone" | "chain";
+  partnerId: string;
+  direction: "partner-after" | "after-partner";
+  region: string;
+}
+export const psiphonChoice = (value: any): PsiphonChoice => ({
+  kind: ["alone", "chain"].includes(value?.kind) ? value.kind : "none",
+  partnerId: String(value?.partnerId || ""),
+  direction:
+    value?.direction === "after-partner" ? "after-partner" : "partner-after",
+  region: String(value?.region || "").toUpperCase(),
+});
+// Build the ephemeral Psiphon node a connect-time choice dials, or
+// null when the selected server connects as-is. Reuses the profile
+// machinery: Psiphon's local SOCKS port is chained with the chosen
+// config through sing-box detour / the chain inbound.
+export function psiphonChoiceNode(
+  choice: PsiphonChoice,
+  partner: Server | undefined,
+): { name: string; raw: Obj } | null {
+  if (choice.kind === "none") return null;
+  if (choice.kind === "alone") {
+    const settings: PsiphonSettings = {
+      mode: "alone",
+      region: choice.region,
+      serverLink: "",
+      server: null,
+      aether: aetherDefaults,
+    };
+    const problem = psiphonError(settings);
+    if (problem) throw Error(problem);
+    return { name: "Psiphon", raw: psiphonRaw("Psiphon", settings, "connect") };
+  }
+  if (!partner || partner.raw.type === "psiphon")
+    throw Error(
+      "Choose a server or paste its link or config for this Psiphon chain mode",
+    );
+  const after = choice.direction === "partner-after";
+  const name = after
+    ? `Psiphon + ${partner.name}`
+    : `${partner.name} + Psiphon`;
+  const settings: PsiphonSettings =
+    partner.raw.type === "aether"
+      ? {
+          mode: after ? "aether-after" : "after-aether",
+          region: choice.region,
+          serverLink: "",
+          server: null,
+          aether: aetherSettings(partner.raw),
+        }
+      : {
+          mode: after ? "server-after" : "after-server",
+          region: choice.region,
+          serverLink: "",
+          server: partner.raw,
+          aether: aetherDefaults,
+        };
+  const problem = psiphonError(settings);
+  if (problem) throw Error(problem);
+  return { name, raw: psiphonRaw(name, settings, "connect") };
 }

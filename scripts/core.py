@@ -1,10 +1,12 @@
-"""Install only verified cores: Hiddify (shared library) and Aether.
+"""Install only verified cores: sing-box (Hiddify), Aether, Psiphon.
 
-Both are pinned to an exact upstream release and verified against the
+All are pinned to an exact upstream release and verified against the
 archive SHA-256 published with that release before anything is
 extracted. Aether (CluvexStudio/Aether, AGPL-3.0) ships as a separate
-bundled binary; only the `aether` executable and its license notices
-are installed — the Tor/Psiphon helpers in the archive are not used.
+bundled binary together with the official Psiphon tunnel core
+(github.com/psiphon-labs/psiphon-tunnel-core, GPL-3.0) it drives as
+its pluggable transport; the Tor helper (lyrebird) in the archive is
+not used. License notices for both are installed alongside.
 """
 
 import hashlib
@@ -18,21 +20,21 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-VERSION = "v6.1.1"
+VERSION = "v6.2.1"
 ASSETS = {
     "Windows": (
         "windows-amd64",
-        "1c38da36c25a401c0b17871ddaa7ada6c31f93b9b084a5e85c51642fedb4517a",
+        "ac8a029bc76f9b753e758e910ea4e7e485b98aa1cd6b63e253b359449d32636f",
         ["hiddify-core.dll", "libcronet.dll"],
     ),
     "Linux": (
         "linux-amd64",
-        "4855acbe72cdcb86b95827a718b8c77235b85f244c92488dae78c4e425f5cfe7",
+        "e12d9ab7a8308ed461a1d9425c0f9f62c2887a70724a8a1bb4884e5dfec79035",
         ["hiddify-core.so"],
     ),
     "Darwin": (
         "macos",
-        "f3f366de701a7c1954876dd08f1c15e9ddc0209b97a0bcb83aa79d3ba09ebe17",
+        "33371b20a8fbb3c1307fd4c415c1521b976b5902bae476e548b885bb1c551255",
         ["hiddify-core.dylib"],
     ),
 }
@@ -98,7 +100,12 @@ AETHER_ASSETS = {
         ),
     ],
 }
-AETHER_NOTICES = ["LICENSES/aether-LICENSE.txt", "LICENSES/THIRD-PARTY-NOTICES.txt"]
+AETHER_NOTICES = [
+    "LICENSES/aether-LICENSE.txt",
+    "LICENSES/THIRD-PARTY-NOTICES.txt",
+    "LICENSES/psiphon-tunnel-core-LICENSE.txt",
+    "LICENSES/psiphon-tunnel-core-THIRD-PARTY-NOTICES.txt",
+]
 
 
 def obtain_aether(archive, dest):
@@ -146,20 +153,44 @@ def install_aether(root, system):
                         extract_member(path, notice)
                     )
         dest = root / ("aether.exe" if system == "Windows" else "aether")
+        # The official Psiphon tunnel core Aether drives, installed
+        # where Aether looks for it: pt/ beside the aether binary.
+        psiphon_member = (
+            "pt/psiphon-tunnel-core.exe"
+            if system == "Windows"
+            else "pt/psiphon-tunnel-core"
+        )
+        psiphons = []
+        for index, (archive, digest, member) in enumerate(assets):
+            if override and len(assets) == 1:
+                path = Path(override)
+            else:
+                path = Path(t) / archive
+            binary = Path(t) / f"psiphon-{index}"
+            binary.write_bytes(extract_member(path, psiphon_member))
+            binary.chmod(0o755)
+            psiphons.append(binary)
+        psiphon_dest = root / "pt" / Path(psiphon_member).name
+        psiphon_dest.parent.mkdir(parents=True, exist_ok=True)
         if len(binaries) > 1:
-            # Universal macOS binary, ad-hoc signed like the app itself.
-            subprocess.run(
-                ["lipo", "-create", *map(str, binaries), "-output", str(dest)],
-                check=True,
-            )
-            dest.chmod(0o755)
-            subprocess.run(
-                ["codesign", "--force", "--sign", "-", str(dest)], check=True
-            )
+            # Universal macOS binaries, ad-hoc signed like the app.
+            for sources, target in [(binaries, dest), (psiphons, psiphon_dest)]:
+                subprocess.run(
+                    ["lipo", "-create", *map(str, sources), "-output", str(target)],
+                    check=True,
+                )
+                target.chmod(0o755)
+                subprocess.run(
+                    ["codesign", "--force", "--sign", "-", str(target)],
+                    check=True,
+                )
         else:
             shutil.copyfile(binaries[0], dest)
             dest.chmod(0o755)
+            shutil.copyfile(psiphons[0], psiphon_dest)
+            psiphon_dest.chmod(0o755)
     print("Installed", dest.name, AETHER_VERSION)
+    print("Installed", psiphon_dest.name, "(official Psiphon tunnel core)")
 
 
 if __name__ == "__main__":

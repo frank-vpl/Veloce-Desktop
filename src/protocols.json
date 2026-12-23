@@ -636,8 +636,15 @@
   "server": [
    "string"
   ],
-  "server_port": [
-   "integer"
+  "flavor": [
+   "string",
+   "",
+   "anyconnect",
+   "gp",
+   "fortinet",
+   "f5",
+   "pulse",
+   "nc"
   ],
   "username": [
    "string"
@@ -647,6 +654,15 @@
   ],
   "auth_group": [
    "string"
+  ],
+  "cookie": [
+   "string"
+  ],
+  "no_udp": [
+   "boolean"
+  ],
+  "mtu": [
+   "integer"
   ],
   "tls": [
    "object"
@@ -662,14 +678,33 @@
   "server_port": [
    "integer"
   ],
+  "network": [
+   "string",
+   "",
+   "udp",
+   "udp4",
+   "udp6",
+   "tcp",
+   "tcp4",
+   "tcp6"
+  ],
   "username": [
    "string"
   ],
   "password": [
    "string"
   ],
-  "config": [
+  "cipher": [
    "string"
+  ],
+  "auth": [
+   "string"
+  ],
+  "mtu": [
+   "integer"
+  ],
+  "tls": [
+   "object"
   ]
  },
  "ikev2-client": {
@@ -682,14 +717,39 @@
   "server_port": [
    "integer"
   ],
+  "transport": [
+   "string",
+   "",
+   "udp",
+   "udp_encapsulation",
+   "tcp"
+  ],
   "username": [
    "string"
   ],
   "password": [
    "string"
   ],
-  "tls": [
-   "object"
+  "pre_shared_key": [
+   "string"
+  ],
+  "local_id": [
+   "string"
+  ],
+  "remote_id": [
+   "string"
+  ],
+  "certificate": [
+   "string"
+  ],
+  "client_certificate": [
+   "string"
+  ],
+  "client_key": [
+   "string"
+  ],
+  "mtu": [
+   "integer"
   ]
  },
  "sstp-client": {

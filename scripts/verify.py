@@ -67,12 +67,13 @@ with zipfile.ZipFile(root / "Veloce-windows-portable.zip") as archive:
         "resources/hiddify-core.dll",
         "resources/libcronet.dll",
         "resources/aether.exe",
+        "resources/pt/psiphon-tunnel-core.exe",
     ]:
         with archive.open(name) as f:
             pe(f)
     verify(
         hashlib.sha256(archive.read("resources/hiddify-core.dll")).hexdigest()
-        == "075ddce5084024402ad11588585a989e7e063595f737f9871985edd207110fd5",
+        == "4c9e836089dab46c086d99cf05f464891029335cc4214f178db3c0d334ba7e6d",
         "Windows core",
     )
     verify(
@@ -83,17 +84,23 @@ with zipfile.ZipFile(root / "Veloce-windows-portable.zip") as archive:
         "resources/aether-licenses/aether-LICENSE.txt" in archive.namelist(),
         "Aether license notices",
     )
+    verify(
+        "resources/aether-licenses/psiphon-tunnel-core-LICENSE.txt"
+        in archive.namelist(),
+        "Psiphon license notices",
+    )
 with tarfile.open(root / "Veloce-linux.tar.gz") as archive:
     for name in [
         "Veloce/AppRun",
         "Veloce/usr/bin/veloce",
         "Veloce/usr/lib/veloce/resources/aether",
+        "Veloce/usr/lib/veloce/resources/pt/psiphon-tunnel-core",
     ]:
         verify(archive.getmember(name).mode & 0o111, name)
     f = archive.extractfile("Veloce/usr/lib/veloce/resources/hiddify-core.so")
     verify(
         hashlib.file_digest(f, "sha256").hexdigest()
-        == "943abcefa97b0bda215a3253ded43f58f217f74ef617d7d098c901e9fdbec7f7",
+        == "bc655f76f19d9989210d826ffe1b93db4a674be0d47a31259845d12f1e547b1f",
         "Linux core",
     )
     aether = archive.extractfile("Veloce/usr/lib/veloce/resources/aether")
@@ -114,6 +121,7 @@ if not local:
             binary,
             "Veloce.app/Contents/Resources/resources/hiddify-core.dylib",
             "Veloce.app/Contents/Resources/resources/aether",
+            "Veloce.app/Contents/Resources/resources/pt/psiphon-tunnel-core",
         ]:
             with archive.open(n) as f:
                 universal(f.read(96))

@@ -1,14 +1,10 @@
 # Changelog
 
-## Unreleased
-
-- The core is now named **sing-box (Hiddify) Core** in the READMEs and the About section.
-
 All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-23
 
 ### Added
 
@@ -34,6 +30,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   WireGuard/MASQUE identities (per protocol or all) — existing keys
   stay in place until the new ones are ready. Both are cancellable,
   and neither runs while an Aether session is connected.
+- Free Psiphon support and proxy chaining: the official Psiphon
+  tunnel core (psiphon-labs/psiphon-tunnel-core, GPL-3.0, unmodified,
+  from the SHA-256-verified Aether archive; notices in the package)
+  runs inside the bundled Aether core and serves loopback SOCKS5
+  that sing-box chains through detour/the chain inbound. At connect
+  time a picker chooses which existing config goes behind or before
+  Psiphon — any sing-box protocol (not only VLESS) or an Aether
+  profile — Psiphon alone, or no Psiphon, with a selectable exit
+  region; the last choice is remembered and preselected, and can be
+  applied without asking (Settings toggle; auto-connect uses it).
+  The same five modes (Psiphon alone, server after Psiphon, Psiphon
+  after server, Aether after Psiphon, Psiphon after Aether) can be
+  saved as profiles (Add profile → Psiphon, picking an existing
+  server or pasting any link/config) and edited from the pencil.
+  Server-after-Psiphon carries TCP only, so UDP-based servers may
+  not work in that direction; Aether after Psiphon is MASQUE over
+  HTTP/2. Packages grow by roughly 22 MB for the Psiphon core.
 - Connecting is cancellable: while a connection is in flight (for
   example during Aether's gateway scan) the power button stays
   clickable and tapping it again stops the attempt.
@@ -46,6 +59,54 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   everywhere the project presents its cores: README (all languages),
   docs, licenses, security policy, the sidebar core indicator and
   the repository description.
+- OpenConnect, OpenVPN and IKEv2 support, running as endpoints inside
+  the bundled sing-box (Hiddify) core on Windows, Linux and macOS —
+  no extra binary or subprocess, so TUN mode needs no process loop
+  guard for them. Add profile → VPN has manual forms for WireGuard,
+  OpenConnect (server, flavor AnyConnect/GlobalProtect/Fortinet/F5/
+  Pulse/Juniper NC, username, password, auth group, cookie, TLS
+  CA/client certificate and key), OpenVPN (server, port, UDP/TCP,
+  credentials, cipher, auth, TLS certificates) and IKEv2 (server,
+  port, transport, EAP username/password, pre-shared key, local/
+  remote ID, certificates), plus OpenVPN `.ovpn` import (file or
+  paste): multiple `remote`s, inline `<ca>`/`<cert>`/`<key>`/
+  `<tls-auth>`/`<tls-crypt>` blocks, inline credentials, cipher/
+  data-ciphers/auth, compression, timers and `dhcp-option DNS` are
+  converted; script hooks are never executed and external files are
+  never read. Credentials and certificates stay in the encrypted
+  vault and are never logged. Connect/cancel/disconnect/status work
+  like other profiles; their delay test always uses the URL test
+  through the tunnel. All labels and errors are translated in
+  fa/ar/zh/ru/de/tr.
+- File import auto-detects every format from the contents, whatever
+  the extension: WireGuard `.conf`, OpenVPN `.ovpn`, `.txt` share
+  links, sing-box JSON, Clash YAML/JSON, Base64 (including wrapped
+  files) and SIP008, one file or several at once. The separate
+  WireGuard tab/button is gone; pasted text is sniffed the same way.
+- Local subscriptions: named groups with no URL (Add profile →
+  Local). Add configs into one one by one or as a list from its
+  Profiles row, or choose the destination — an existing local
+  subscription, a new one created on the spot, or a standalone
+  profile — when adding a local config. Existing profiles keep
+  working unchanged.
+- Manual WireGuard creation with a dedicated form (private key,
+  address, DNS, MTU, peer public/preshared key, endpoint,
+  AllowedIPs, keepalive), in both the VPN and Manual tabs.
+- Every server row now has a pencil edit button for every protocol
+  (VLESS, WireGuard, OpenConnect, Aether, …): the full form opens
+  prefilled, and saving replaces the server in place, preserving
+  its selection, favorite and profile/local-subscription/
+  subscription assignment. Editing a subscription server lasts
+  until the next refresh.
+
+### Changed
+
+- The core is named **sing-box (Hiddify) Core** in the READMEs, the
+  About section and the sidebar, with Aether mentioned beside it.
+- The bundled sing-box (Hiddify) core is updated to **v6.2.1**
+  (SHA-256-verified at build time): the previous v6.1.1 release
+  assets are no longer published upstream, so builds could not
+  download it.
 
 ## [0.2.3] - 2026-12-22
 

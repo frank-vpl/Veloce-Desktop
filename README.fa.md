@@ -25,19 +25,22 @@
 
 ولوچهٔ دسکتاپ همراهِ [ولوچهٔ اندروید](https://github.com/frank-vpl/Veloce) است؛ با **Tauri 2 و Rust**
 و رابط **React 19 و TypeScript** ساخته شده و هستهٔ [sing-box (Hiddify)](https://github.com/hiddify/hiddify-core)
-نسخهٔ **۶٫۱٫۱** را در فرایندی جدا و هستهٔ [Aether](https://github.com/CluvexStudio/Aether)
+نسخهٔ **۶٫۲٫۱** را در فرایندی جدا و هستهٔ [Aether](https://github.com/CluvexStudio/Aether)
 نسخهٔ **۲٫۵٫۰** را برای پروفایل‌های Cloudflare WARP اجرا می‌کند. نیازی به نصب جداگانهٔ
 sing-box (Hiddify) یا Aether نیست و بسته‌های نهایی هر دو هسته را دارند.
 
-> **وضعیت:** نسخهٔ **۰٫۲٫۳** در GitHub Releases منتشر شده است. خروجی ویندوز بدون امضاست و خروجی macOS امضای ad-hoc دارد و
+> **وضعیت:** نسخهٔ **۰٫۳٫۰** در GitHub Releases منتشر شده است. خروجی ویندوز بدون امضاست و خروجی macOS امضای ad-hoc دارد و
 > notarize نشده است.
 
 ## امکانات
 
-- **هسته‌های داخلی sing-box (Hiddify) ۶٫۱٫۱ و Aether ۲٫۵٫۰** — هنگام ساخت دریافت و با SHA-256 بررسی می‌شوند
+- **هسته‌های داخلی sing-box (Hiddify) ۶٫۲٫۱ و Aether ۲٫۵٫۰** — هنگام ساخت دریافت و با SHA-256 بررسی می‌شوند
 - **پروفایل Aether WARP** — افزودن پروفایل ← Aether: اتصال به Cloudflare WARP بدون سرور یا فایل کانفیگ؛ هستهٔ Aether هویت رایگان ثبت می‌کند و گیت‌وی پیدا می‌کند (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE)، با دکمهٔ مداد قابل ویرایش
-- **اشتراک و ورود کانفیگ** — آدرس اشتراک، لینک، فایل متنی، تصویر QR و JSON سینگ‌باکس؛ `Ctrl/Cmd+N`
-- **افزودن دستی سرور** — فرم کامل ۱۵ نوع outbound و ۷ نوع endpoint
+- **Psiphon رایگان + زنجیره‌سازی** — هستهٔ رسمی [Psiphon](https://github.com/psiphon-labs/psiphon-tunnel-core) ‏(GPL-3.0) داخل هستهٔ Aether اجرا می‌شود؛ هنگام اتصال، انتخاب‌گر هر کانفیگ موجود (هر پروتکلی) یا Aether را پشت یا جلوی Psiphon زنجیره می‌کند، Psiphon را به‌تنهایی استفاده می‌کند یا بدون آن وصل می‌شود — برای شبکه‌هایی که یک طرف را فیلتر می‌کنند. آخرین انتخاب به یاد می‌ماند و زنجیره را می‌توان به‌صورت پروفایل هم ذخیره کرد (افزودن پروفایل ← Psiphon) با کشور خروجی قابل انتخاب
+- **اشتراک و ورود کانفیگ** — آدرس اشتراک، لینک، تصویر QR و ورود فایل که WireGuard ‏(.conf)، OpenVPN ‏(.ovpn)، لینک‌های .txt، ‏JSON سینگ‌باکس، Clash YAML، ‏Base64 و SIP008 را از محتوای فایل تشخیص می‌دهد، هر پسوندی که باشد؛ `Ctrl/Cmd+N`
+- **اشتراک محلی** — گروه نام‌دار بدون نشانی: کانفیگ‌ها را یکی‌یکی یا به‌صورت فهرست به آن اضافه کن و هنگام افزودن کانفیگ محلی مقصد را انتخاب کن
+- **پروتکل‌های VPN** — WireGuard و OpenConnect و OpenVPN و IKEv2 داخل هستهٔ sing-box (Hiddify) اجرا می‌شوند (افزودن پروفایل ← VPN)، با فرم دستی و ورود .ovpn؛ بدون باینری اضافه
+- **افزودن دستی و ویرایش** — فرم کامل ۱۵ نوع outbound و ۷ نوع endpoint، با فرم اختصاصی WireGuard؛ هر ردیف سرور مداد ویرایش دارد و هر پروتکلی (VLESS، WireGuard و…) را درجا ویرایش می‌کند، با حفظ انتخاب، علاقه‌مندی و گروه
 - **سه نوع تست تأخیر** — تست URL (پیش‌فرض)، TCP و ICMP، قابل انتخاب در تنظیمات
 - **پروکسی سیستم یا حالت TUN** — حالت TUN به مجوز مدیر سیستم نیاز دارد
 - **مسیریابی منطقه‌ای** — ایران، چین، روسیه، افغانستان، اندونزی، ترکیه، برزیل و سایر؛ خاموش / خودکار / سفارشی با تیک مستقل GeoSite و GeoIP و فایل‌های قوانین همراه برنامه
@@ -55,7 +58,7 @@ sing-box (Hiddify) یا Aether نیست و بسته‌های نهایی هر د�
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | ترنسپورت | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | امنیت | TLS · REALITY · اثر انگشت uTLS |
-| هسته‌های داخلی | sing-box (Hiddify) ۶٫۱٫۱ (پروکسی) · Aether ۲٫۵٫۰ (Cloudflare WARP) |
+| هسته‌های داخلی | sing-box (Hiddify) ۶٫۲٫۱ (پروکسی) · Aether ۲٫۵٫۰ (Cloudflare WARP) |
 
 ## دانلود
 

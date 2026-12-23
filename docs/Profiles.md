@@ -6,18 +6,81 @@ Press `Ctrl/Cmd+N` to open the import dialog. Veloce Desktop accepts:
 
 - **Subscription URL** — fetched and parsed; changing the URL keeps saved servers until refresh
 - **Share links** — pasted links for the supported protocols
-- **Local text file** — a file containing links or a subscription body
-- **QR image** — decoded locally in the app
-- **sing-box JSON** — outbound/endpoint configuration
-- **WireGuard .conf** — a wg-quick file (Add profile → WireGuard, the File tab, or pasted text); `[Interface]`/`[Peer]` are converted to a sing-box WireGuard endpoint, including DNS, MTU, preshared key, AllowedIPs and PersistentKeepalive. Script hooks such as `PostUp` are ignored and never executed
-- **Manual form** — full inputs for 15 outbound and 7 endpoint types
+- **File** — one or more files, detected from their contents, never from the
+  extension alone: WireGuard `.conf`, OpenVPN `.ovpn`, `.txt` share links,
+  sing-box JSON, Clash YAML/JSON, Base64 (including Base64-wrapped files) and
+  SIP008. A QR image is decoded locally too
+- **Text** — the same formats pasted; content sniffing decides
+- **Local** — create a local subscription (below)
+- **VPN** — manual WireGuard, OpenConnect, OpenVPN and IKEv2 forms, plus
+  OpenVPN `.ovpn` file/paste import (below)
+- **Manual form** — full inputs for 15 outbound and 7 endpoint types,
+  including a dedicated WireGuard form
 - **Aether** — Add profile → Aether: a named Cloudflare WARP profile with no server,
   link or config file (see below)
 
-WireGuard .conf files are converted locally; other formats use Hiddify's parser. The application rebuilds routing from the selected node and its
-supported dependencies; it ignores supplied inbounds and provider routing. No arbitrary commands
-or custom file paths are supported. Some endpoints need credentials or functionality unavailable
-on a given operating system. Import limits: 4 MiB per feed, 3,000 servers total.
+There is no separate WireGuard import button: the File tab (and pasted text)
+auto-detects every format above. WireGuard `.conf`, OpenVPN `.ovpn` and SIP008
+are converted locally; share links, sing-box JSON and Clash use the
+sing-box (Hiddify) parser. The application rebuilds routing from the selected
+node and its supported dependencies; it ignores supplied inbounds and provider
+routing. No arbitrary commands or custom file paths are supported: script hooks
+such as WireGuard `PostUp` or OpenVPN `up`/`plugin` are ignored and never
+executed, and external certificate/key files referenced by a config are never
+read — use inline blocks. Import limits: 4 MiB per file/feed, 3,000 servers total.
+
+## Local subscriptions
+
+A local subscription is a named group with no URL, for configs you add
+yourself. Create one with Add profile → Local (it can start empty), then add
+configs into it one by one or as a list with the **+** button on its row in
+Profiles, or by choosing it as the destination in the import dialog when
+adding a local config (Text, File, VPN, Aether or Manual). If none exists
+yet, the dialog offers to create one on the spot. Local subscriptions are
+never refreshed from the network, and profiles saved before this feature
+keep working unchanged as standalone profiles.
+
+## WireGuard, OpenConnect, OpenVPN and IKEv2
+
+All four run inside the bundled sing-box (Hiddify) core as endpoints, on
+Windows, Linux and macOS alike — there is no extra binary or subprocess, so
+TUN mode needs no process loop guard for them; the core dials their servers
+on the physical interface like any endpoint. Add profile → VPN offers:
+
+- **WireGuard** — manual form: private key, address, DNS, MTU, peer public
+  key, preshared key, endpoint host/port, AllowedIPs and keepalive. The
+  `.conf` import (File/Text) produces the same profile.
+- **OpenConnect** — server (host or gateway URL), flavor (AnyConnect,
+  GlobalProtect, Fortinet, F5, Pulse, Juniper NC), username, password, auth
+  group, session cookie, no-UDP and TLS options (CA/client certificate and
+  key as inline PEM).
+- **OpenVPN** — manual form (server, port, UDP/TCP, username, password,
+  cipher, auth, TLS certificate/client certificate/key), or import a
+  provider `.ovpn` file: `remote` (multiple remotes included), `proto`,
+  inline `<ca>`/`<cert>`/`<key>`/`<tls-auth>`/`<tls-crypt>` blocks, inline
+  `<auth-user-pass>` credentials, cipher/data-ciphers/auth, compression,
+  MTU/fragment/MSS, ping/renegotiation timers and `dhcp-option DNS` are
+  converted. If the file carries no credentials, type them in the VPN tab.
+  TAP (`dev tap`) profiles are rejected; use TUN. Static-key profiles are
+  supported via inline `<secret>`.
+- **IKEv2** — server, port, transport (UDP, UDP encapsulation, TCP),
+  username/password (EAP-MSCHAPv2), pre-shared key, local/remote ID and
+  inline CA/client certificate and key.
+
+Credentials and certificates live in the encrypted profile vault with the
+rest of the profile and are never logged. Connecting, cancelling (tap the
+power button again), disconnecting and status work like every other
+profile; delay tests for OpenConnect/OpenVPN/IKEv2 always run the URL test
+through the tunnel, since TCP/ICMP cannot measure them.
+
+## Editing servers
+
+Every server row has a pencil button. It opens the full form for that
+protocol — VLESS, WireGuard, OpenConnect, Aether and everything else —
+prefilled with the current settings. Saving replaces the server in place:
+its selection, favorite star and profile/local-subscription/subscription
+assignment are preserved. Editing a server that came from a subscription
+lasts until the next refresh replaces it.
 
 ## Aether (Cloudflare WARP)
 
@@ -63,17 +126,51 @@ stored in the app data directory (`aether/` beside the profile vault), so it
 survives updates; use Generate WARP keys in the form to register fresh identities. Aether is not
 affiliated with Cloudflare, and WARP use is subject to Cloudflare's terms.
 
+## Psiphon and chaining
+
+Veloce bundles the official Psiphon tunnel core
+([psiphon-labs/psiphon-tunnel-core](https://github.com/psiphon-labs/psiphon-tunnel-core),
+GPL-3.0, unmodified, taken from the SHA-256-verified Aether archive) and the
+bundled Aether core runs it as its pluggable transport, serving SOCKS5 on a
+loopback port that sing-box chains through its detour/chain inbound. Psiphon is
+free and needs no server or config file; an optional two-letter exit region
+(for example `DE`) asks for an exit in that country, empty lets Psiphon choose.
+The first connection can take a while — around a minute is normal.
+
+Chaining is chosen **at connect time**: pressing Connect opens a picker where
+you choose no Psiphon, Psiphon alone, or any existing config (every sing-box
+protocol, or an Aether profile) plus a direction —
+
+- **Server after Psiphon** (Psiphon → server): use when the server itself is
+  filtered. Psiphon carries TCP, so UDP-based servers (WireGuard, Hysteria,
+  TUIC, IKEv2) may not work in this direction.
+- **Psiphon after server** (server → Psiphon): use when Psiphon itself is
+  filtered.
+- **Aether after Psiphon** (Psiphon → WARP, MASQUE over HTTP/2; WireGuard and
+  Gool classic cannot ride Psiphon) and **Psiphon after Aether** (WARP →
+  Psiphon).
+
+The last choice is remembered and preselected next time; turn off **Ask on
+every connect** in the picker (or **Settings → Ask about Psiphon chaining on
+connect**) to apply it directly, which is also what auto-connect does. You can
+also save a chain as a profile (Add profile → Psiphon) with the same modes,
+picking an existing server or pasting any server link/config, and edit it later
+from the pencil on its row. In TUN mode the `aether` and `psiphon-tunnel-core`
+processes are routed direct before sniff/DNS hijack so they cannot loop into
+their own tunnel; both are killed on disconnect, switch and exit. Delay tests
+for Psiphon always use the URL test.
+
 ## Protocols
 
 | Category | Supported |
 | --- | --- |
 | Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | VPN endpoints | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
-| Bundled core | Aether (Cloudflare WARP: MASQUE · WireGuard · Gool · Gool classic · MASQUE-in-MASQUE) |
+| Bundled cores | Aether (Cloudflare WARP: MASQUE · WireGuard · Gool · Gool classic · MASQUE-in-MASQUE) · Psiphon tunnel core (free Psiphon, chainable with any config or Aether in either direction) |
 | Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Security | TLS · REALITY · uTLS fingerprinting |
 
-Support for individual options depends on Hiddify Core v6.1.1, the Aether core v2.5.0 and the host.
+Support for individual options depends on the sing-box (Hiddify) core v6.2.1, the Aether core v2.5.0 and the host.
 
 ## Storage and sharing
 
