@@ -58,7 +58,7 @@ packages include both cores.
 | --- | --- |
 | Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | VPN endpoints | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
-| Bundled cores | sing-box (Hiddify) Core v6.2.1 (proxy) · Aether v2.5.0 (Cloudflare WARP) · Psiphon tunnel core (GPL-3.0) |
+| Bundled cores | sing-box (Hiddify) Core v6.2.1 (proxy) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 (GPL-3.0) |
 | Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Security | TLS · REALITY · uTLS fingerprinting |
 

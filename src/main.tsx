@@ -801,7 +801,7 @@ function App() {
               sing-box (Hiddify) + Aether + Psiphon
               <small dir="ltr">
                 <i className={info.core && info.aether ? "lit" : ""} />
-                v6.2.1 · v{info.aetherVersion || "2.5.0"}
+                v6.2.1 · v{info.aetherVersion || "2.5.0"} · v2.0.44
               </small>
             </span>
           </button>

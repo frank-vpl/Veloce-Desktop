@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
+- About lists every bundled core with its version: sing-box (Hiddify)
+  Core 6.2.1, Aether Core 2.5.0 and Psiphon Core 2.0.44.
+
 - Aether core support: Add profile → Aether creates a named Cloudflare
   WARP profile with no server, link or config file — the bundled
   Aether core (CluvexStudio/Aether v2.5.0, AGPL-3.0, SHA-256-verified

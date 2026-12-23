@@ -2175,7 +2175,7 @@ export function Settings({
                     </span>
                   </Label>
                   <Label
-                    title={t("Psiphon tunnel core")}
+                    title="Psiphon Core 2.0.44"
                     desc={t(
                       "Official Psiphon core (psiphon-labs/psiphon-tunnel-core) · GPL-3.0, run by the Aether core",
                     )}
