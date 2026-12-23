@@ -1,0 +1,36 @@
+title: "[Q&A] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for asking! Please include your app version and platform so the community can help faster.
+        Never share subscription links, server configs, passwords, or private keys.
+  - type: input
+    id: version
+    attributes:
+      label: Veloce version
+      placeholder: "e.g. 1.0.25"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Linux
+        - macOS
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, and what happens instead?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Steps, settings, or workarounds you already tested.
