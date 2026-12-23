@@ -41,7 +41,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 - **本地订阅** — 在配置（来源）页，按钮只有**新建订阅**：**本地**创建没有 URL 的命名分组（逐个或以列表形式添加配置，添加本地配置时可选择目标分组），**外部链接**则打开预设为 URL 类型的添加配置
 - **VPN 协议** — WireGuard、OpenConnect、OpenVPN 和 IKEv2 在 sing-box (Hiddify) 核心内运行（添加配置 → VPN），支持手动表单和 `.ovpn` 导入——无凭据的 `auth-user-pass` 文件可直接导入，Veloce 会在连接时询问用户名和密码（之后可通过铅笔按钮修改）；无额外二进制
 - **手动添加与编辑** — 完整表单，覆盖 15 种 outbound 与 7 种 endpoint，含专用 WireGuard 表单；每个服务器行都有铅笔按钮，可原地编辑任意协议（VLESS、WireGuard 等），并保留选择、收藏和分组，也可在确认后删除该配置
-- **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择；IKEv2 在任何模式下都没有延迟测试（其行上没有测试按钮，全部测试会跳过它）
+- **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择；WireGuard、OpenConnect、OpenVPN 和 IKEv2 在任何模式下都没有延迟测试（其行上没有测试按钮，全部测试会跳过它们）
 - **系统代理或 TUN 模式** — TUN 需要管理员权限
 - **区域路由** — 伊朗、中国、俄罗斯、阿富汗、印度尼西亚、土耳其、巴西和其他；关闭 / 自动 / 自定义，GeoSite 与 GeoIP 独立开关，规则集随包附带
 - **按进程代理** — TUN 模式下按可执行文件名包含/排除

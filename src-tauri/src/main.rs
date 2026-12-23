@@ -254,30 +254,33 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
         .or_else(|| raw["peers"][0]["port"].as_u64())
         .unwrap_or(0);
     let ms = |t: Instant| t.elapsed().as_millis().max(1) as u64;
-    // IKEv2 is an endpoint in the sing-box (Hiddify) core, not a
-    // urltest outbound, and its delay test does not work in any
-    // mode (URL, TCP or ICMP), so no delay test is offered for it
-    // at all; the frontend hides the Test button and Test all
-    // skips IKEv2 rows, and this guard keeps the probe honest for
-    // any other caller, including a Psiphon profile chained with
-    // an IKEv2 server.
-    if raw["type"] == "ikev2-client"
-        || raw["psiphon"]["server"]["type"] == "ikev2-client"
-        || raw["psiphon"]["vless"]["type"] == "ikev2-client"
+    // WireGuard, OpenConnect, OpenVPN and IKEv2 are endpoints in
+    // the sing-box (Hiddify) core, not urltest outbounds, and their
+    // delay test does not work in any mode (URL, TCP or ICMP), so
+    // no delay test is offered for them at all; the frontend hides
+    // the Test button and Test all skips their rows, and this guard
+    // keeps the probe honest for any other caller, including a
+    // Psiphon profile chained with one of them.
+    let no_delay = |kind: &Value| {
+        matches!(
+            kind.as_str(),
+            Some("wireguard" | "openconnect" | "openvpn-client" | "ikev2-client")
+        )
+    };
+    if no_delay(&raw["type"])
+        || no_delay(&raw["psiphon"]["server"]["type"])
+        || no_delay(&raw["psiphon"]["vless"]["type"])
     {
-        return Err("Delay test is not supported for IKEv2".into());
+        return Err("Delay test is not supported for this VPN protocol".into());
     }
-    // Aether has no fixed server to ping, and OpenConnect/OpenVPN
-    // (like SSTP/MASQUE) speak UDP or TLS handshakes a plain
-    // TCP/ICMP ping cannot measure: their delay test is always a
-    // real URL request through the tunnel, whatever test type is
-    // selected in Settings.
+    // Aether has no fixed server to ping, and SSTP/MASQUE speak
+    // UDP or TLS handshakes a plain TCP/ICMP ping cannot measure:
+    // their delay test is always a real URL request through the
+    // tunnel, whatever test type is selected in Settings.
     let test_kind = if aether::is_aether(&req.node)
         || aether::is_psiphon(&req.node)
-        || matches!(
-            raw["type"].as_str(),
-            Some("openconnect" | "openvpn-client" | "sstp-client" | "masque-client")
-        ) {
+        || matches!(raw["type"].as_str(), Some("sstp-client" | "masque-client"))
+    {
         "url"
     } else {
         s["test"].as_str().unwrap_or("url")

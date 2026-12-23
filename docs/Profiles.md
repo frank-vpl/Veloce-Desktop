@@ -21,7 +21,9 @@ Desktop accepts:
 - **VPN** — manual WireGuard, OpenConnect, OpenVPN and IKEv2 forms, plus
   OpenVPN `.ovpn` file/paste import (below)
 - **Manual form** — full inputs for 15 outbound and 7 endpoint types,
-  including a dedicated WireGuard form
+  including a dedicated WireGuard form; its Protocol list has a **VPN**
+  section with WireGuard first (then OpenConnect, OpenVPN, IKEv2,
+  Tailscale, SSTP and MASQUE), like Add profile → VPN
 - **Aether** — Add profile → Aether: a named Cloudflare WARP profile with no server,
   link or config file (see below)
 - **Psiphon** — Add profile → Psiphon: free Psiphon alone or chained with a
@@ -84,12 +86,11 @@ on the physical interface like any endpoint. Add profile → VPN offers:
 Credentials and certificates live in the encrypted profile vault with the
 rest of the profile and are never logged. Connecting, cancelling (tap the
 power button again), disconnecting and status work like every other
-profile; delay tests for OpenConnect/OpenVPN always run the URL test
-through the tunnel, since TCP/ICMP cannot measure them. IKEv2 has no
-delay test in any mode — it is an endpoint in the core, not a urltest
-outbound, and testing it does not work — so its server row has no Test
-button, **Test all** skips it, and the probe refuses it (including a
-Psiphon profile chained with an IKEv2 server).
+profile. None of WireGuard, OpenConnect, OpenVPN or IKEv2 has a delay
+test in any mode (URL, TCP or ICMP) — they are endpoints in the core,
+not urltest outbounds, and testing them does not work — so their
+server rows have no Test button, **Test all** skips them, and the
+probe refuses them (including a Psiphon profile chained with one).
 
 ## Editing servers
 

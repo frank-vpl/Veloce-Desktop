@@ -473,11 +473,51 @@ function Manual({
                 set(JSON.stringify({ type: e.target.value }));
               }}
             >
-              {(types || Object.keys(schema)).map((k) => (
-                <option value={k} key={k}>
-                  {protocol(k)}
-                </option>
-              ))}
+              {types ? (
+                types.map((k) => (
+                  <option value={k} key={k}>
+                    {protocol(k)}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <optgroup label={t("VPN")}>
+                    {[
+                      "wireguard",
+                      "openconnect",
+                      "openvpn-client",
+                      "ikev2-client",
+                      "tailscale",
+                      "sstp-client",
+                      "masque-client",
+                    ].map((k) => (
+                      <option value={k} key={k}>
+                        {protocol(k)}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={t("Other")}>
+                    {Object.keys(schema)
+                      .filter(
+                        (k) =>
+                          ![
+                            "wireguard",
+                            "openconnect",
+                            "openvpn-client",
+                            "ikev2-client",
+                            "tailscale",
+                            "sstp-client",
+                            "masque-client",
+                          ].includes(k),
+                      )
+                      .map((k) => (
+                        <option value={k} key={k}>
+                          {protocol(k)}
+                        </option>
+                      ))}
+                  </optgroup>
+                </>
+              )}
             </select>
           </Label>
           {type === "wireguard" ? (

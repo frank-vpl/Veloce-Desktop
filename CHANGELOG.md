@@ -14,16 +14,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   **External link**, which opens the Add profile dialog preset to
   the URL type. The Servers and Overview pages keep **Add
   profile**. New strings are translated in fa/ar/zh/ru/de/tr.
+- The Manual protocol list now has a **VPN** section with
+  WireGuard first (then OpenConnect, OpenVPN, IKEv2, Tailscale,
+  SSTP and MASQUE), matching Add profile → VPN, instead of burying
+  WireGuard in the flat protocol list.
 
 ### Removed
 
-- IKEv2 delay testing is gone entirely, in every delay mode (URL,
-  TCP and ICMP): IKEv2 is an endpoint in the sing-box (Hiddify)
-  core, not a urltest outbound, and its ping/test did not work, so
-  an IKEv2 server row no longer shows a Test button, **Test all**
-  skips IKEv2 rows, and the backend probe refuses IKEv2 (including
-  a Psiphon profile chained with an IKEv2 server). OpenConnect and
-  OpenVPN keep their URL delay test.
+- Delay testing for WireGuard, OpenConnect, OpenVPN and IKEv2 is
+  gone entirely, in every delay mode (URL, TCP and ICMP): they are
+  endpoints in the sing-box (Hiddify) core, not urltest outbounds,
+  and their ping/test did not work, so their server rows no longer
+  show a Test button, **Test all** skips them, and the backend
+  probe refuses them (including a Psiphon profile chained with
+  one of them).
 
 ## [0.3.1] - 2026-12-23
 

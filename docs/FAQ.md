@@ -17,7 +17,7 @@ bypass.
 **Which delay test should I use?**
 URL test (default) measures a real request through each server. TCP only connects to the server
 port. ICMP pings the server. Pick the type in Settings; stopping a batch cancels queued tests.
-IKEv2 has no delay test in any mode: its row has no Test button and Test all skips it.
+WireGuard, OpenConnect, OpenVPN and IKEv2 have no delay test in any mode: their rows have no Test button and Test all skips them.
 
 **Is there a kill switch?**
 Strict routing applies while TUN is up, but there is no persistent system-wide firewall kill

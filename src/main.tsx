@@ -80,14 +80,21 @@ const pages = [
   "Settings",
 ];
 const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
-// IKEv2 is an endpoint in the sing-box (Hiddify) core, not a
-// urltest outbound, and its delay test does not work in any mode
-// (URL, TCP or ICMP): IKEv2 rows offer no Test button and Test all
-// skips them, including a Psiphon profile chained with IKEv2.
+// WireGuard, OpenConnect, OpenVPN and IKEv2 are endpoints in the
+// sing-box (Hiddify) core, not urltest outbounds, and their delay
+// test does not work in any mode (URL, TCP or ICMP): their rows
+// offer no Test button and Test all skips them, including a
+// Psiphon profile chained with one of them.
+const noDelayTest = [
+  "wireguard",
+  "openconnect",
+  "openvpn-client",
+  "ikev2-client",
+];
 const delayTestable = (n: Server) =>
-  n.raw.type !== "ikev2-client" &&
-  n.raw.psiphon?.server?.type !== "ikev2-client" &&
-  n.raw.psiphon?.vless?.type !== "ikev2-client";
+  !noDelayTest.includes(n.raw.type) &&
+  !noDelayTest.includes(n.raw.psiphon?.server?.type) &&
+  !noDelayTest.includes(n.raw.psiphon?.vless?.type);
 const blank = (): Store => ({
   sources: [],
   settings: {

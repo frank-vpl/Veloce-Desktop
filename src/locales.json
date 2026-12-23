@@ -595,7 +595,7 @@
   "New subscription": "اشتراک جدید",
   "External link": "لینک خارجی",
   "Add a subscription from an external link; it can be refreshed from the network.": "اشتراک را از یک لینک خارجی اضافه کن؛ از شبکه به‌روز می‌شود.",
-  "Delay test is not supported for IKEv2": "تست تأخیر برای IKEv2 پشتیبانی نمی‌شود"
+  "Delay test is not supported for this VPN protocol": "تست تأخیر برای این پروتکل VPN پشتیبانی نمی‌شود"
  },
  "ar": {
   "Iran": "إيران",
@@ -1193,7 +1193,7 @@
   "New subscription": "اشتراك جديد",
   "External link": "رابط خارجي",
   "Add a subscription from an external link; it can be refreshed from the network.": "أضف اشتراكًا من رابط خارجي؛ يمكن تحديثه من الشبكة.",
-  "Delay test is not supported for IKEv2": "اختبار التأخير غير مدعوم لـ IKEv2"
+  "Delay test is not supported for this VPN protocol": "اختبار التأخير غير مدعوم لبروتوكول VPN هذا"
  },
  "zh": {
   "Iran": "伊朗",
@@ -1791,7 +1791,7 @@
   "New subscription": "新建订阅",
   "External link": "外部链接",
   "Add a subscription from an external link; it can be refreshed from the network.": "通过外部链接添加订阅；可从网络刷新。",
-  "Delay test is not supported for IKEv2": "IKEv2 不支持延迟测试"
+  "Delay test is not supported for this VPN protocol": "此 VPN 协议不支持延迟测试"
  },
  "ru": {
   "Iran": "Иран",
@@ -2389,7 +2389,7 @@
   "New subscription": "Новая подписка",
   "External link": "Внешняя ссылка",
   "Add a subscription from an external link; it can be refreshed from the network.": "Добавьте подписку по внешней ссылке; её можно обновлять из сети.",
-  "Delay test is not supported for IKEv2": "Тест задержки для IKEv2 не поддерживается"
+  "Delay test is not supported for this VPN protocol": "Тест задержки для этого VPN-протокола не поддерживается"
  },
  "de": {
   "Iran": "Iran",
@@ -2987,7 +2987,7 @@
   "New subscription": "Neues Abonnement",
   "External link": "Externer Link",
   "Add a subscription from an external link; it can be refreshed from the network.": "Abonnement über einen externen Link hinzufügen; es kann aus dem Netz aktualisiert werden.",
-  "Delay test is not supported for IKEv2": "Verzögerungstest wird für IKEv2 nicht unterstützt"
+  "Delay test is not supported for this VPN protocol": "Verzögerungstest wird für dieses VPN-Protokoll nicht unterstützt"
  },
  "tr": {
   "Iran": "İran",
@@ -3585,6 +3585,6 @@
   "New subscription": "Yeni abonelik",
   "External link": "Harici bağlantı",
   "Add a subscription from an external link; it can be refreshed from the network.": "Harici bir bağlantıdan abonelik ekleyin; ağdan güncellenebilir.",
-  "Delay test is not supported for IKEv2": "IKEv2 için gecikme testi desteklenmiyor"
+  "Delay test is not supported for this VPN protocol": "Bu VPN protokolü için gecikme testi desteklenmiyor"
  }
 }

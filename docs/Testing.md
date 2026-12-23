@@ -26,9 +26,10 @@ interface tests, Rust format check and Rust tests on every build, and the smoke 
 - Create a local subscription, add configs into it one by one and as a list,
   and add a local config choosing it (or a new one) as the destination
 - Add WireGuard, OpenConnect, OpenVPN and IKEv2 profiles with the manual
-  forms; connect, cancel while connecting, disconnect; run the delay test
-  for WireGuard/OpenConnect/OpenVPN, and check IKEv2 has no Test button
-  in any delay mode and Test all skips it
+  forms (the Manual Protocol list's VPN section starts with WireGuard,
+  like Add profile → VPN); connect, cancel while connecting, disconnect;
+  check none of the four has a Test button in any delay mode and Test
+  all skips them
 - Edit a VLESS and a WireGuard server with the pencil; check the selection,
   favorite and group survive, and the new settings connect
 - Run URL, TCP and ICMP tests, single and all; stop a batch mid-run
