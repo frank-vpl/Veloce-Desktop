@@ -37,7 +37,7 @@ third-party notices for Aether's own dependencies ship in
 
 ### The Psiphon core
 
-Psiphon profiles and connect-time chaining run the official
+Psiphon profiles run the official
 [Psiphon tunnel core](https://github.com/psiphon-labs/psiphon-tunnel-core) —
 unmodified, **GPL-3.0** — which the bundled Aether core drives as its
 pluggable transport. The binary is taken unchanged from the `pt/` folder of

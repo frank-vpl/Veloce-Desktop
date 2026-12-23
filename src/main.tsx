@@ -52,9 +52,8 @@ import {
   defaults,
   replaceSource,
   protocol,
-  psiphonChoice,
-  psiphonChoiceNode,
-  type PsiphonChoice,
+  openvpnCredentialTarget,
+  withOpenVPNCredentials,
   bytes,
   clock,
   type Store,
@@ -69,7 +68,7 @@ import {
   Share,
   Settings,
   receive,
-  PsiphonPicker,
+  OpenVPNCredentials,
 } from "./forms";
 import { preview, fixture } from "./preview";
 const pages = [
@@ -109,7 +108,15 @@ function App() {
     [editNode, pickNode] = useState<Server>(),
     [target, pickTarget] = useState<Source>(),
     [link, fill] = useState(""),
-    [pending, pend] = useState<{ node: Server; switching: boolean }>();
+    // A connect paused at its start because the OpenVPN profile
+    // (or a Psiphon profile's embedded server) still needs its
+    // auth-user-pass username/password.
+    [credPending, pendCred] = useState<{
+      target: Server;
+      node: Server;
+      store: Store;
+      switching: boolean;
+    }>();
   const [online, state] = useState(false),
     [busy, wait] = useState(false),
     [held, hold] = useState(false),
@@ -275,12 +282,11 @@ function App() {
       record(t("Test complete"));
     }
   }
-  async function toggle(
-    n = current,
-    store = d,
-    switching = false,
-    choice?: PsiphonChoice,
-  ) {
+  // Connecting dials the selected profile exactly as saved. There
+  // is no Psiphon chaining question at connect time: chaining is
+  // chosen only in the Psiphon profile itself (Add profile →
+  // Psiphon, or its pencil), never asked here.
+  async function toggle(n = current, store = d, switching = false) {
     if (busy) {
       // Connecting (Aether's gateway scan can take minutes) stays
       // cancellable: the power button remains clickable and flags
@@ -298,41 +304,14 @@ function App() {
     }
     cancel();
     const down = (online || held) && !switching;
-    // Connect-time Psiphon picker: a manual connect first asks which
-    // config (if any) goes behind or before Psiphon. The last choice
-    // is persisted and preselected; with "Ask on every connect" off
-    // (and for auto-connect, which passes the saved choice) it is
-    // applied directly.
-    if (!down && n && choice === undefined) {
-      const saved = psiphonChoice(store.settings.psiphonChain);
-      if (store.settings.psiphonAsk !== false) {
-        pend({ node: n, switching });
-        dialog("psiphon");
-        return;
-      }
-      choice = saved;
-    }
-    const partner =
-      choice?.kind === "chain"
-        ? store.sources
-            .flatMap((x) => x.nodes)
-            .find((x) => x.id === choice.partnerId)
-        : undefined;
-    let effective = n;
-    if (!down && n && choice && choice.kind !== "none") {
-      try {
-        const built = psiphonChoiceNode(choice, partner)!;
-        effective = {
-          id: partner?.id || n.id,
-          name: built.name,
-          raw: built.raw,
-          endpoint: false,
-          deps: {},
-        };
-      } catch (e) {
-        fail(e);
-        return;
-      }
+    // An auth-user-pass OpenVPN profile imported without
+    // credentials asks for its username/password at connect start,
+    // before anything dials; confirming saves them with the profile
+    // and resumes this same connect.
+    if (!down && n && openvpnCredentialTarget(n.raw)) {
+      pendCred({ target: n, node: n, store, switching });
+      dialog("ovpn-credentials");
+      return;
     }
     if (
       !down &&
@@ -340,8 +319,8 @@ function App() {
       !preview &&
       // Aether is absent on purpose: its SOCKS5 hop is loopback-only
       // inside an encrypted WARP tunnel, not a plain proxy server.
-      ["socks", "http", "vless", "trojan"].includes((partner || n).raw.type) &&
-      !(partner || n).raw.tls?.enabled &&
+      ["socks", "http", "vless", "trojan"].includes(n.raw.type) &&
+      !n.raw.tls?.enabled &&
       !window.confirm(
         t(
           "This server link does not encrypt its transport. Use only a trusted provider.",
@@ -350,22 +329,20 @@ function App() {
     )
       return;
     wait(true);
-    connectingType(down ? "" : effective?.raw.type || "");
+    connectingType(down ? "" : n?.raw.type || "");
     try {
       if (preview) await new Promise((r) => setTimeout(r, 400));
       else if (down) await invoke("disconnect");
       else
         await invoke("connect", {
-          request: { node: effective, settings: store.settings },
+          request: { node: n, settings: store.settings },
         });
-      if (switching || (partner && partner.id !== store.selected))
-        save({ ...previous.current, selected: partner?.id || n!.id });
+      if (switching) save({ ...previous.current, selected: n!.id });
       hold(false);
       state(!down);
       setData(emptyStats());
       record(
-        t(down ? "Session ended" : "Connected") +
-          (down ? "" : " · " + effective!.name),
+        t(down ? "Session ended" : "Connected") + (down ? "" : " · " + n!.name),
       );
       checking.current = false;
     } catch (e) {
@@ -440,7 +417,7 @@ function App() {
       const result = preview
         ? ({
             data: fixture(),
-            version: "0.3.0",
+            version: "0.3.1",
             platform: "Desktop",
             arch: "x64",
             core: true,
@@ -487,12 +464,7 @@ function App() {
           .flatMap((x) => x.nodes)
           .find((n) => n.id === store.selected);
         if (!result.link && store.settings.auto && node)
-          void toggle(
-            node,
-            store,
-            false,
-            psiphonChoice(store.settings.psiphonChain),
-          );
+          void toggle(node, store, false);
         else if (store.settings.refresh)
           void refresh(
             store.sources.filter((x) => Date.now() - x.updated >= 86400000),
@@ -1135,27 +1107,37 @@ function App() {
           )}
         </div>
       </main>
-      {modal === "psiphon" && pending && (
-        <PsiphonPicker
+      {modal === "ovpn-credentials" && credPending && (
+        <OpenVPNCredentials
           t={t}
-          selected={pending.node}
-          servers={list.filter((n) => n.raw.type !== "psiphon")}
-          initial={psiphonChoice(s.psiphonChain)}
-          ask={s.psiphonAsk !== false}
+          node={credPending.target}
           close={() => {
             dialog("");
-            pend(undefined);
+            pendCred(undefined);
           }}
-          confirm={(choice, ask) => {
-            const next = {
-              ...d,
-              settings: { ...s, psiphonChain: choice, psiphonAsk: ask },
-            };
+          confirm={(username, password) => {
+            const base = credPending.store;
+            const sources = base.sources.map((x) => ({
+              ...x,
+              nodes: x.nodes.map((node) =>
+                node.id === credPending.target.id
+                  ? {
+                      ...node,
+                      raw: withOpenVPNCredentials(node.raw, username, password),
+                    }
+                  : node,
+              ),
+            }));
+            const next = { ...base, sources };
             save(next);
             dialog("");
-            const target = pending;
-            pend(undefined);
-            void toggle(target.node, next, target.switching, choice);
+            const target = credPending;
+            pendCred(undefined);
+            const node =
+              sources
+                .flatMap((x) => x.nodes)
+                .find((x) => x.id === target.node.id) || target.node;
+            void toggle(node, next, target.switching);
           }}
         />
       )}

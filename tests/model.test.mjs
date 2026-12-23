@@ -302,6 +302,106 @@ wonderland
   // VPN tab reports that as an invalid .ovpn instead.
   assert.equal(openvpn("client\ndev tun\nauth-user-pass\n"), null);
 });
+
+test("auth-user-pass .ovpn without credentials imports and asks at connect", async () => {
+  const {
+    openvpn,
+    profileError,
+    openvpnNeedsCredentials,
+    openvpnCredentialTarget,
+    withOpenVPNCredentials,
+    nativeOpenVPN,
+  } = await import("../src/model.ts");
+  // Dummy values only, mirroring a provider file's structure: bare
+  // auth-user-pass, no client certificate, inline CA + tls-crypt.
+  for (const proto of ["udp", "tcp"]) {
+    const ovpn = `client
+dev tun
+proto ${proto}
+remote vpn.example.com 1194
+resolv-retry infinite
+nobind
+persist-key
+persist-tun
+${proto === "udp" ? "explicit-exit-notify 3\n" : ""}remote-cert-tls server
+auth-user-pass
+setenv CLIENT_CERT 0
+setenv opt block-outside-dns
+cipher AES-256-CBC
+auth SHA256
+verb 3
+<ca>
+-----BEGIN CERTIFICATE-----
+DUMMY-CA
+-----END CERTIFICATE-----
+</ca>
+<tls-crypt>
+-----BEGIN OpenVPN Static key V1-----
+DUMMY-KEY
+-----END OpenVPN Static key V1-----
+</tls-crypt>
+`;
+    const ep = openvpn(ovpn, "dummy");
+    assert.equal(ep.type, "openvpn-client");
+    assert.equal(ep.network, proto);
+    assert.equal(ep.auth_user_pass, true);
+    assert.equal(ep.username, undefined);
+    assert.equal(ep.password, undefined);
+    assert.equal(ep.tls.control_wrap.type, "tls_crypt");
+    // Import/edit validation must not reject the missing
+    // credentials; they are asked for when connecting.
+    assert.equal(profileError(ep), "");
+    assert.equal(openvpnNeedsCredentials(ep), true);
+    const filled = withOpenVPNCredentials(ep, "alice", "wonderland");
+    assert.equal(filled.username, "alice");
+    assert.equal(openvpnNeedsCredentials(filled), false);
+    // The edited endpoint JSON round-trips locally, keeping the
+    // app-only flag instead of going through the core parser.
+    const native = nativeOpenVPN(JSON.stringify(filled));
+    assert.equal(native.endpoints[0].auth_user_pass, true);
+    assert.equal(native.endpoints[0].username, "alice");
+  }
+  // Inline credentials need no prompt, and neither does a
+  // certificate-only profile.
+  assert.equal(
+    openvpnNeedsCredentials({
+      type: "openvpn-client",
+      auth_user_pass: true,
+      username: "alice",
+      password: "wonderland",
+    }),
+    false,
+  );
+  assert.equal(
+    openvpnNeedsCredentials({
+      type: "openvpn-client",
+      tls: { client_certificate: "CERT", client_key: "KEY" },
+    }),
+    false,
+  );
+  // A profile imported before the flag existed (no credentials, no
+  // client certificate) still prompts instead of failing to connect.
+  assert.equal(
+    openvpnNeedsCredentials({
+      type: "openvpn-client",
+      tls: { certificate: "CA" },
+    }),
+    true,
+  );
+  // The server embedded in a Psiphon chain profile is found too.
+  const chained = {
+    type: "psiphon",
+    psiphon: {
+      server: { type: "openvpn-client", auth_user_pass: true },
+    },
+  };
+  assert.equal(openvpnCredentialTarget(chained), chained.psiphon.server);
+  assert.equal(
+    withOpenVPNCredentials(chained, "alice", "wonderland").psiphon.server
+      .username,
+    "alice",
+  );
+});
 test("SIP008 and content sniffing ignore file extensions", async () => {
   const { sip008, detectFormat } = await import("../src/model.ts");
   const sip = JSON.stringify({
@@ -583,90 +683,4 @@ test("Psiphon modes, validation and stable identity", async () => {
   assert.equal(unpack({ outbounds: [edited] }, "src")[0].id, nodes[0].id);
   assert.deepEqual(nativePsiphon(JSON.stringify(raw)), { outbounds: [raw] });
   assert.equal(nativePsiphon('{"type":"vless"}'), null);
-});
-test("connect-time Psiphon choice builds ephemeral chain nodes", async () => {
-  const { psiphonChoice, psiphonChoiceNode, aetherRaw, aetherDefaults } =
-    await import("../src/model.ts");
-  const trojan = {
-    id: "t1",
-    name: "Trojan DE",
-    raw: {
-      type: "trojan",
-      tag: "Trojan DE",
-      server: "t.example.com",
-      server_port: 443,
-      password: "p",
-    },
-    endpoint: false,
-    deps: {},
-  };
-  const aether = {
-    id: "a1",
-    name: "Aether",
-    raw: aetherRaw("Aether", aetherDefaults, "aether-1"),
-    endpoint: false,
-    deps: {},
-  };
-  assert.equal(psiphonChoiceNode(psiphonChoice(null), trojan), null);
-  const alone = psiphonChoiceNode(
-    psiphonChoice({ kind: "alone", region: "de" }),
-    undefined,
-  );
-  assert.equal(alone.raw.psiphon.mode, "alone");
-  assert.equal(alone.raw.psiphon.region, "DE");
-  const after = psiphonChoiceNode(
-    psiphonChoice({
-      kind: "chain",
-      partnerId: "t1",
-      direction: "partner-after",
-    }),
-    trojan,
-  );
-  assert.equal(after.raw.psiphon.mode, "server-after");
-  assert.equal(after.raw.psiphon.server.type, "trojan");
-  const before = psiphonChoiceNode(
-    psiphonChoice({
-      kind: "chain",
-      partnerId: "t1",
-      direction: "after-partner",
-    }),
-    trojan,
-  );
-  assert.equal(before.raw.psiphon.mode, "after-server");
-  const aetherAfter = psiphonChoiceNode(
-    psiphonChoice({
-      kind: "chain",
-      partnerId: "a1",
-      direction: "partner-after",
-    }),
-    aether,
-  );
-  assert.equal(aetherAfter.raw.psiphon.mode, "aether-after");
-  const psiphonAfterAether = psiphonChoiceNode(
-    psiphonChoice({
-      kind: "chain",
-      partnerId: "a1",
-      direction: "after-partner",
-    }),
-    aether,
-  );
-  assert.equal(psiphonAfterAether.raw.psiphon.mode, "after-aether");
-  assert.throws(
-    () =>
-      psiphonChoiceNode(
-        psiphonChoice({ kind: "chain", partnerId: "gone" }),
-        undefined,
-      ),
-    /Choose a server/,
-  );
-  // Persisted choice round-trips through settings JSON.
-  const saved = JSON.parse(
-    JSON.stringify({
-      kind: "chain",
-      partnerId: "t1",
-      direction: "after-partner",
-      region: "NL",
-    }),
-  );
-  assert.deepEqual(psiphonChoice(saved), saved);
 });

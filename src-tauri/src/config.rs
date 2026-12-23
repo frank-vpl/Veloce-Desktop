@@ -156,6 +156,26 @@ pub fn number(s: &V, key: &str, min: u64, max: u64) -> Result<u64> {
         .filter(|v| (min..=max).contains(v))
         .ok_or_else(|| format!("{key} must be {min}–{max}"))
 }
+// The app-only auth_user_pass marker an imported `auth-user-pass`
+// .ovpn carries (so the UI can ask for the username/password at
+// connect time) must never reach the core, which knows no such
+// field. Strip it here, and fail clearly instead of a core
+// authentication error when the credentials are still missing.
+fn openvpn_credentials(server: &mut V) -> Result<()> {
+    let required = server
+        .as_object_mut()
+        .and_then(|o| o.remove("auth_user_pass"))
+        .is_some_and(|v| v == json!(true));
+    if required
+        && (server["username"]
+            .as_str()
+            .is_none_or(|v| v.trim().is_empty())
+            || server["password"].as_str().is_none_or(|v| v.is_empty()))
+    {
+        return Err("OpenVPN username and password are required".into());
+    }
+    Ok(())
+}
 pub fn build(
     req: &Request,
     root: &Path,
@@ -279,6 +299,7 @@ pub fn build(
             if !has_server && !has_servers {
                 return Err("Missing server".into());
             }
+            openvpn_credentials(&mut selected)?;
         }
         _ => {}
     }
@@ -336,6 +357,9 @@ pub fn build(
             if let Some(obj) = server.as_object_mut() {
                 obj.remove("dns");
             }
+        }
+        if server_kind == "openvpn-client" {
+            openvpn_credentials(&mut server)?;
         }
         if server_kind == "openvpn-client" && server["mode"] != "static_key" {
             if let Some(cipher) = server.as_object_mut().and_then(|o| o.remove("cipher")) {
@@ -642,7 +666,7 @@ mod tests {
             ("ikev2-client", json!({"remote_id":"vpn.example.com"})),
             (
                 "openvpn-client",
-                json!({"network":"udp","dns":["10.8.0.1"],"tls":{"certificate":"ca"}}),
+                json!({"network":"udp","dns":["10.8.0.1"],"auth_user_pass":true,"tls":{"certificate":"ca"}}),
             ),
         ] {
             let mut r = request();
@@ -656,6 +680,8 @@ mod tests {
             assert_eq!(endpoint["type"], kind);
             assert_eq!(endpoint["tag"], "v-selected");
             assert!(endpoint.get("dns").is_none());
+            // The app-only auth_user_pass marker never reaches the core.
+            assert!(endpoint.get("auth_user_pass").is_none());
             if kind == "openvpn-client" {
                 let remote = cfg["dns"]["servers"]
                     .as_array()
@@ -664,6 +690,16 @@ mod tests {
                     .find(|s| s["tag"] == "v-dns")
                     .unwrap();
                 assert_eq!(remote["server"], "10.8.0.1");
+            }
+            // An auth-user-pass profile without credentials is
+            // rejected with a clear message, not a core auth failure.
+            if kind == "openvpn-client" {
+                r.node["raw"].as_object_mut().unwrap().remove("password");
+                assert_eq!(
+                    build(&r, Path::new("resources"), 12334, 12335, "secret", false).unwrap_err(),
+                    "OpenVPN username and password are required"
+                );
+                r.node["raw"]["password"] = json!("p");
             }
             // A missing server is rejected before the core starts.
             r.node["raw"].as_object_mut().unwrap().remove("server");

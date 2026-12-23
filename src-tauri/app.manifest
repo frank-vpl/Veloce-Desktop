@@ -10,7 +10,7 @@
 -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity
-    version="0.3.0.0"
+    version="0.3.1.0"
     name="com.pira.veloce.desktop"
     type="win32"
     processorArchitecture="*"

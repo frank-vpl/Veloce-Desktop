@@ -64,10 +64,6 @@ export const defaults: Obj = {
   auto: false,
   updates: false,
   hold: false,
-  // Connect-time Psiphon chaining: ask on every manual connect
-  // (psiphonAsk) and remember the last choice (psiphonChain).
-  psiphonAsk: true,
-  psiphonChain: null,
 };
 export const endpoints = [
   "wireguard",
@@ -787,7 +783,8 @@ export function openvpn(raw: string, name = ""): Obj | null {
     wrapType = "",
     wrapKey = "",
     username = "",
-    password = "";
+    password = "",
+    authUserPass = false;
   const dns: string[] = [];
   const int = (v: string, min: number, max: number, key: string) => {
     if (!/^\d+$/.test(v) || Number(v) < min || Number(v) > max) bad(key);
@@ -828,8 +825,15 @@ export function openvpn(raw: string, name = ""): Obj | null {
         out.remote_random = true;
         break;
       case "auth-user-pass": {
+        // Bare `auth-user-pass` (or a credentials file name, which is
+        // never read from disk) means the server expects a username
+        // and password the file itself does not carry. Remember that
+        // as auth_user_pass so the import still succeeds and the app
+        // can ask for the credentials when connecting instead of
+        // handing the core a profile it cannot authenticate. The
+        // flag is stripped in Rust before the core sees the endpoint.
+        authUserPass = true;
         // Only the inline <auth-user-pass> block carries credentials;
-        // a file name is never read from disk.
         const lines = (blocks["auth-user-pass"] || "")
           .split(/\r?\n/)
           .map((x) => x.trim())
@@ -952,6 +956,7 @@ export function openvpn(raw: string, name = ""): Obj | null {
     }
   }
   if (!remotes.length) bad("OpenVPN configuration is missing remote");
+  if (blocks["auth-user-pass"]) authUserPass = true;
   if (blocks.ca) tls.certificate = blocks.ca;
   if (blocks.cert) tls.client_certificate = blocks.cert;
   if (blocks.key) tls.client_key = blocks.key;
@@ -992,12 +997,83 @@ export function openvpn(raw: string, name = ""): Obj | null {
     ...(remotes.length > 1 ? { servers: remotes } : {}),
     ...(username ? { username } : {}),
     ...(password ? { password } : {}),
+    ...(authUserPass ? { auth_user_pass: true } : {}),
     ...(Object.keys(tls).length ? { tls } : {}),
     // Like the WireGuard Interface DNS list: consumed by the Rust
     // config builder as the tunnel resolver, stripped before the
     // core sees the endpoint.
     ...(dns.length ? { dns } : {}),
   };
+}
+
+// An OpenVPN profile still needs its username/password when it was
+// imported from an `auth-user-pass` .ovpn without inline credentials
+// (auth_user_pass) and either field is empty. Profiles imported
+// before that flag existed carry no marker; those are recognised by
+// having neither credentials nor a client certificate (a
+// certificate-only profile never prompts). A missing username or
+// password is not an import/edit error: the profile imports fine,
+// the credentials are asked for at connect time, and they stay
+// editable from the pencil (Edit) form.
+export function openvpnNeedsCredentials(raw: Obj): boolean {
+  if (!raw || raw.type !== "openvpn-client") return false;
+  if (String(raw.username || "").trim() && String(raw.password || ""))
+    return false;
+  if (raw.auth_user_pass) return true;
+  return !raw.tls?.client_certificate && !raw.tls?.client_key;
+}
+// The raw config inside a node that needs OpenVPN credentials: the
+// node itself, or the server embedded in a Psiphon chain profile.
+export function openvpnCredentialTarget(raw: Obj): Obj | null {
+  if (openvpnNeedsCredentials(raw)) return raw;
+  const server = raw?.psiphon?.server;
+  return server && openvpnNeedsCredentials(server) ? server : null;
+}
+export function withOpenVPNCredentials(
+  raw: Obj,
+  username: string,
+  password: string,
+): Obj {
+  if (raw?.type === "openvpn-client")
+    return { ...raw, username, password, auth_user_pass: true };
+  const server = raw?.psiphon?.server;
+  if (server?.type === "openvpn-client")
+    return {
+      ...raw,
+      psiphon: {
+        ...raw.psiphon,
+        server: { ...server, username, password, auth_user_pass: true },
+      },
+    };
+  return raw;
+}
+// Native sing-box JSON holding only OpenVPN endpoints (an edited,
+// shared or re-imported .ovpn profile) is kept local, like native
+// WireGuard/Aether JSON: the endpoint carries app-only fields the
+// core parser knows nothing about (auth_user_pass, the imported
+// `dns` list), and sending it through the parser could reject the
+// edit or silently drop the flag that makes the app ask for
+// credentials at connect time.
+export function nativeOpenVPN(raw: string): Obj | null {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw.trim());
+  } catch {
+    return null;
+  }
+  const entries = Array.isArray(parsed)
+    ? parsed
+    : parsed?.type === "openvpn-client"
+      ? [parsed]
+      : Array.isArray(parsed?.endpoints) && !(parsed.outbounds?.length > 0)
+        ? parsed.endpoints
+        : null;
+  if (
+    !entries?.length ||
+    !entries.every((e: Obj) => e?.type === "openvpn-client" && !profileError(e))
+  )
+    return null;
+  return { endpoints: entries };
 }
 
 // SIP008 (Shadowsocks online config): {"servers":[{...}]} or a single
@@ -1368,72 +1444,4 @@ export function nativePsiphon(raw: string): Obj | null {
   )
     return null;
   return { outbounds: entries };
-}
-
-// Connect-time Psiphon choice: picked in the connect dialog, not
-// only baked into a profile. kind "none" connects the selected
-// server as-is, "alone" is free Psiphon with no config, and "chain"
-// puts the chosen existing config (any protocol, or Aether) behind
-// or before Psiphon. The last choice persists in settings.
-export interface PsiphonChoice {
-  kind: "none" | "alone" | "chain";
-  partnerId: string;
-  direction: "partner-after" | "after-partner";
-  region: string;
-}
-export const psiphonChoice = (value: any): PsiphonChoice => ({
-  kind: ["alone", "chain"].includes(value?.kind) ? value.kind : "none",
-  partnerId: String(value?.partnerId || ""),
-  direction:
-    value?.direction === "after-partner" ? "after-partner" : "partner-after",
-  region: String(value?.region || "").toUpperCase(),
-});
-// Build the ephemeral Psiphon node a connect-time choice dials, or
-// null when the selected server connects as-is. Reuses the profile
-// machinery: Psiphon's local SOCKS port is chained with the chosen
-// config through sing-box detour / the chain inbound.
-export function psiphonChoiceNode(
-  choice: PsiphonChoice,
-  partner: Server | undefined,
-): { name: string; raw: Obj } | null {
-  if (choice.kind === "none") return null;
-  if (choice.kind === "alone") {
-    const settings: PsiphonSettings = {
-      mode: "alone",
-      region: choice.region,
-      serverLink: "",
-      server: null,
-      aether: aetherDefaults,
-    };
-    const problem = psiphonError(settings);
-    if (problem) throw Error(problem);
-    return { name: "Psiphon", raw: psiphonRaw("Psiphon", settings, "connect") };
-  }
-  if (!partner || partner.raw.type === "psiphon")
-    throw Error(
-      "Choose a server or paste its link or config for this Psiphon chain mode",
-    );
-  const after = choice.direction === "partner-after";
-  const name = after
-    ? `Psiphon + ${partner.name}`
-    : `${partner.name} + Psiphon`;
-  const settings: PsiphonSettings =
-    partner.raw.type === "aether"
-      ? {
-          mode: after ? "aether-after" : "after-aether",
-          region: choice.region,
-          serverLink: "",
-          server: null,
-          aether: aetherSettings(partner.raw),
-        }
-      : {
-          mode: after ? "server-after" : "after-server",
-          region: choice.region,
-          serverLink: "",
-          server: partner.raw,
-          aether: aetherDefaults,
-        };
-  const problem = psiphonError(settings);
-  if (problem) throw Error(problem);
-  return { name, raw: psiphonRaw(name, settings, "connect") };
 }

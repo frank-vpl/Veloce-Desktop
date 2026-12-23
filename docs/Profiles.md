@@ -64,7 +64,12 @@ on the physical interface like any endpoint. Add profile → VPN offers:
   inline `<ca>`/`<cert>`/`<key>`/`<tls-auth>`/`<tls-crypt>` blocks, inline
   `<auth-user-pass>` credentials, cipher/data-ciphers/auth, compression,
   MTU/fragment/MSS, ping/renegotiation timers and `dhcp-option DNS` are
-  converted. If the file carries no credentials, type them in the VPN tab.
+  converted. A file with bare `auth-user-pass` and no inline credentials
+  imports successfully as-is: type the username/password in the VPN tab,
+  or leave them empty and Veloce asks for them at connect time, saves
+  them with the profile, and keeps them editable from the pencil (Edit)
+  form. Profiles imported before this was remembered (no credentials,
+  no client certificate) prompt the same way.
   TAP (`dev tap`) profiles are rejected; use TUN. Static-key profiles are
   supported via inline `<secret>`.
 - **IKEv2** — server, port, transport (UDP, UDP encapsulation, TCP),
@@ -141,9 +146,11 @@ free and needs no server or config file; the **Exit region** select box
 asks for an exit in a chosen country, or Automatic lets Psiphon choose.
 The first connection can take a while — around a minute is normal.
 
-Chaining is chosen **at connect time**: pressing Connect opens a picker where
-you choose no Psiphon, Psiphon alone, or any existing config (every sing-box
-protocol, or an Aether profile) plus a direction —
+Chaining is chosen **only in the Psiphon profile** (Add profile → Psiphon,
+or the pencil on its row): pressing Connect never asks about Psiphon, it
+dials the selected profile exactly as saved. In the profile you choose
+Psiphon alone, or a config (every sing-box protocol, picked from your
+servers or pasted as a link/config) or Aether, plus a direction —
 
 - **Server after Psiphon** (Psiphon → server): use when the server itself is
   filtered. Psiphon carries TCP, so UDP-based servers (WireGuard, Hysteria,
@@ -154,12 +161,8 @@ protocol, or an Aether profile) plus a direction —
   Gool classic cannot ride Psiphon) and **Psiphon after Aether** (WARP →
   Psiphon).
 
-The last choice is remembered and preselected next time; turn off **Ask on
-every connect** in the picker (or **Settings → Ask about Psiphon chaining on
-connect**) to apply it directly, which is also what auto-connect does. You can
-also save a chain as a profile (Add profile → Psiphon) with the same modes,
-picking an existing server or pasting any server link/config, and edit it later
-from the pencil on its row. In TUN mode the `aether` and `psiphon-tunnel-core`
+There is no connect-time chaining dialog and no ask-on-connect setting;
+to change a chain, edit the Psiphon profile from the pencil on its row. In TUN mode the `aether` and `psiphon-tunnel-core`
 processes are routed direct before sniff/DNS hijack so they cannot loop into
 their own tunnel; both are killed on disconnect, switch and exit. Delay tests
 for Psiphon always use the URL test.

@@ -694,6 +694,9 @@
   "password": [
    "string"
   ],
+  "auth_user_pass": [
+   "boolean"
+  ],
   "cipher": [
    "string"
   ],

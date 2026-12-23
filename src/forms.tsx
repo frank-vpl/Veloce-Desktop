@@ -34,6 +34,8 @@ import {
   profileError,
   type WireGuardFields,
   openvpn,
+  nativeOpenVPN,
+  openvpnCredentialTarget,
   sip008,
   protocol,
   aetherDefaults,
@@ -46,9 +48,7 @@ import {
   psiphonSettings,
   nativePsiphon,
   chainable,
-  psiphonChoice,
   psiphonRegions,
-  type PsiphonChoice,
   type PsiphonSettings,
 } from "./model";
 import protocolData from "./protocols.json";
@@ -770,8 +770,8 @@ function AetherForm({
   );
 }
 
-// Exit-country picker shared by the Psiphon profile form and the
-// connect-time chain picker: a select box (never a text input),
+// Exit-country picker for the Psiphon profile form: a select box
+// (never a text input),
 // Automatic (empty, Psiphon chooses) plus every Psiphon egress
 // country with its localized name; the ISO code is the value.
 function PsiphonRegionSelect({
@@ -946,6 +946,11 @@ export async function receive(
     if (wg) return unpack({ endpoints: [wg] }, id);
     const ovpn = openvpn(decoded, name);
     if (ovpn) return unpack({ endpoints: [ovpn] }, id);
+    // An edited/shared OpenVPN endpoint JSON stays local so its
+    // app-only auth_user_pass flag and dns list survive the round
+    // trip instead of going through the core parser.
+    const nativeOvpn = nativeOpenVPN(decoded);
+    if (nativeOvpn) return unpack(nativeOvpn, id);
     const sip = sip008(decoded);
     if (sip) return unpack(sip, id);
     const native = nativeWireGuard(decoded);
@@ -1275,6 +1280,7 @@ export function Import({
           if (n.raw.type === "openvpn-client") {
             if (vpnUser) n.raw.username = vpnUser;
             if (vpnPass) n.raw.password = vpnPass;
+            n.raw.auth_user_pass = true;
           }
       if (editingNode && source) {
         // Replace only this node inside its profile, local
@@ -1507,6 +1513,13 @@ export function Import({
                   value={ovpn}
                   onChange={(e) => setOvpn(e.target.value)}
                 />
+                {/^[ \t]*auth-user-pass\b/im.test(ovpn) && (
+                  <p>
+                    {t(
+                      "This .ovpn asks for a username and password (auth-user-pass). Enter them now, or leave them empty and Veloce will ask when you connect.",
+                    )}
+                  </p>
+                )}
                 <input
                   dir="ltr"
                   placeholder={t("Username (for .ovpn without credentials)")}
@@ -1637,125 +1650,63 @@ export function Import({
   );
 }
 
-// Connect-time Psiphon picker: shown before a manual connect so the
-// user chooses which existing config (any protocol, or Aether) goes
-// behind or before Psiphon, Psiphon alone, or no Psiphon at all.
-// The last choice is persisted in settings and preselected here.
-export function PsiphonPicker({
-  selected,
-  servers,
-  initial,
-  ask,
+// Connect-time OpenVPN credentials: an `auth-user-pass` .ovpn
+// imports without a username/password, so connecting asks for them
+// first. Confirming saves them with the profile (they stay editable
+// from the pencil) and the connect then continues.
+export function OpenVPNCredentials({
+  node,
   t,
   close,
   confirm,
 }: {
-  // The server the user pressed Connect on.
-  selected: Server;
-  // All existing configs that can chain (Aether included).
-  servers: Server[];
-  initial: PsiphonChoice;
-  ask: boolean;
+  node: Server;
   t: T;
   close: () => void;
-  confirm: (choice: PsiphonChoice, ask: boolean) => void;
+  confirm: (username: string, password: string) => void;
 }) {
-  const [choice, setChoice] = useState<PsiphonChoice>(() => {
-    const c = psiphonChoice(initial);
-    if (c.kind === "chain" && !servers.some((n) => n.id === c.partnerId))
-      return { ...c, kind: "none", partnerId: selected.id };
-    return { ...c, partnerId: c.partnerId || selected.id };
-  });
-  const [askAgain, setAskAgain] = useState(ask);
-  const partner = servers.find((n) => n.id === choice.partnerId);
-  const aetherPartner = partner?.raw.type === "aether";
-  const set = (patch: Partial<PsiphonChoice>) =>
-    setChoice({ ...choice, ...patch });
+  const target = openvpnCredentialTarget(node.raw) || node.raw;
+  const [username, setUsername] = useState(String(target.username || ""));
+  const [password, setPassword] = useState(String(target.password || ""));
+  const ready = !!username.trim() && !!password;
   return (
-    <Modal title="Connect" close={close} t={t}>
-      <div className="form">
+    <Modal title="OpenVPN username and password" close={close} t={t}>
+      <div className="body">
         <p>
           {t(
-            "Chain Psiphon with a config when one side is filtered, use Psiphon alone, or connect without it.",
+            "This OpenVPN profile uses auth-user-pass, so it needs a username and password. They are saved with the profile and can be changed later from the pencil (Edit) button.",
           )}
         </p>
-        <Label title={t("Psiphon chaining")}>
-          <select
-            value={choice.kind}
-            onChange={(e) =>
-              set({ kind: e.target.value as PsiphonChoice["kind"] })
-            }
-          >
-            <option value="none">
-              {selected.raw.type === "psiphon"
-                ? t("Use the Psiphon profile as saved")
-                : t("No Psiphon")}
-            </option>
-            <option value="alone">{t("Psiphon alone")}</option>
-            <option value="chain">{t("Chain with a config")}</option>
-          </select>
-        </Label>
-        {choice.kind === "chain" && (
-          <>
-            <Label title={t("Config")}>
-              <select
-                value={choice.partnerId}
-                onChange={(e) => set({ partnerId: e.target.value })}
-              >
-                {servers.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.name} · {protocol(n.raw.type)}
-                  </option>
-                ))}
-              </select>
-            </Label>
-            <Label title={t("Direction")}>
-              <select
-                value={choice.direction}
-                onChange={(e) =>
-                  set({
-                    direction: e.target.value as PsiphonChoice["direction"],
-                  })
-                }
-              >
-                <option value="partner-after">
-                  {aetherPartner
-                    ? t("Aether after Psiphon")
-                    : t("Server after Psiphon")}
-                </option>
-                <option value="after-partner">
-                  {aetherPartner
-                    ? t("Psiphon after Aether")
-                    : t("Psiphon after server")}
-                </option>
-              </select>
-            </Label>
-            <p>
-              {t(
-                choice.direction === "partner-after"
-                  ? "Traffic goes through Psiphon first, then the config. Use this when the config's server is filtered. Psiphon carries TCP, so UDP-based servers (WireGuard, Hysteria, TUIC, IKEv2) may not work in this mode."
-                  : "Traffic goes through the config first, then Psiphon. Use this when Psiphon itself is filtered.",
-              )}
-            </p>
-          </>
-        )}
-        {choice.kind !== "none" && (
-          <PsiphonRegionSelect
-            t={t}
-            value={choice.region}
-            set={(region) => set({ region })}
+        <Label title={t("Username")}>
+          <input
+            dir="ltr"
+            autoFocus={!username}
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
           />
-        )}
-        <Label title={t("Ask on every connect")}>
-          <Switch value={askAgain} set={setAskAgain} />
+        </Label>
+        <Label title={t("Password")}>
+          <input
+            dir="ltr"
+            type="password"
+            autoFocus={!!username && !password}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && ready)
+                confirm(username.trim(), password);
+            }}
+          />
         </Label>
       </div>
       <footer>
         <button onClick={close}>{t("Cancel")}</button>
         <button
           className="primary"
-          disabled={choice.kind === "chain" && !partner}
-          onClick={() => confirm(choice, askAgain)}
+          disabled={!ready}
+          onClick={() => confirm(username.trim(), password)}
         >
           {t("Connect")}
         </button>
@@ -1763,6 +1714,7 @@ export function PsiphonPicker({
     </Modal>
   );
 }
+
 export function Share({
   source,
   t,
@@ -2036,11 +1988,6 @@ export function Settings({
                     />
                   </Label>
                   {toggle("auto", "Auto-connect")}
-                  {toggle(
-                    "psiphonAsk",
-                    "Ask about Psiphon chaining on connect",
-                    "Choose a config, direction, Psiphon alone or no Psiphon before connecting.",
-                  )}
                   {toggle(
                     "refresh",
                     "Refresh on launch",

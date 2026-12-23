@@ -30,17 +30,17 @@ plus the bundled [Aether core](https://github.com/CluvexStudio/Aether) **v2.5.0*
 Cloudflare WARP profiles. No separate sing-box (Hiddify) or Aether installation is needed; release
 packages include both cores.
 
-> **Status:** version **0.3.0** is published on GitHub Releases. Windows builds are unsigned and
+> **Status:** version **0.3.1** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
 
-- **Free Psiphon + chaining** — the official [Psiphon tunnel core](https://github.com/psiphon-labs/psiphon-tunnel-core) (GPL-3.0) runs inside the bundled Aether core; at connect time a picker chains any existing config (every protocol) or Aether behind or before Psiphon, uses Psiphon alone, or connects without it — for networks that filter one side. The last choice is remembered. Chains can also be saved as profiles (Add profile → Psiphon) with a selectable exit region
+- **Free Psiphon + chaining** — the official [Psiphon tunnel core](https://github.com/psiphon-labs/psiphon-tunnel-core) (GPL-3.0) runs inside the bundled Aether core; chaining is chosen only in the Psiphon profile (Add profile → Psiphon, or its pencil) — any config (every protocol) or Aether behind or before Psiphon, or Psiphon alone, for networks that filter one side, with a selectable exit region; connecting never asks about Psiphon
 - **Embedded sing-box (Hiddify) core v6.2.1 and Aether core v2.5.0** — downloaded and SHA-256-verified at build time, shipped in packages
 - **Aether WARP profiles** — Add profile → Aether: connect through Cloudflare WARP with no server or config file; the bundled [Aether core](https://github.com/CluvexStudio/Aether) v2.5.0 (AGPL-3.0) registers a free identity and scans for a gateway (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), editable any time from the pencil on its server row
 - **Subscriptions & import** — subscription URL, share links, QR image, and File import that detects WireGuard `.conf`, OpenVPN `.ovpn`, `.txt` links, sing-box JSON, Clash YAML, Base64 and SIP008 from the contents, whatever the extension; `Ctrl/Cmd+N` opens import
 - **Local subscriptions** — named groups with no URL: add configs into them one by one or as a list, and choose the destination when adding a local config
-- **VPN protocols** — WireGuard, OpenConnect, OpenVPN and IKEv2 run inside the sing-box (Hiddify) core (Add profile → VPN), with manual forms and `.ovpn` import; no extra binary
+- **VPN protocols** — WireGuard, OpenConnect, OpenVPN and IKEv2 run inside the sing-box (Hiddify) core (Add profile → VPN), with manual forms and `.ovpn` import — an `auth-user-pass` file without credentials imports as-is and Veloce asks for the username/password when you connect (editable later from the pencil); no extra binary
 - **Manual servers & editing** — full form covering 15 outbound and 7 endpoint types, including a dedicated WireGuard form; every server row has a pencil that edits any protocol (VLESS, WireGuard, …) in place, keeping its selection, favorite and group
 - **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings
 - **System Proxy or TUN mode** — WinINET on Windows, GNOME-compatible GSettings on Linux, active network service on macOS; TUN needs administrator permission

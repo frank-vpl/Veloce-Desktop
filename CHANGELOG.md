@@ -4,6 +4,33 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-23
+
+### Fixed
+
+- OpenVPN `.ovpn` files with bare `auth-user-pass` and no inline
+  credentials (the usual provider file: inline `<ca>`/`<tls-crypt>`,
+  no client certificate) now import successfully and stay usable:
+  the import remembers that the server expects a username/password,
+  connecting asks for them first when they are missing, saves them
+  with the profile, and they remain editable from the pencil (Edit)
+  form alongside the auth-user-pass toggle. Entering them in the
+  VPN tab at import time still works, profiles imported earlier
+  without credentials prompt the same way, and certificate-only
+  profiles never prompt. The marker never reaches the core; a
+  profile still missing its credentials fails with a clear message
+  instead of a core authentication error. New strings are translated
+  in fa/ar/zh/ru/de/tr.
+
+### Removed
+
+- The Psiphon chaining question on connect is gone entirely: no
+  connect-time dialog and no "ask on every connect" setting.
+  Connecting dials the selected profile exactly as saved; chaining
+  (config or Aether behind/before Psiphon, Psiphon alone, exit
+  region) is chosen only in the Psiphon profile itself
+  (Add profile → Psiphon, or the pencil on its row).
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
