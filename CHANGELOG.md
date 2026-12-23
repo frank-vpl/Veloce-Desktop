@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
+- Add profile starts with no type chosen: a Profile type select box
+  (URL, Text, File, Local, VPN, Psiphon, Aether, Manual) is shown
+  first and the rest of the form appears only after a type is
+  picked. Editing a profile or server keeps its existing type.
+- The Psiphon exit region is a select box everywhere (the Psiphon
+  profile form and the connect-time chain picker), not a text
+  input: Automatic (Psiphon chooses) plus the Psiphon egress
+  countries with localized names in all interface languages; the
+  stored value stays the ISO country code.
 - About lists every bundled core with its version: sing-box (Hiddify)
   Core 6.2.1, Aether Core 2.5.0 and Psiphon Core 2.0.44.
 

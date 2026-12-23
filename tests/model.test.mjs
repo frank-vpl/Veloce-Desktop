@@ -483,8 +483,17 @@ test("Psiphon modes, validation and stable identity", async () => {
     psiphonRaw,
     psiphonSettings,
     nativePsiphon,
+    psiphonRegions,
     aetherDefaults,
   } = await import("../src/model.ts");
+  // The exit-region select box: unique ISO codes, no Automatic
+  // entry (that is the empty value), names for localization.
+  const codes = psiphonRegions.map(([code]) => code);
+  assert.equal(new Set(codes).size, codes.length);
+  assert.ok(codes.every((code) => /^[A-Z]{2}$/.test(code)));
+  assert.ok(psiphonRegions.every(([, name]) => name));
+  for (const code of ["DE", "NL", "GB", "US", "CA", "JP", "SG", "AU"])
+    assert.ok(codes.includes(code), code);
   const base = {
     mode: "alone",
     region: "de",

@@ -2,7 +2,9 @@
 
 ## Import formats
 
-Press `Ctrl/Cmd+N` to open the import dialog. Veloce Desktop accepts:
+Press `Ctrl/Cmd+N` to open the import dialog. It starts with no type
+chosen: pick one from the **Profile type** select box first, then the
+form for that type appears. Veloce Desktop accepts:
 
 - **Subscription URL** — fetched and parsed; changing the URL keeps saved servers until refresh
 - **Share links** — pasted links for the supported protocols
@@ -18,6 +20,8 @@ Press `Ctrl/Cmd+N` to open the import dialog. Veloce Desktop accepts:
   including a dedicated WireGuard form
 - **Aether** — Add profile → Aether: a named Cloudflare WARP profile with no server,
   link or config file (see below)
+- **Psiphon** — Add profile → Psiphon: free Psiphon alone or chained with a
+  server or Aether (see below)
 
 There is no separate WireGuard import button: the File tab (and pasted text)
 auto-detects every format above. WireGuard `.conf`, OpenVPN `.ovpn` and SIP008
@@ -133,8 +137,8 @@ Veloce bundles the official Psiphon tunnel core
 GPL-3.0, unmodified, taken from the SHA-256-verified Aether archive) and the
 bundled Aether core runs it as its pluggable transport, serving SOCKS5 on a
 loopback port that sing-box chains through its detour/chain inbound. Psiphon is
-free and needs no server or config file; an optional two-letter exit region
-(for example `DE`) asks for an exit in that country, empty lets Psiphon choose.
+free and needs no server or config file; the **Exit region** select box
+asks for an exit in a chosen country, or Automatic lets Psiphon choose.
 The first connection can take a while — around a minute is normal.
 
 Chaining is chosen **at connect time**: pressing Connect opens a picker where

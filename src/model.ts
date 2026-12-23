@@ -1231,6 +1231,45 @@ export interface PsiphonSettings {
   server: Obj | null;
   aether: AetherSettings;
 }
+// Exit countries Psiphon servers have been available in, as
+// [ISO code, English name]; the code is the stored region value
+// ("" = Automatic, Psiphon chooses) and the name is translated
+// through the locale table. Availability rotates, so a saved
+// region outside this list still validates and is shown as-is.
+export const psiphonRegions: [string, string][] = [
+  ["AT", "Austria"],
+  ["AU", "Australia"],
+  ["BE", "Belgium"],
+  ["BG", "Bulgaria"],
+  ["BR", "Brazil"],
+  ["CA", "Canada"],
+  ["CH", "Switzerland"],
+  ["CZ", "Czechia"],
+  ["DE", "Germany"],
+  ["DK", "Denmark"],
+  ["EE", "Estonia"],
+  ["ES", "Spain"],
+  ["FI", "Finland"],
+  ["FR", "France"],
+  ["GB", "United Kingdom"],
+  ["HU", "Hungary"],
+  ["ID", "Indonesia"],
+  ["IE", "Ireland"],
+  ["IN", "India"],
+  ["IT", "Italy"],
+  ["JP", "Japan"],
+  ["LT", "Lithuania"],
+  ["LV", "Latvia"],
+  ["NL", "Netherlands"],
+  ["NO", "Norway"],
+  ["PL", "Poland"],
+  ["RO", "Romania"],
+  ["RS", "Serbia"],
+  ["SE", "Sweden"],
+  ["SG", "Singapore"],
+  ["SK", "Slovakia"],
+  ["US", "United States"],
+];
 export const psiphonModes = [
   "alone",
   "server-after",

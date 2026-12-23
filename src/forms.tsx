@@ -47,6 +47,7 @@ import {
   nativePsiphon,
   chainable,
   psiphonChoice,
+  psiphonRegions,
   type PsiphonChoice,
   type PsiphonSettings,
 } from "./model";
@@ -769,6 +770,40 @@ function AetherForm({
   );
 }
 
+// Exit-country picker shared by the Psiphon profile form and the
+// connect-time chain picker: a select box (never a text input),
+// Automatic (empty, Psiphon chooses) plus every Psiphon egress
+// country with its localized name; the ISO code is the value.
+function PsiphonRegionSelect({
+  value,
+  set,
+  t,
+}: {
+  value: string;
+  set: (region: string) => void;
+  t: T;
+}) {
+  const region = value.toUpperCase();
+  return (
+    <Label
+      title={t("Exit region")}
+      desc={t("Automatic lets Psiphon choose the exit country.")}
+    >
+      <select value={region} onChange={(e) => set(e.target.value)}>
+        <option value="">{t("Automatic")}</option>
+        {region && !psiphonRegions.some(([code]) => code === region) && (
+          <option value={region}>{region}</option>
+        )}
+        {psiphonRegions.map(([code, name]) => (
+          <option key={code} value={code}>
+            {t(name)} ({code})
+          </option>
+        ))}
+      </select>
+    </Label>
+  );
+}
+
 // Psiphon profile form: free Psiphon alone or chained with any
 // sing-box server (every protocol, not only VLESS) or Aether WARP
 // in either direction, for networks that filter one of them. The
@@ -830,20 +865,11 @@ function PsiphonForm({
         </select>
       </Label>
       <p>{t(hints[value.mode])}</p>
-      <Label
-        title={t("Exit region")}
-        desc={t("Two-letter country, empty lets Psiphon choose.")}
-      >
-        <input
-          dir="ltr"
-          placeholder="DE"
-          maxLength={2}
-          value={value.region}
-          onChange={(e) =>
-            set({ ...value, region: e.target.value.toUpperCase() })
-          }
-        />
-      </Label>
+      <PsiphonRegionSelect
+        t={t}
+        value={value.region}
+        set={(region) => set({ ...value, region })}
+      />
       {serverMode && (
         <>
           <Label title={t("Server")}>
@@ -982,6 +1008,9 @@ export function Import({
         : undefined;
   const editingNode =
     node && !editingAether && !editingPsiphon ? node : undefined;
+  // Adding starts with no type chosen: only the type select box is
+  // shown until the user picks one. Editing keeps the existing
+  // type, and a deep link already knows it is a URL.
   const [tab, go] = useState(
     editingAether
       ? "aether"
@@ -989,9 +1018,13 @@ export function Import({
         ? "psiphon"
         : editingNode
           ? "manual"
-          : source && !source.url
-            ? "text"
-            : "url",
+          : source
+            ? source.url
+              ? "url"
+              : "text"
+            : link
+              ? "url"
+              : "",
   );
   const [name, setName] = useState(
     editingNode ? editingNode.name : source?.name || "",
@@ -1340,8 +1373,9 @@ export function Import({
     }
     consent(false);
   }
-  const ready =
-    tab === "local"
+  const ready = !tab
+    ? false
+    : tab === "local"
       ? !!name.trim()
       : tab === "aether" || tab === "psiphon"
         ? true
@@ -1362,207 +1396,223 @@ export function Import({
       close={() => !busy && close()}
       t={t}
     >
-      <Tabs
-        t={t}
-        values={{
-          url: "URL",
-          text: "Text",
-          file: "File",
-          local: "Local",
-          vpn: "VPN",
-          psiphon: "Psiphon",
-          aether: "Aether",
-          manual: "Manual",
-        }}
-        value={tab}
-        set={(v) => {
-          go(v);
-          fail("");
-        }}
-      />
       <div className="body">
-        <input
-          placeholder={t(
-            tab === "local" ? "Local subscription name" : "Name (optional)",
-          )}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        {tab === "local" ? (
-          <p>
-            {t(
-              "A local subscription is a named group with no URL. Add configs into it one by one or as a list; it is never refreshed from the network.",
-            )}
-          </p>
-        ) : tab === "psiphon" ? (
-          <PsiphonForm
-            t={t}
-            value={psiphon}
-            set={setPsiphon}
-            servers={servers}
-          />
-        ) : tab === "aether" ? (
-          <AetherForm t={t} value={aether} set={setAether} />
-        ) : isUrl ? (
+        <Label title={t("Profile type")}>
+          <select
+            value={tab}
+            onChange={(e) => {
+              go(e.target.value);
+              fail("");
+            }}
+          >
+            <option value="" disabled>
+              {t("Select a type")}
+            </option>
+            {Object.entries({
+              url: "URL",
+              text: "Text",
+              file: "File",
+              local: "Local",
+              vpn: "VPN",
+              psiphon: "Psiphon",
+              aether: "Aether",
+              manual: "Manual",
+            }).map(([k, label]) => (
+              <option key={k} value={k}>
+                {t(label)}
+              </option>
+            ))}
+          </select>
+        </Label>
+        {tab && (
           <>
             <input
-              dir="ltr"
-              type="url"
-              placeholder="https://   ·   veloce://"
-              value={url}
-              onChange={(e) => {
-                setURL(e.target.value);
-                consent(false);
-              }}
-            />
-            {http && (
-              <Label
-                title={t("Allow HTTP for this subscription")}
-                desc={t("HTTP is not encrypted.")}
-              >
-                <Switch value={allow} set={consent} />
-              </Label>
-            )}
-          </>
-        ) : tab === "manual" ? (
-          <Manual t={t} value={manual} set={setManual} />
-        ) : tab === "vpn" ? (
-          <>
-            <p>
-              {t(
-                "WireGuard, OpenConnect, OpenVPN and IKEv2 run inside the sing-box (Hiddify) core. Fill the form, or import an OpenVPN .ovpn file below.",
+              placeholder={t(
+                tab === "local" ? "Local subscription name" : "Name (optional)",
               )}
-            </p>
-            <Manual
-              t={t}
-              value={vpn}
-              set={setVPN}
-              types={[
-                "wireguard",
-                "openconnect",
-                "openvpn-client",
-                "ikev2-client",
-              ]}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
             />
-            <label className="drop">
-              <FileUp />
-              {t("Choose .ovpn file")}
-              {ovpnFile && <> · {ovpnFile}</>}
-              <input
-                hidden
-                type="file"
-                accept=".ovpn,.conf,.txt,text/plain"
-                onChange={(e) => e.target.files && file(e.target.files)}
-              />
-            </label>
-            <textarea
-              dir="ltr"
-              rows={5}
-              placeholder={t("Or paste OpenVPN .ovpn contents")}
-              value={ovpn}
-              onChange={(e) => setOvpn(e.target.value)}
-            />
-            <input
-              dir="ltr"
-              placeholder={t("Username (for .ovpn without credentials)")}
-              value={vpnUser}
-              onChange={(e) => setVpnUser(e.target.value)}
-            />
-            <input
-              dir="ltr"
-              type="password"
-              placeholder={t("Password (for .ovpn without credentials)")}
-              value={vpnPass}
-              onChange={(e) => setVpnPass(e.target.value)}
-            />
-          </>
-        ) : tab === "file" ? (
-          <>
-            <label className="drop">
-              <FileUp />
-              {t("Choose file")} · {t("QR image")}
-              <input
-                hidden
-                type="file"
-                multiple
-                onChange={(e) => e.target.files && file(e.target.files)}
-              />
-            </label>
-            <p>
-              {t(
-                "WireGuard .conf, OpenVPN .ovpn, .txt share links, sing-box JSON, Clash YAML, Base64 and SIP008 are detected from the file contents, whatever the extension.",
-              )}
-            </p>
-            {files.length > 0 && (
-              <p dir="ltr">{files.map((f) => f.name).join(" · ")}</p>
-            )}
-          </>
-        ) : (
-          <textarea
-            dir="ltr"
-            rows={8}
-            placeholder={t("Paste configuration")}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        )}
-        {!editing && !isUrl && tab !== "local" && (
-          <>
-            <Label title={t("Local subscription")}>
-              <select value={dest} onChange={(e) => setDest(e.target.value)}>
-                <option value="">{t("Standalone profile")}</option>
-                {locals.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-                <option value="new">
-                  {t("Create new local subscription")}
-                </option>
-              </select>
-            </Label>
-            {dest === "new" && (
-              <input
-                placeholder={t("Local subscription name")}
-                value={localName}
-                onChange={(e) => setLocalName(e.target.value)}
-              />
-            )}
-            {!locals.length && dest !== "new" && (
+            {tab === "local" ? (
               <p>
                 {t(
-                  "No local subscription yet. Create one to group configs you add yourself.",
+                  "A local subscription is a named group with no URL. Add configs into it one by one or as a list; it is never refreshed from the network.",
+                )}
+              </p>
+            ) : tab === "psiphon" ? (
+              <PsiphonForm
+                t={t}
+                value={psiphon}
+                set={setPsiphon}
+                servers={servers}
+              />
+            ) : tab === "aether" ? (
+              <AetherForm t={t} value={aether} set={setAether} />
+            ) : isUrl ? (
+              <>
+                <input
+                  dir="ltr"
+                  type="url"
+                  placeholder="https://   ·   veloce://"
+                  value={url}
+                  onChange={(e) => {
+                    setURL(e.target.value);
+                    consent(false);
+                  }}
+                />
+                {http && (
+                  <Label
+                    title={t("Allow HTTP for this subscription")}
+                    desc={t("HTTP is not encrypted.")}
+                  >
+                    <Switch value={allow} set={consent} />
+                  </Label>
+                )}
+              </>
+            ) : tab === "manual" ? (
+              <Manual t={t} value={manual} set={setManual} />
+            ) : tab === "vpn" ? (
+              <>
+                <p>
+                  {t(
+                    "WireGuard, OpenConnect, OpenVPN and IKEv2 run inside the sing-box (Hiddify) core. Fill the form, or import an OpenVPN .ovpn file below.",
+                  )}
+                </p>
+                <Manual
+                  t={t}
+                  value={vpn}
+                  set={setVPN}
+                  types={[
+                    "wireguard",
+                    "openconnect",
+                    "openvpn-client",
+                    "ikev2-client",
+                  ]}
+                />
+                <label className="drop">
+                  <FileUp />
+                  {t("Choose .ovpn file")}
+                  {ovpnFile && <> · {ovpnFile}</>}
+                  <input
+                    hidden
+                    type="file"
+                    accept=".ovpn,.conf,.txt,text/plain"
+                    onChange={(e) => e.target.files && file(e.target.files)}
+                  />
+                </label>
+                <textarea
+                  dir="ltr"
+                  rows={5}
+                  placeholder={t("Or paste OpenVPN .ovpn contents")}
+                  value={ovpn}
+                  onChange={(e) => setOvpn(e.target.value)}
+                />
+                <input
+                  dir="ltr"
+                  placeholder={t("Username (for .ovpn without credentials)")}
+                  value={vpnUser}
+                  onChange={(e) => setVpnUser(e.target.value)}
+                />
+                <input
+                  dir="ltr"
+                  type="password"
+                  placeholder={t("Password (for .ovpn without credentials)")}
+                  value={vpnPass}
+                  onChange={(e) => setVpnPass(e.target.value)}
+                />
+              </>
+            ) : tab === "file" ? (
+              <>
+                <label className="drop">
+                  <FileUp />
+                  {t("Choose file")} · {t("QR image")}
+                  <input
+                    hidden
+                    type="file"
+                    multiple
+                    onChange={(e) => e.target.files && file(e.target.files)}
+                  />
+                </label>
+                <p>
+                  {t(
+                    "WireGuard .conf, OpenVPN .ovpn, .txt share links, sing-box JSON, Clash YAML, Base64 and SIP008 are detected from the file contents, whatever the extension.",
+                  )}
+                </p>
+                {files.length > 0 && (
+                  <p dir="ltr">{files.map((f) => f.name).join(" · ")}</p>
+                )}
+              </>
+            ) : (
+              <textarea
+                dir="ltr"
+                rows={8}
+                placeholder={t("Paste configuration")}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            )}
+            {!editing && !isUrl && tab !== "local" && (
+              <>
+                <Label title={t("Local subscription")}>
+                  <select
+                    value={dest}
+                    onChange={(e) => setDest(e.target.value)}
+                  >
+                    <option value="">{t("Standalone profile")}</option>
+                    {locals.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                    <option value="new">
+                      {t("Create new local subscription")}
+                    </option>
+                  </select>
+                </Label>
+                {dest === "new" && (
+                  <input
+                    placeholder={t("Local subscription name")}
+                    value={localName}
+                    onChange={(e) => setLocalName(e.target.value)}
+                  />
+                )}
+                {!locals.length && dest !== "new" && (
+                  <p>
+                    {t(
+                      "No local subscription yet. Create one to group configs you add yourself.",
+                    )}
+                  </p>
+                )}
+              </>
+            )}
+            {editingNode && source?.url && (
+              <p>
+                {t(
+                  "This server came from a subscription; your edit lasts until the next refresh.",
                 )}
               </p>
             )}
+            {(isUrl || tab === "text" || tab === "vpn") && (
+              <button
+                className="link"
+                onClick={async () => {
+                  try {
+                    const s = preview
+                      ? await navigator.clipboard.readText()
+                      : await readText();
+                    if (s) fill(s);
+                  } catch (e) {
+                    fail(t(String(e).replace(/^Error:\s*/, "")));
+                  }
+                }}
+              >
+                <Clipboard size={16} />
+                {t("Paste from clipboard")}
+              </button>
+            )}
+            {error && <p className="error">{error}</p>}
           </>
         )}
-        {editingNode && source?.url && (
-          <p>
-            {t(
-              "This server came from a subscription; your edit lasts until the next refresh.",
-            )}
-          </p>
-        )}
-        {(isUrl || tab === "text" || tab === "vpn") && (
-          <button
-            className="link"
-            onClick={async () => {
-              try {
-                const s = preview
-                  ? await navigator.clipboard.readText()
-                  : await readText();
-                if (s) fill(s);
-              } catch (e) {
-                fail(t(String(e).replace(/^Error:\s*/, "")));
-              }
-            }}
-          >
-            <Clipboard size={16} />
-            {t("Paste from clipboard")}
-          </button>
-        )}
-        {error && <p className="error">{error}</p>}
       </div>
       <footer>
         <button disabled={busy} onClick={close}>
@@ -1690,18 +1740,11 @@ export function PsiphonPicker({
           </>
         )}
         {choice.kind !== "none" && (
-          <Label
-            title={t("Exit region")}
-            desc={t("Two-letter country, empty lets Psiphon choose.")}
-          >
-            <input
-              dir="ltr"
-              placeholder="DE"
-              maxLength={2}
-              value={choice.region}
-              onChange={(e) => set({ region: e.target.value.toUpperCase() })}
-            />
-          </Label>
+          <PsiphonRegionSelect
+            t={t}
+            value={choice.region}
+            set={(region) => set({ region })}
+          />
         )}
         <Label title={t("Ask on every connect")}>
           <Switch value={askAgain} set={setAskAgain} />
