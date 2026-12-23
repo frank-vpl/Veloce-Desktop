@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**适用于 Windows、Linux 和 macOS 的快速现代 VPN 客户端，由 sing-box (Hiddify) 与 Aether 核心驱动。**
+**适用于 Windows、Linux 和 macOS 的快速现代 VPN 客户端，由 sing-box (Hiddify) 、Aether (WARP) 与 Psiphon 核心驱动。**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)

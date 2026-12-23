@@ -6,7 +6,7 @@
 
 # ولوچه برای دسکتاپ
 
-**کلاینت سریع و مدرن VPN برای ویندوز، لینوکس و macOS، با هسته‌های sing-box (Hiddify)، Aether و Psiphon.**
+**کلاینت سریع و مدرن VPN برای ویندوز، لینوکس و macOS، با هسته‌های sing-box (Hiddify)، Aether (WARP) و Psiphon.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
