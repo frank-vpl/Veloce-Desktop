@@ -20,10 +20,15 @@ interface tests, Rust format check and Rust tests on every build, and the smoke 
 - Import a subscription, share links, a QR image and files of every format
   (WireGuard `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64, SIP008),
   including a file whose extension lies about its contents
+- On Profiles, the button reads only **New subscription**; **Local** opens
+  the local-subscription creation flow and **External link** opens Add
+  profile preset to the URL type, in every interface language
 - Create a local subscription, add configs into it one by one and as a list,
   and add a local config choosing it (or a new one) as the destination
 - Add WireGuard, OpenConnect, OpenVPN and IKEv2 profiles with the manual
-  forms; connect, cancel while connecting, disconnect; run their delay test
+  forms; connect, cancel while connecting, disconnect; run the delay test
+  for WireGuard/OpenConnect/OpenVPN, and check IKEv2 has no Test button
+  in any delay mode and Test all skips it
 - Edit a VLESS and a WireGuard server with the pencil; check the selection,
   favorite and group survive, and the new settings connect
 - Run URL, TCP and ICMP tests, single and all; stop a batch mid-run

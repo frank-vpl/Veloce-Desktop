@@ -4,6 +4,27 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-23
+
+### Changed
+
+- The Profiles (sources) page button is now only **New
+  subscription**. Tapping it offers two choices: **Local**, which
+  opens the existing local-subscription creation flow, and
+  **External link**, which opens the Add profile dialog preset to
+  the URL type. The Servers and Overview pages keep **Add
+  profile**. New strings are translated in fa/ar/zh/ru/de/tr.
+
+### Removed
+
+- IKEv2 delay testing is gone entirely, in every delay mode (URL,
+  TCP and ICMP): IKEv2 is an endpoint in the sing-box (Hiddify)
+  core, not a urltest outbound, and its ping/test did not work, so
+  an IKEv2 server row no longer shows a Test button, **Test all**
+  skips IKEv2 rows, and the backend probe refuses IKEv2 (including
+  a Psiphon profile chained with an IKEv2 server). OpenConnect and
+  OpenVPN keep their URL delay test.
+
 ## [0.3.1] - 2026-12-23
 
 ### Added

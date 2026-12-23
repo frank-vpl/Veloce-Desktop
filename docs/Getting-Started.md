@@ -23,7 +23,8 @@ Veloce data, not OS-managed WebView caches.
    detected from the contents), create a local subscription, or add a WireGuard/OpenConnect/
    OpenVPN/IKEv2 profile manually in the VPN tab. See [Profiles](Profiles.md).
 2. Select a server. Optionally run a delay test from **Servers** — URL test (default, real request
-   through the server), TCP or ICMP; the type is selectable in **Settings**.
+   through the server), TCP or ICMP; the type is selectable in **Settings**. IKEv2 has no delay
+   test in any mode: its row has no Test button and Test all skips it.
 3. Choose the mode **before** connecting:
    - **System Proxy** (default) — sets WinINET (Windows), GNOME-compatible GSettings (Linux) or the
      active macOS network service. Programs that ignore system proxy settings are not covered.

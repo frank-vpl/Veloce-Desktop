@@ -254,8 +254,21 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
         .or_else(|| raw["peers"][0]["port"].as_u64())
         .unwrap_or(0);
     let ms = |t: Instant| t.elapsed().as_millis().max(1) as u64;
-    // Aether has no fixed server to ping, and OpenConnect/OpenVPN/
-    // IKEv2 (like SSTP/MASQUE) speak UDP or TLS handshakes a plain
+    // IKEv2 is an endpoint in the sing-box (Hiddify) core, not a
+    // urltest outbound, and its delay test does not work in any
+    // mode (URL, TCP or ICMP), so no delay test is offered for it
+    // at all; the frontend hides the Test button and Test all
+    // skips IKEv2 rows, and this guard keeps the probe honest for
+    // any other caller, including a Psiphon profile chained with
+    // an IKEv2 server.
+    if raw["type"] == "ikev2-client"
+        || raw["psiphon"]["server"]["type"] == "ikev2-client"
+        || raw["psiphon"]["vless"]["type"] == "ikev2-client"
+    {
+        return Err("Delay test is not supported for IKEv2".into());
+    }
+    // Aether has no fixed server to ping, and OpenConnect/OpenVPN
+    // (like SSTP/MASQUE) speak UDP or TLS handshakes a plain
     // TCP/ICMP ping cannot measure: their delay test is always a
     // real URL request through the tunnel, whatever test type is
     // selected in Settings.
@@ -263,9 +276,7 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
         || aether::is_psiphon(&req.node)
         || matches!(
             raw["type"].as_str(),
-            Some(
-                "openconnect" | "openvpn-client" | "ikev2-client" | "sstp-client" | "masque-client"
-            )
+            Some("openconnect" | "openvpn-client" | "sstp-client" | "masque-client")
         ) {
         "url"
     } else {

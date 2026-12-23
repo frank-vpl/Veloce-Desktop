@@ -80,6 +80,14 @@ const pages = [
   "Settings",
 ];
 const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
+// IKEv2 is an endpoint in the sing-box (Hiddify) core, not a
+// urltest outbound, and its delay test does not work in any mode
+// (URL, TCP or ICMP): IKEv2 rows offer no Test button and Test all
+// skips them, including a Psiphon profile chained with IKEv2.
+const delayTestable = (n: Server) =>
+  n.raw.type !== "ikev2-client" &&
+  n.raw.psiphon?.server?.type !== "ikev2-client" &&
+  n.raw.psiphon?.vless?.type !== "ikev2-client";
 const blank = (): Store => ({
   sources: [],
   settings: {
@@ -108,6 +116,7 @@ function App() {
     [editNode, pickNode] = useState<Server>(),
     [target, pickTarget] = useState<Source>(),
     [link, fill] = useState(""),
+    [preset, pickPreset] = useState(""),
     // A connect paused at its start because the OpenVPN profile
     // (or a Psiphon profile's embedded server) still needs its
     // auth-user-pass username/password.
@@ -240,11 +249,18 @@ function App() {
     scope(id);
     document.querySelector("main")?.scrollTo(0, 0);
   }
-  function open(src?: Source, url = "", node?: Server, into?: Source) {
+  function open(
+    src?: Source,
+    url = "",
+    node?: Server,
+    into?: Source,
+    presetType = "",
+  ) {
     pick(src);
     pickNode(node);
     pickTarget(into);
     fill(url);
+    pickPreset(presetType);
     dialog("import");
   }
   const cancel = () => {
@@ -256,9 +272,10 @@ function App() {
   };
   async function test(nodes: Server[]) {
     if (testing) return cancel();
+    const queue = nodes.filter(delayTestable).slice();
+    if (!queue.length) return;
     const id = ++seq.current;
     testingNow(true);
-    const queue = nodes.slice();
     const run = async () => {
       while (queue.length && seq.current === id) {
         const n = queue.shift()!;
@@ -417,7 +434,7 @@ function App() {
       const result = preview
         ? ({
             data: fixture(),
-            version: "0.3.1",
+            version: "0.3.2",
             platform: "Desktop",
             arch: "x64",
             core: true,
@@ -627,6 +644,14 @@ function App() {
       {t("Add profile")}
     </button>
   );
+  // The Profiles (sources) page button is only "New subscription":
+  // tapping it offers Local or External link (see the dialog below).
+  const newSubscription = (
+    <button className="primary" onClick={() => dialog("new-subscription")}>
+      <Plus size={18} />
+      {t("New subscription")}
+    </button>
+  );
   function row(n: Server) {
     const fav = d.stars.includes(n.id),
       sel = d.selected === n.id,
@@ -651,29 +676,39 @@ function App() {
         <small className="type" dir="ltr">
           {protocol(n.raw.type)}
         </small>
-        <button
-          className={
-            "latency " +
-            (!delay ? "" : delay < 0 ? "red" : delay > 100 ? "yellow" : "green")
-          }
-          disabled={busy || testing}
-          onClick={() => test([n])}
-          title={t("Test")}
-          dir="ltr"
-        >
-          {delay === 0 ? (
-            <LoaderCircle size={15} className="spin" />
-          ) : (
-            <Signal size={16} strokeWidth={2.6} />
-          )}{" "}
-          {delay === 0
-            ? ""
-            : delay > 0
-              ? delay + " ms"
-              : delay < 0
-                ? t("Test failed")
-                : t("Test")}
-        </button>
+        {delayTestable(n) ? (
+          <button
+            className={
+              "latency " +
+              (!delay
+                ? ""
+                : delay < 0
+                  ? "red"
+                  : delay > 100
+                    ? "yellow"
+                    : "green")
+            }
+            disabled={busy || testing}
+            onClick={() => test([n])}
+            title={t("Test")}
+            dir="ltr"
+          >
+            {delay === 0 ? (
+              <LoaderCircle size={15} className="spin" />
+            ) : (
+              <Signal size={16} strokeWidth={2.6} />
+            )}{" "}
+            {delay === 0
+              ? ""
+              : delay > 0
+                ? delay + " ms"
+                : delay < 0
+                  ? t("Test failed")
+                  : t("Test")}
+          </button>
+        ) : (
+          <span aria-hidden="true" />
+        )}
         <button
           title={t(n.raw.type === "aether" ? "Edit Aether settings" : "Edit")}
           aria-label={t(
@@ -708,7 +743,7 @@ function App() {
       </div>
     );
   }
-  function empty() {
+  function empty(sources = false) {
     return (
       <div className="empty">
         <Inbox />
@@ -720,7 +755,7 @@ function App() {
               : "Add a subscription or a configuration file from your provider.",
           )}
         </span>
-        {!list.length && add}
+        {!list.length && (sources ? newSubscription : add)}
       </div>
     );
   }
@@ -797,8 +832,10 @@ function App() {
             <h1>{t(pages[page])}</h1>
             {page === 0 ? (
               mode
-            ) : page === 1 || page === 2 ? (
+            ) : page === 1 ? (
               add
+            ) : page === 2 ? (
+              newSubscription
             ) : page === 4 ? (
               <button className="subtle" onClick={() => log([])}>
                 {t("Clear")}
@@ -967,7 +1004,7 @@ function App() {
                 </button>
                 <button
                   className="subtle"
-                  disabled={(!visible.length && !testing) || busy}
+                  disabled={busy || (!testing && !visible.some(delayTestable))}
                   onClick={() => test(visible)}
                 >
                   <Activity size={17} />
@@ -1060,7 +1097,9 @@ function App() {
                   </button>
                 </section>
               ))}
-              {!list.length && <section className="panel">{empty()}</section>}
+              {!list.length && (
+                <section className="panel">{empty(true)}</section>
+              )}
             </>
           )}
           {(page === 3 || page === 5) && (
@@ -1152,6 +1191,7 @@ function App() {
           )}
           target={target}
           link={link}
+          preset={preset}
           close={() => dialog("")}
           onDelete={
             source
@@ -1215,6 +1255,43 @@ function App() {
             record(t("Profile added") + " · " + x.name);
           }}
         />
+      )}
+      {modal === "new-subscription" && (
+        <Modal t={t} close={() => dialog("")} title="New subscription">
+          <div className="body">
+            <button
+              className="subtle choice"
+              onClick={() => open(undefined, "", undefined, undefined, "local")}
+            >
+              <Layers3 size={18} />
+              <span>
+                {t("Local")}
+                <small>
+                  {t(
+                    "A local subscription is a named group with no URL. Add configs into it one by one or as a list; it is never refreshed from the network.",
+                  )}
+                </small>
+              </span>
+            </button>
+            <button
+              className="subtle choice"
+              onClick={() => open(undefined, "", undefined, undefined, "url")}
+            >
+              <Globe size={18} />
+              <span>
+                {t("External link")}
+                <small>
+                  {t(
+                    "Add a subscription from an external link; it can be refreshed from the network.",
+                  )}
+                </small>
+              </span>
+            </button>
+          </div>
+          <footer>
+            <button onClick={() => dialog("")}>{t("Cancel")}</button>
+          </footer>
+        </Modal>
       )}
       {modal === "share" && source && (
         <Share t={t} source={source} close={() => dialog("")} note={note} />

@@ -4,7 +4,11 @@
 
 Press `Ctrl/Cmd+N` to open the import dialog. It starts with no type
 chosen: pick one from the **Profile type** select box first, then the
-form for that type appears. Veloce Desktop accepts:
+form for that type appears. On the **Profiles** (sources) page the
+button is only **New subscription**: tapping it offers **Local** (the
+local-subscription creation flow below) or **External link**, which
+opens the same Add profile dialog preset to the URL type. Veloce
+Desktop accepts:
 
 - **Subscription URL** — fetched and parsed; changing the URL keeps saved servers until refresh
 - **Share links** — pasted links for the supported protocols
@@ -36,7 +40,8 @@ read — use inline blocks. Import limits: 4 MiB per file/feed, 3,000 servers to
 ## Local subscriptions
 
 A local subscription is a named group with no URL, for configs you add
-yourself. Create one with Add profile → Local (it can start empty), then add
+yourself. Create one with Profiles → **New subscription** → **Local**
+(or Add profile → Local; it can start empty), then add
 configs into it one by one or as a list with the **+** button on its row in
 Profiles, or by choosing it as the destination in the import dialog when
 adding a local config (Text, File, VPN, Aether or Manual). If none exists
@@ -79,8 +84,12 @@ on the physical interface like any endpoint. Add profile → VPN offers:
 Credentials and certificates live in the encrypted profile vault with the
 rest of the profile and are never logged. Connecting, cancelling (tap the
 power button again), disconnecting and status work like every other
-profile; delay tests for OpenConnect/OpenVPN/IKEv2 always run the URL test
-through the tunnel, since TCP/ICMP cannot measure them.
+profile; delay tests for OpenConnect/OpenVPN always run the URL test
+through the tunnel, since TCP/ICMP cannot measure them. IKEv2 has no
+delay test in any mode — it is an endpoint in the core, not a urltest
+outbound, and testing it does not work — so its server row has no Test
+button, **Test all** skips it, and the probe refuses it (including a
+Psiphon profile chained with an IKEv2 server).
 
 ## Editing servers
 

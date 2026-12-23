@@ -975,6 +975,7 @@ export function Import({
   servers = [],
   target,
   link,
+  preset,
   t,
   close,
   submit,
@@ -991,6 +992,10 @@ export function Import({
   // Preselected local subscription (the + on its Profiles row).
   target?: Source;
   link?: string;
+  // Preselected Profile type for a new profile (the New
+  // subscription choices on the Profiles page: "local" for a local
+  // subscription, "url" for an external subscription link).
+  preset?: string;
   t: T;
   close: () => void;
   submit: (value: Source, append?: boolean) => void;
@@ -1034,7 +1039,7 @@ export function Import({
               : "text"
             : link
               ? "url"
-              : "",
+              : preset || "",
   );
   const [name, setName] = useState(
     editingNode ? editingNode.name : source?.name || "",

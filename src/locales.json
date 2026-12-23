@@ -591,7 +591,11 @@
   "Delete this config?": "این کانفیگ حذف شود؟",
   "This removes this config from this device. This cannot be undone.": "این کانفیگ از این دستگاه حذف می‌شود و قابل بازگشت نیست.",
   "Keep config": "نگه داشتن کانفیگ",
-  "Config deleted": "کانفیگ حذف شد"
+  "Config deleted": "کانفیگ حذف شد",
+  "New subscription": "اشتراک جدید",
+  "External link": "لینک خارجی",
+  "Add a subscription from an external link; it can be refreshed from the network.": "اشتراک را از یک لینک خارجی اضافه کن؛ از شبکه به‌روز می‌شود.",
+  "Delay test is not supported for IKEv2": "تست تأخیر برای IKEv2 پشتیبانی نمی‌شود"
  },
  "ar": {
   "Iran": "إيران",
@@ -1185,7 +1189,11 @@
   "Delete this config?": "حذف هذا الإعداد؟",
   "This removes this config from this device. This cannot be undone.": "سيُحذف هذا الإعداد من هذا الجهاز ولا يمكن التراجع.",
   "Keep config": "الاحتفاظ بالإعداد",
-  "Config deleted": "حُذف الإعداد"
+  "Config deleted": "حُذف الإعداد",
+  "New subscription": "اشتراك جديد",
+  "External link": "رابط خارجي",
+  "Add a subscription from an external link; it can be refreshed from the network.": "أضف اشتراكًا من رابط خارجي؛ يمكن تحديثه من الشبكة.",
+  "Delay test is not supported for IKEv2": "اختبار التأخير غير مدعوم لـ IKEv2"
  },
  "zh": {
   "Iran": "伊朗",
@@ -1779,7 +1787,11 @@
   "Delete this config?": "删除此配置？",
   "This removes this config from this device. This cannot be undone.": "此配置将从本设备删除，且无法撤销。",
   "Keep config": "保留配置",
-  "Config deleted": "配置已删除"
+  "Config deleted": "配置已删除",
+  "New subscription": "新建订阅",
+  "External link": "外部链接",
+  "Add a subscription from an external link; it can be refreshed from the network.": "通过外部链接添加订阅；可从网络刷新。",
+  "Delay test is not supported for IKEv2": "IKEv2 不支持延迟测试"
  },
  "ru": {
   "Iran": "Иран",
@@ -2373,7 +2385,11 @@
   "Delete this config?": "Удалить эту конфигурацию?",
   "This removes this config from this device. This cannot be undone.": "Конфигурация будет удалена с этого устройства. Отменить нельзя.",
   "Keep config": "Оставить конфигурацию",
-  "Config deleted": "Конфигурация удалена"
+  "Config deleted": "Конфигурация удалена",
+  "New subscription": "Новая подписка",
+  "External link": "Внешняя ссылка",
+  "Add a subscription from an external link; it can be refreshed from the network.": "Добавьте подписку по внешней ссылке; её можно обновлять из сети.",
+  "Delay test is not supported for IKEv2": "Тест задержки для IKEv2 не поддерживается"
  },
  "de": {
   "Iran": "Iran",
@@ -2967,7 +2983,11 @@
   "Delete this config?": "Diese Konfiguration löschen?",
   "This removes this config from this device. This cannot be undone.": "Diese Konfiguration wird von diesem Gerät entfernt. Das kann nicht rückgängig gemacht werden.",
   "Keep config": "Konfiguration behalten",
-  "Config deleted": "Konfiguration gelöscht"
+  "Config deleted": "Konfiguration gelöscht",
+  "New subscription": "Neues Abonnement",
+  "External link": "Externer Link",
+  "Add a subscription from an external link; it can be refreshed from the network.": "Abonnement über einen externen Link hinzufügen; es kann aus dem Netz aktualisiert werden.",
+  "Delay test is not supported for IKEv2": "Verzögerungstest wird für IKEv2 nicht unterstützt"
  },
  "tr": {
   "Iran": "İran",
@@ -3561,6 +3581,10 @@
   "Delete this config?": "Bu yapılandırma silinsin mi?",
   "This removes this config from this device. This cannot be undone.": "Bu yapılandırma bu cihazdan kaldırılır. Geri alınamaz.",
   "Keep config": "Yapılandırmayı koru",
-  "Config deleted": "Yapılandırma silindi"
+  "Config deleted": "Yapılandırma silindi",
+  "New subscription": "Yeni abonelik",
+  "External link": "Harici bağlantı",
+  "Add a subscription from an external link; it can be refreshed from the network.": "Harici bir bağlantıdan abonelik ekleyin; ağdan güncellenebilir.",
+  "Delay test is not supported for IKEv2": "IKEv2 için gecikme testi desteklenmiyor"
  }
 }
