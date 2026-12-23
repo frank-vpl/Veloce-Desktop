@@ -733,7 +733,7 @@ function App() {
               <Machine size={17} />
             </span>
             <span>
-              Hiddify + Aether
+              sing-box (Hiddify) + Aether
               <small dir="ltr">
                 <i className={info.core && info.aether ? "lit" : ""} />
                 v6.1.1 · v{info.aetherVersion || "2.5.0"}

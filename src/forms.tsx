@@ -1342,7 +1342,7 @@ export function Settings({
                       {info.platform} · {info.arch}
                     </span>
                   </Label>
-                  <Label title="Hiddify Core 6.1.1">
+                  <Label title="sing-box (Hiddify) Core 6.1.1">
                     <span>
                       {info.core ? <Check size={16} /> : t("Missing core")}
                     </span>

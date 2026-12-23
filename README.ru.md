@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**Быстрый современный VPN-клиент для Windows, Linux и macOS на ядрах Hiddify и Aether.**
+**Быстрый современный VPN-клиент для Windows, Linux и macOS на ядрах sing-box (Hiddify) и Aether.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -25,16 +25,16 @@
 
 Veloce Desktop — настольный спутник [Veloce для Android](https://github.com/frank-vpl/Veloce).
 Собран на **Tauri 2 + Rust** с интерфейсом **React 19 + TypeScript** и запускает
-[ядро Hiddify](https://github.com/hiddify/hiddify-core) **v6.1.1** в отдельном рабочем процессе
+[ядро sing-box (Hiddify)](https://github.com/hiddify/hiddify-core) **v6.1.1** в отдельном рабочем процессе
 и встроенное [ядро Aether](https://github.com/CluvexStudio/Aether) **v2.5.0** для профилей
-Cloudflare WARP. Отдельная установка Hiddify или Aether не нужна: оба ядра входят в пакеты.
+Cloudflare WARP. Отдельная установка sing-box (Hiddify) или Aether не нужна: оба ядра входят в пакеты.
 
 > **Статус:** версия **0.2.3** опубликована в GitHub Releases. Сборки Windows не подписаны,
 > сборки macOS подписаны ad-hoc и не нотаризованы.
 
 ## Возможности
 
-- **Встроенные ядра Hiddify v6.1.1 и Aether v2.5.0** — скачиваются при сборке и проверяются по SHA-256
+- **Встроенные ядра sing-box (Hiddify) v6.1.1 и Aether v2.5.0** — скачиваются при сборке и проверяются по SHA-256
 - **Профили Aether WARP** — Добавить профиль → Aether: подключение к Cloudflare WARP без сервера и файла конфигурации; ядро Aether регистрирует бесплатную личность и ищет шлюз (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), редактирование кнопкой-карандашом
 - **Подписки и импорт** — URL подписки, ссылки, локальный текстовый файл, QR-изображение, sing-box JSON; `Ctrl/Cmd+N`
 - **Ручное добавление серверов** — полная форма: 15 типов outbound и 7 типов endpoint
@@ -55,7 +55,7 @@ Cloudflare WARP. Отдельная установка Hiddify или Aether н�
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | Транспорты | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Безопасность | TLS · REALITY · отпечаток uTLS |
-| Встроенные ядра | Hiddify v6.1.1 (прокси) · Aether v2.5.0 (Cloudflare WARP) |
+| Встроенные ядра | sing-box (Hiddify) v6.1.1 (прокси) · Aether v2.5.0 (Cloudflare WARP) |
 
 ## Скачать
 
@@ -91,5 +91,5 @@ npm run tauri dev
 
 ## Лицензия
 
-GPL-3.0-only — см. [LICENSE](LICENSE). Лицензии сторонних компонентов, включая ядра Hiddify и Aether, —
+GPL-3.0-only — см. [LICENSE](LICENSE). Лицензии сторонних компонентов, включая ядра sing-box (Hiddify) и Aether, —
 в [licenses/README.md](licenses/README.md).

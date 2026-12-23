@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The core is now named **sing-box (Hiddify) Core** in the READMEs and the About section.
+
 All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).

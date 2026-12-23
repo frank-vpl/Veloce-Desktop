@@ -6,7 +6,7 @@
 
 # ولوچه برای دسکتاپ
 
-**کلاینت سریع و مدرن VPN برای ویندوز، لینوکس و macOS، با هسته‌های Hiddify و Aether.**
+**کلاینت سریع و مدرن VPN برای ویندوز، لینوکس و macOS، با هسته‌های sing-box (Hiddify) و Aether.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -24,17 +24,17 @@
 ## معرفی
 
 ولوچهٔ دسکتاپ همراهِ [ولوچهٔ اندروید](https://github.com/frank-vpl/Veloce) است؛ با **Tauri 2 و Rust**
-و رابط **React 19 و TypeScript** ساخته شده و هستهٔ [Hiddify](https://github.com/hiddify/hiddify-core)
+و رابط **React 19 و TypeScript** ساخته شده و هستهٔ [sing-box (Hiddify)](https://github.com/hiddify/hiddify-core)
 نسخهٔ **۶٫۱٫۱** را در فرایندی جدا و هستهٔ [Aether](https://github.com/CluvexStudio/Aether)
 نسخهٔ **۲٫۵٫۰** را برای پروفایل‌های Cloudflare WARP اجرا می‌کند. نیازی به نصب جداگانهٔ
-Hiddify یا Aether نیست و بسته‌های نهایی هر دو هسته را دارند.
+sing-box (Hiddify) یا Aether نیست و بسته‌های نهایی هر دو هسته را دارند.
 
 > **وضعیت:** نسخهٔ **۰٫۲٫۳** در GitHub Releases منتشر شده است. خروجی ویندوز بدون امضاست و خروجی macOS امضای ad-hoc دارد و
 > notarize نشده است.
 
 ## امکانات
 
-- **هسته‌های داخلی Hiddify ۶٫۱٫۱ و Aether ۲٫۵٫۰** — هنگام ساخت دریافت و با SHA-256 بررسی می‌شوند
+- **هسته‌های داخلی sing-box (Hiddify) ۶٫۱٫۱ و Aether ۲٫۵٫۰** — هنگام ساخت دریافت و با SHA-256 بررسی می‌شوند
 - **پروفایل Aether WARP** — افزودن پروفایل ← Aether: اتصال به Cloudflare WARP بدون سرور یا فایل کانفیگ؛ هستهٔ Aether هویت رایگان ثبت می‌کند و گیت‌وی پیدا می‌کند (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE)، با دکمهٔ مداد قابل ویرایش
 - **اشتراک و ورود کانفیگ** — آدرس اشتراک، لینک، فایل متنی، تصویر QR و JSON سینگ‌باکس؛ `Ctrl/Cmd+N`
 - **افزودن دستی سرور** — فرم کامل ۱۵ نوع outbound و ۷ نوع endpoint
@@ -55,7 +55,7 @@ Hiddify یا Aether نیست و بسته‌های نهایی هر دو هسته 
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | ترنسپورت | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | امنیت | TLS · REALITY · اثر انگشت uTLS |
-| هسته‌های داخلی | Hiddify ۶٫۱٫۱ (پروکسی) · Aether ۲٫۵٫۰ (Cloudflare WARP) |
+| هسته‌های داخلی | sing-box (Hiddify) ۶٫۱٫۱ (پروکسی) · Aether ۲٫۵٫۰ (Cloudflare WARP) |
 
 ## دانلود
 
@@ -91,5 +91,5 @@ npm run tauri dev
 
 ## مجوز
 
-GPL-3.0-only — فایل [LICENSE](LICENSE). مجوز اجزای شخص ثالث، از جمله هسته‌های Hiddify و Aether، در
+GPL-3.0-only — فایل [LICENSE](LICENSE). مجوز اجزای شخص ثالث، از جمله هسته‌های sing-box (Hiddify) و Aether، در
 [licenses/README.md](licenses/README.md) آمده است.
