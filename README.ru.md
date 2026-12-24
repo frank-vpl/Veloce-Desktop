@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**Быстрый современный VPN-клиент для Windows, Linux и macOS на ядрах sing-box (Hiddify), Aether (WARP), Psiphon и Tor.**
+**Быстрый современный VPN-клиент для Windows, Linux и macOS на ядрах Hiddify (x-ray, sing-box), Aether (WARP), Psiphon и Tor.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -25,7 +25,7 @@
 
 Veloce Desktop — настольный спутник [Veloce для Android](https://github.com/frank-vpl/Veloce).
 Собран на **Tauri 2 + Rust** с интерфейсом **React 19 + TypeScript** и запускает
-[ядро sing-box (Hiddify)](https://github.com/hiddify/hiddify-core) **v6.2.1** в отдельном рабочем процессе
+[ядро Hiddify (x-ray, sing-box)](https://github.com/hiddify/hiddify-core) **v6.2.1** в отдельном рабочем процессе
 и встроенное [ядро Aether](https://github.com/CluvexStudio/Aether) **v2.5.0** для профилей
 Cloudflare WARP, ядро Psiphon и встроенное ядро Tor **0.4.9.18** (официальный демон Tor,
 expert bundle) для профилей Tor. Отдельная установка ядер не нужна: все ядра входят в пакеты.
@@ -35,13 +35,13 @@ expert bundle) для профилей Tor. Отдельная установк�
 
 ## Возможности
 
-- **Встроенные ядра sing-box (Hiddify) v6.2.1 и Aether v2.5.0** — скачиваются при сборке и проверяются по SHA-256
+- **Встроенные ядра Hiddify (x-ray, sing-box) v6.2.1 и Aether v2.5.0** — скачиваются при сборке и проверяются по SHA-256
 - **Профили Aether WARP** — Добавить профиль → Aether: подключение к Cloudflare WARP без сервера и файла конфигурации; ядро Aether регистрирует бесплатную личность и ищет шлюз (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), редактирование кнопкой-карандашом
 - **Бесплатный Psiphon + цепочки** — официальное [туннельное ядро Psiphon](https://github.com/psiphon-labs/psiphon-tunnel-core) (GPL-3.0) работает внутри встроенного ядра Aether; цепочка выбирается только в профиле Psiphon (Добавить профиль → Psiphon или его карандаш) — любая конфигурация (все протоколы) или Aether за Psiphon или перед ним, либо только Psiphon, для сетей, где одна сторона заблокирована, с выбором региона выхода; при подключении о Psiphon не спрашивают
 - **Подписки и импорт** — URL подписки, ссылки, QR-изображение и импорт файла, который определяет WireGuard `.conf`, OpenVPN `.ovpn`, ссылки `.txt`, JSON sing-box, Clash YAML, Base64 и SIP008 по содержимому, независимо от расширения; `Ctrl/Cmd+N`
 - **Локальные подписки** — на странице профилей (источников) кнопка только **Новая подписка**: **Локальный** создаёт именованную группу без URL (добавляйте конфигурации по одной или списком и выбирайте группу при добавлении локальной конфигурации), а **Внешняя ссылка** открывает добавление профиля с предустановленным типом URL
-- **VPN-протоколы** — WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, пользовательский MASQUE sing-box (CONNECT-IP, не Aether WARP) и Tailscale работают внутри ядра sing-box (Hiddify) (Добавить профиль → VPN), с ручными формами, редактированием карандашом и удалением с подтверждением, а также импортом `.ovpn` — файл с `auth-user-pass` без учётных данных импортируется как есть, а Veloce спрашивает имя пользователя и пароль при подключении (позже меняются карандашом); без дополнительного бинарника. Состоянием Tailscale управляет приложение
-- **Профили Tor** — Добавить профиль → Tor: только Tor, Tor → сервер, сервер → Tor или Aether (WARP) → Tor, с выбором страны выхода и строками мостов (обычные, obfs4, snowflake, meek_lite и webtunnel через встроенный транспорт lyrebird), редактирование карандашом. Официальный демон Tor (expert bundle, Tor 0.4.9.18) входит в поставку и управляется исходящим tor ядра sing-box (Hiddify); Aether после Tor не предлагается, при подключении о цепочке не спрашивают. Мосты необязательны: если Tor фильтруется в вашей сети, бесплатные строки мостов можно получить у Telegram-бота проекта Tor [@GetBridgesBot](https://t.me/GetBridgesBot) (или кнопка **Открыть @GetBridgesBot в Telegram** в форме Tor) и вставить в профиль Tor или получить автоматически в профиле Tor с bridges.torproject.org (BridgeDB): выберите обычный мост, obfs4 или WebTunnel, включите или выключите IPv6 и нажмите **Получить мосты** — полученные строки проверяются, очищаются от дублей и добавляются в профиль. BridgeDB иногда просит капчу, и Veloce никогда её не обходит: тогда нажмите **Открыть BridgeDB**, решите капчу там, скопируйте строки и используйте **Вставить мосты из буфера обмена** (snowflake/meek_lite остаются ручной вставкой)
+- **VPN-протоколы** — WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, пользовательский MASQUE sing-box (CONNECT-IP, не Aether WARP) и Tailscale работают внутри ядра Hiddify (x-ray, sing-box) (Добавить профиль → VPN), с ручными формами, редактированием карандашом и удалением с подтверждением, а также импортом `.ovpn` — файл с `auth-user-pass` без учётных данных импортируется как есть, а Veloce спрашивает имя пользователя и пароль при подключении (позже меняются карандашом); без дополнительного бинарника. Состоянием Tailscale управляет приложение
+- **Профили Tor** — Добавить профиль → Tor: только Tor, Tor → сервер, сервер → Tor или Aether (WARP) → Tor, с выбором страны выхода и строками мостов (обычные, obfs4, snowflake, meek_lite и webtunnel через встроенный транспорт lyrebird), редактирование карандашом. Официальный демон Tor (expert bundle, Tor 0.4.9.18) входит в поставку и управляется исходящим tor ядра Hiddify (x-ray, sing-box); Aether после Tor не предлагается, при подключении о цепочке не спрашивают. Мосты необязательны: если Tor фильтруется в вашей сети, бесплатные строки мостов можно получить у Telegram-бота проекта Tor [@GetBridgesBot](https://t.me/GetBridgesBot) (или кнопка **Открыть @GetBridgesBot в Telegram** в форме Tor) и вставить в профиль Tor или получить автоматически в профиле Tor с bridges.torproject.org (BridgeDB): выберите обычный мост, obfs4 или WebTunnel, включите или выключите IPv6 и нажмите **Получить мосты** — полученные строки проверяются, очищаются от дублей и добавляются в профиль. BridgeDB иногда просит капчу, и Veloce никогда её не обходит: тогда нажмите **Открыть BridgeDB**, решите капчу там, скопируйте строки и используйте **Вставить мосты из буфера обмена** (snowflake/meek_lite остаются ручной вставкой)
 - **Ручное добавление и редактирование** — полная форма: 27 типов outbound и 8 типов endpoint, включая отдельную форму WireGuard; у каждой строки сервера есть карандаш, редактирующий любой протокол (VLESS, WireGuard, …) на месте с сохранением выбора, избранного и группы, и там же можно удалить эту конфигурацию после подтверждения
 - **Три теста задержки** — URL-тест (по умолчанию), TCP и ICMP, выбор в настройках; у WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale и Tor нет теста задержки ни в одном режиме (нет кнопки теста в их строках, а «Тест всех» их пропускает)
 - **Режимы службы VPN / Системный прокси / Proxy** — VPN (TUN, по умолчанию) направляет весь трафик и требует прав администратора; Системный прокси задаёт прокси ОС; Proxy только обслуживает локальный SOCKS5/HTTP-вход на пользовательском сохраняемом порту (по умолчанию 10808). Настройки сбрасываются к значениям по умолчанию с подтверждением, без удаления серверов и профилей
@@ -63,9 +63,9 @@ expert bundle) для профилей Tor. Отдельная установк�
 | Psiphon | Psiphon (free, exit-country select, proxy chaining) |
 | Tor | Tor (bundled daemon, exit country, obfs4/snowflake/webtunnel bridges, server/Aether chaining) |
 | Транспорты | Raw (TCP) · WebSocket · HTTP · HTTPUpgrade · gRPC (custom path) · QUIC · XHTTP (Xray) · mKCP · XDrive · FinalMask · Multiplex (smux/yamux/h2mux/RMUX) · Shadowsocks obfs-local |
-| Xray | XHTTP, FinalMask, mKCP, Raw, XDrive, пользовательские пути gRPC и шифрование VLESS для Xray-совместимых серверов через ядро sing-box (Hiddify) |
+| Xray | XHTTP, FinalMask, mKCP, Raw, XDrive, пользовательские пути gRPC и шифрование VLESS для Xray-совместимых серверов через ядро Hiddify (x-ray, sing-box) |
 | Безопасность | TLS · REALITY · отпечаток uTLS |
-| Встроенные ядра | sing-box (Hiddify) v6.2.1 (прокси) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 |
+| Встроенные ядра | Hiddify (x-ray, sing-box) v6.2.1 (прокси) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 |
 
 ## Скачать
 
@@ -101,5 +101,5 @@ npm run tauri dev
 
 ## Лицензия
 
-GPL-3.0-only — см. [LICENSE](LICENSE). Лицензии сторонних компонентов, включая ядра sing-box (Hiddify) и Aether, —
+GPL-3.0-only — см. [LICENSE](LICENSE). Лицензии сторонних компонентов, включая ядра Hiddify (x-ray, sing-box) и Aether, —
 в [licenses/README.md](licenses/README.md).

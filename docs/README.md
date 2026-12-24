@@ -13,7 +13,7 @@
 ---
 
 This folder contains the full documentation for Veloce Desktop, the Windows / Linux / macOS
-VPN client powered by the embedded sing-box (Hiddify) and Aether cores. Start with
+VPN client powered by the embedded Hiddify (x-ray, sing-box) and Aether cores. Start with
 [Getting Started](Getting-Started.md) if you just installed the app.
 
 ## User guides
@@ -39,5 +39,5 @@ VPN client powered by the embedded sing-box (Hiddify) and Aether cores. Start wi
 
 - [Privacy Policy](../PRIVACY.md) — what stays on your device
 - [Security Policy](../SECURITY.md) — reporting vulnerabilities privately
-- [Third-party licenses](../licenses/README.md) — sing-box (Hiddify) and Aether cores, fonts and friends
+- [Third-party licenses](../licenses/README.md) — Hiddify (x-ray, sing-box) and Aether cores, fonts and friends
 - Support on Telegram: [@h3dev](https://t.me/h3dev)

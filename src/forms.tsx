@@ -1918,7 +1918,7 @@ export function Import({
               <>
                 <p>
                   {t(
-                    "WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale run inside the sing-box (Hiddify) core. Fill the form, or import an OpenVPN .ovpn file below.",
+                    "WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale run inside the Hiddify (x-ray, sing-box) core. Fill the form, or import an OpenVPN .ovpn file below.",
                   )}
                 </p>
                 <Manual
@@ -3034,7 +3034,7 @@ export function Settings({
                       {info.platform} · {info.arch}
                     </span>
                   </Label>
-                  <Label title="sing-box (Hiddify) Core 6.2.1">
+                  <Label title="Hiddify (x-ray, sing-box) Core 6.2.1">
                     <span>
                       {info.core ? <Check size={16} /> : t("Missing core")}
                     </span>
@@ -3060,7 +3060,7 @@ export function Settings({
                   <Label
                     title="Tor Core 0.4.9.18"
                     desc={t(
-                      "Bundled Tor daemon (expert bundle) driven by the sing-box (Hiddify) core, with lyrebird for obfs4/snowflake/webtunnel bridges. Aether after Tor is not offered.",
+                      "Bundled Tor daemon (expert bundle) driven by the Hiddify (x-ray, sing-box) core, with lyrebird for obfs4/snowflake/webtunnel bridges. Aether after Tor is not offered.",
                     )}
                   >
                     <span>
@@ -3070,7 +3070,7 @@ export function Settings({
                   <Label
                     title="Xray"
                     desc={t(
-                      "XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS encryption for Xray-compatible servers, through the sing-box (Hiddify) core",
+                      "XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS encryption for Xray-compatible servers, through the Hiddify (x-ray, sing-box) core",
                     )}
                   >
                     <span>

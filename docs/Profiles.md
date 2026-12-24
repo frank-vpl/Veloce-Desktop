@@ -34,7 +34,7 @@ Desktop accepts:
 There is no separate WireGuard import button: the File tab (and pasted text)
 auto-detects every format above. WireGuard `.conf`, OpenVPN `.ovpn` and SIP008
 are converted locally; share links, sing-box JSON and Clash use the
-sing-box (Hiddify) parser. The application rebuilds routing from the selected
+Hiddify (x-ray, sing-box) parser. The application rebuilds routing from the selected
 node and its supported dependencies; it ignores supplied inbounds and provider
 routing. No arbitrary commands or custom file paths are supported: script hooks
 such as WireGuard `PostUp` or OpenVPN `up`/`plugin` are ignored and never
@@ -55,7 +55,7 @@ keep working unchanged as standalone profiles.
 
 ## WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale
 
-All seven run inside the bundled sing-box (Hiddify) core as endpoints, on
+All seven run inside the bundled Hiddify (x-ray, sing-box) core as endpoints, on
 Windows, Linux and macOS alike — there is no extra binary or subprocess, so
 TUN mode needs no process loop guard for them; the core dials their servers
 on the physical interface like any endpoint. Add profile → VPN offers:
@@ -112,7 +112,7 @@ button, **Test all** skips them, and the probe refuses them
 Add profile → Tor creates a Tor profile. The official Tor daemon
 (Tor 0.4.9.18 from the Tor Project expert bundle, pinned and
 SHA-256-verified at build time) is bundled with Veloce and driven
-by the sing-box (Hiddify) core's `tor` outbound; its data directory
+by the Hiddify (x-ray, sing-box) core's `tor` outbound; its data directory
 is app-managed under the Veloce data directory. In TUN mode the
 tor/lyrebird processes are routed direct so they cannot loop into
 the tunnel they feed. Modes (traffic order, exit last):
@@ -250,9 +250,9 @@ for Psiphon always use the URL test.
 | Bundled cores | Aether (Cloudflare WARP: MASQUE · WireGuard · Gool · Gool classic · MASQUE-in-MASQUE) · Psiphon tunnel core (free Psiphon, chainable with any config or Aether in either direction) |
 | Transports | Raw (TCP) · WebSocket · HTTP · HTTPUpgrade · gRPC (custom path) · QUIC · XHTTP (Xray) · mKCP · XDrive · FinalMask · Multiplex (smux/yamux/h2mux/RMUX) · Shadowsocks obfs-local |
 | Security | TLS · REALITY · uTLS fingerprinting · VLESS encryption (Xray) |
-| Xray | XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS encryption for Xray-compatible servers, through the sing-box (Hiddify) core |
+| Xray | XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS encryption for Xray-compatible servers, through the Hiddify (x-ray, sing-box) core |
 
-Support for individual options depends on the sing-box (Hiddify) core v6.2.1, the Aether core v2.5.0 and the host.
+Support for individual options depends on the Hiddify (x-ray, sing-box) core v6.2.1, the Aether core v2.5.0 and the host.
 
 ## Storage and sharing
 

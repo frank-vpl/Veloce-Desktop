@@ -96,7 +96,7 @@ const pages = [
 const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
 /*
  * WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
- * Tailscale are endpoints in the sing-box (Hiddify) core, not
+ * Tailscale are endpoints in the Hiddify (x-ray, sing-box) core, not
  * urltest outbounds, and their delay test does not work in any
  * mode (URL, TCP or ICMP): their rows offer no Test button and
  * Test all skips them, including a Psiphon profile chained with
@@ -905,7 +905,7 @@ function App() {
               <Machine size={17} />
             </span>
             <span>
-              sing-box (Hiddify) + Aether + Psiphon
+              Hiddify (x-ray, sing-box) + Aether + Psiphon
               <small dir="ltr">
                 <i className={info.core && info.aether ? "lit" : ""} />
                 v6.2.1 · v{info.aetherVersion || "2.5.0"} · v2.0.44

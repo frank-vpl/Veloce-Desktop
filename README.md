@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**A fast, modern VPN client for Windows, Linux and macOS, powered by the sing-box (Hiddify), Aether (WARP), Psiphon and Tor cores.**
+**A fast, modern VPN client for Windows, Linux and macOS, powered by the Hiddify (x-ray, sing-box), Aether (WARP), Psiphon and Tor cores.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -25,7 +25,7 @@
 
 Veloce Desktop is the desktop companion to [Veloce for Android](https://github.com/frank-vpl/Veloce).
 It is built with **Tauri 2 + Rust** and a **React 19 + TypeScript** interface, and runs the
-[sing-box (Hiddify) core](https://github.com/hiddify/hiddify-core) **v6.2.1** in a dedicated worker process,
+[Hiddify (x-ray, sing-box) core](https://github.com/hiddify/hiddify-core) **v6.2.1** in a dedicated worker process,
 plus the bundled [Aether core](https://github.com/CluvexStudio/Aether) **v2.5.0** for
 Cloudflare WARP profiles, the Psiphon core, and the bundled Tor core **0.4.9.18** (official
 Tor daemon, expert bundle) for Tor profiles. No separate core installation is needed; release
@@ -37,12 +37,12 @@ packages include all cores.
 ## Features
 
 - **Free Psiphon + chaining** — the official [Psiphon tunnel core](https://github.com/psiphon-labs/psiphon-tunnel-core) (GPL-3.0) runs inside the bundled Aether core; chaining is chosen only in the Psiphon profile (Add profile → Psiphon, or its pencil) — any config (every protocol) or Aether behind or before Psiphon, or Psiphon alone, for networks that filter one side, with a selectable exit region; connecting never asks about Psiphon
-- **Embedded sing-box (Hiddify) core v6.2.1 and Aether core v2.5.0** — downloaded and SHA-256-verified at build time, shipped in packages
+- **Embedded Hiddify (x-ray, sing-box) core v6.2.1 and Aether core v2.5.0** — downloaded and SHA-256-verified at build time, shipped in packages
 - **Aether WARP profiles** — Add profile → Aether: connect through Cloudflare WARP with no server or config file; the bundled [Aether core](https://github.com/CluvexStudio/Aether) v2.5.0 (AGPL-3.0) registers a free identity and scans for a gateway (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), editable any time from the pencil on its server row
 - **Subscriptions & import** — subscription URL, share links, QR image, and File import that detects WireGuard `.conf`, OpenVPN `.ovpn`, `.txt` links, sing-box JSON, Clash YAML, Base64 and SIP008 from the contents, whatever the extension; `Ctrl/Cmd+N` opens import
 - **Local subscriptions** — on the Profiles (sources) page the button is **New subscription**: **Local** creates a named group with no URL (add configs into it one by one or as a list, and choose the destination when adding a local config), while **External link** opens Add profile preset to the URL type
-- **VPN protocols** — WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, custom sing-box MASQUE (CONNECT-IP, not Aether WARP) and Tailscale run inside the sing-box (Hiddify) core (Add profile → VPN), with manual forms, pencil edit and delete confirmation, plus `.ovpn` import — an `auth-user-pass` file without credentials imports as-is and Veloce asks for the username/password when you connect (editable later from the pencil); no extra binary. Tailscale state is app-managed
-- **Tor profiles** — Add profile → Tor: Tor alone, Tor → server, server → Tor, or Aether (WARP) → Tor, with exit country and bridge lines (plain, obfs4, snowflake, meek_lite and webtunnel via the bundled lyrebird transport), editable from the pencil. The official Tor daemon (expert bundle, Tor 0.4.9.18) is bundled and driven by the sing-box (Hiddify) core's tor outbound; Aether-after-Tor is not offered, and connecting never asks about chaining. Bridges are optional — if Tor is filtered on your network, you can get free bridge lines from the Tor Project's Telegram bot [@GetBridgesBot](https://t.me/GetBridgesBot) (or the **Open @GetBridgesBot on Telegram** button in the Tor form) and paste them into the Tor profile, or fetch them automatically in the Tor profile from bridges.torproject.org (BridgeDB): pick plain, obfs4 or WebTunnel, toggle IPv6, and tap **Fetch bridges** — fetched lines are validated, de-duplicated and added to the profile. BridgeDB sometimes asks for a captcha, which Veloce never bypasses: then **Open BridgeDB**, solve it there, copy the lines and use **Paste bridges from clipboard** (snowflake/meek_lite stay manual-paste)
+- **VPN protocols** — WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, custom sing-box MASQUE (CONNECT-IP, not Aether WARP) and Tailscale run inside the Hiddify (x-ray, sing-box) core (Add profile → VPN), with manual forms, pencil edit and delete confirmation, plus `.ovpn` import — an `auth-user-pass` file without credentials imports as-is and Veloce asks for the username/password when you connect (editable later from the pencil); no extra binary. Tailscale state is app-managed
+- **Tor profiles** — Add profile → Tor: Tor alone, Tor → server, server → Tor, or Aether (WARP) → Tor, with exit country and bridge lines (plain, obfs4, snowflake, meek_lite and webtunnel via the bundled lyrebird transport), editable from the pencil. The official Tor daemon (expert bundle, Tor 0.4.9.18) is bundled and driven by the Hiddify (x-ray, sing-box) core's tor outbound; Aether-after-Tor is not offered, and connecting never asks about chaining. Bridges are optional — if Tor is filtered on your network, you can get free bridge lines from the Tor Project's Telegram bot [@GetBridgesBot](https://t.me/GetBridgesBot) (or the **Open @GetBridgesBot on Telegram** button in the Tor form) and paste them into the Tor profile, or fetch them automatically in the Tor profile from bridges.torproject.org (BridgeDB): pick plain, obfs4 or WebTunnel, toggle IPv6, and tap **Fetch bridges** — fetched lines are validated, de-duplicated and added to the profile. BridgeDB sometimes asks for a captcha, which Veloce never bypasses: then **Open BridgeDB**, solve it there, copy the lines and use **Paste bridges from clipboard** (snowflake/meek_lite stay manual-paste)
 - **Manual servers & editing** — full form covering 27 outbound and 8 endpoint types, including a dedicated WireGuard form (Manual protocol list has a VPN section with WireGuard first, like Add profile → VPN); every server row has a pencil that edits any protocol (VLESS, WireGuard, …) in place, keeping its selection, favorite and group, and can delete that config after a confirmation
 - **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings; WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode (no Test button on their rows, and Test all skips them)
 - **VPN / System Proxy / Proxy service modes** — VPN (TUN, the default) routes all traffic and needs administrator permission; System Proxy sets the OS proxy (WinINET on Windows, GNOME-compatible GSettings on Linux, active network service on macOS); Proxy only serves a local SOCKS5/HTTP mixed inbound on a custom, persisted port (default 10808) for apps you point at it by hand. Settings can be reset to defaults (with confirmation) without deleting servers or profiles
@@ -64,14 +64,14 @@ packages include all cores.
 | VPN endpoints | WireGuard · AmneziaWG · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | Psiphon | Psiphon (free, exit-country select, proxy chaining) |
 | Tor | Tor (bundled daemon, exit country, obfs4/snowflake/webtunnel bridges, server/Aether chaining) |
-| Bundled cores | sing-box (Hiddify) Core v6.2.1 (proxy) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 (GPL-3.0) |
+| Bundled cores | Hiddify (x-ray, sing-box) Core v6.2.1 (proxy) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 (GPL-3.0) |
 | Transports | Raw (TCP) · WebSocket · HTTP · HTTPUpgrade · gRPC (custom path) · QUIC · XHTTP (Xray) · mKCP · XDrive · FinalMask · Multiplex (smux/yamux/h2mux/RMUX) · Shadowsocks obfs-local |
 | Security | TLS · REALITY · uTLS fingerprinting · VLESS encryption (Xray) |
-| Xray | XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS encryption for Xray-compatible servers, through the sing-box (Hiddify) core |
+| Xray | XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS encryption for Xray-compatible servers, through the Hiddify (x-ray, sing-box) core |
 
-Import uses sing-box (Hiddify)'s parser. Veloce rebuilds routing from the selected node and its supported
+Import uses Hiddify (x-ray, sing-box)'s parser. Veloce rebuilds routing from the selected node and its supported
 dependencies; supplied inbounds and provider routing are ignored. Support for individual options
-depends on the sing-box (Hiddify) and Aether cores and the host operating system.
+depends on the Hiddify (x-ray, sing-box) and Aether cores and the host operating system.
 
 ## Download
 
@@ -93,7 +93,7 @@ macOS requires macOS 11.0 or newer.
 ## Using the application
 
 1. Add your own trusted subscription or import links, a local text file, QR image or sing-box JSON.
-2. Select a server. Run URL, TCP or ICMP tests from Servers; URL tests use separate temporary sing-box (Hiddify) processes.
+2. Select a server. Run URL, TCP or ICMP tests from Servers; URL tests use separate temporary Hiddify (x-ray, sing-box) processes.
 3. Choose **VPN**, **System Proxy** or **Proxy** before connecting, then press the power button. Changing servers reconnects.
 4. Configure region routing, custom routing rules, LAN bypass, per-process include/exclude and LAN/Wi-Fi sharing under **Routing**.
    DNS, FakeDNS, MTU, stack, multiplexing, TLS fragmentation, startup, appearance and update checks are under **Settings**.
@@ -117,7 +117,7 @@ python3 scripts/core.py   # Windows: python scripts/core.py
 npm run tauri dev
 ```
 
-`scripts/core.py` downloads sing-box (Hiddify)'s matching shared library and the Aether core binary and
+`scripts/core.py` downloads Hiddify (x-ray, sing-box)'s matching shared library and the Aether core binary and
 checks the published archive digests before extracting only the expected files. For an offline
 build, supply the original tarballs as `VELOCE_CORE_TAR` and `VELOCE_AETHER_ARCHIVE`. Running Vite alone does not provide the native bridge.
 
@@ -139,7 +139,7 @@ See [Building](docs/Building.md) and [Testing](docs/Testing.md) for details.
 | Desktop shell | Tauri 2 |
 | Backend | Rust 2021 (rust-version 1.88) |
 | Interface | React 19, TypeScript, Vite 7 |
-| Cores | sing-box (Hiddify) Core v6.2.1 (incl. Xray-compatible XHTTP/FinalMask/mKCP/Raw/XDrive transports) (separate worker process) · Tor 0.4.9.18 + lyrebird (bundled expert bundle, child of the core) · Aether v2.5.0 (Cloudflare WARP, child process) · Psiphon Core v2.0.44 |
+| Cores | Hiddify (x-ray, sing-box) Core v6.2.1 (incl. Xray-compatible XHTTP/FinalMask/mKCP/Raw/XDrive transports) (separate worker process) · Tor 0.4.9.18 + lyrebird (bundled expert bundle, child of the core) · Aether v2.5.0 (Cloudflare WARP, child process) · Psiphon Core v2.0.44 |
 | Storage | AES-GCM vault, optional Argon2id password |
 | Packaging | NSIS (Windows), DEB/RPM/AppImage/tar.gz (Linux), universal DMG/ZIP (macOS) |
 
@@ -161,5 +161,5 @@ Per-Process Proxy, Building, Testing and FAQ. See also the
 
 ## License
 
-GPL-3.0-only — see [LICENSE](LICENSE). Third-party components, including the sing-box (Hiddify) and Aether cores,
+GPL-3.0-only — see [LICENSE](LICENSE). Third-party components, including the Hiddify (x-ray, sing-box) and Aether cores,
 region rule sets, fonts and flag artwork, are listed in [licenses/README.md](licenses/README.md).

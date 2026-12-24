@@ -30,7 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   sub-forms now store booleans/numbers with their real JSON types,
   and unknown imported fields still round-trip through pencil
   edits untouched. About, README (en/fa/zh/ru) and docs mention
-  Xray compatibility through the sing-box (Hiddify) core.
+  Xray compatibility through the Hiddify (x-ray, sing-box) core.
 
 ## [0.3.6] - 2026-12-24
 

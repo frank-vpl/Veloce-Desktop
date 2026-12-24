@@ -38,11 +38,11 @@ Arabic. Some desktop-only labels and errors remain in English.
 
 **Does it work with Xray servers?**
 Yes — Xray-compatible XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS
-encryption are supported through the sing-box (Hiddify) core, in manual add, pencil edit and
+encryption are supported through the Hiddify (x-ray, sing-box) core, in manual add, pencil edit and
 imported configs. Newer Hiddify protocols (AmneziaWG, Juicity, TrustTunnel, Sudoku, Mieru,
 ShadowQUIC, DNSTT, MasterDNS, GooseRelay, Soar, Call, Bond) have manual forms too.
 
 **How is this different from Veloce for Android?**
-Same developer, same sing-box (Hiddify) and Aether cores and protocol coverage, but a Tauri/Rust desktop app with
+Same developer, same Hiddify (x-ray, sing-box) and Aether cores and protocol coverage, but a Tauri/Rust desktop app with
 System Proxy/TUN modes and per-process routing instead of Android's per-app VPN. Android:
 [frank-vpl/Veloce](https://github.com/frank-vpl/Veloce).
