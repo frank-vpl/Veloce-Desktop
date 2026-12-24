@@ -131,7 +131,7 @@ An exit country can be requested (Automatic lets Tor choose), and
 bridge lines can be pasted one per line. Bridges are optional —
 if Tor is filtered on your network, free bridge lines are available
 from the Tor Project's Telegram bot
-[@GetBridgesBot](https://t.me/GetBridgesBot), or fetched automatically in
+[@GetBridgesBot](https://t.me/GetBridgesBot) (or the **Open @GetBridgesBot on Telegram** button in the Tor form), or fetched automatically in
 the Tor profile from
 [bridges.torproject.org](https://bridges.torproject.org/options)
 (BridgeDB): choose the bridge type (plain/vanilla, obfs4 or WebTunnel —

@@ -1073,6 +1073,11 @@ function TorForm({
     if (preview) window.open(url, "_blank", "noopener");
     else openUrl(url).catch((e) => setBridgeNote(String(e)));
   };
+  const openGetBridgesBot = () => {
+    const url = "https://t.me/GetBridgesBot";
+    if (preview) window.open(url, "_blank", "noopener");
+    else openUrl(url).catch((e) => setBridgeNote(String(e)));
+  };
   const serverMode = ["server-after", "tor-after"].includes(value.mode);
   const picked = servers.findIndex(
     (n) =>
@@ -1148,6 +1153,9 @@ function TorForm({
         </button>
         <button type="button" className="subtle" onClick={openBridgeDb}>
           {t("Open BridgeDB")}
+        </button>
+        <button type="button" className="subtle" onClick={openGetBridgesBot}>
+          {t("Open @GetBridgesBot on Telegram")}
         </button>
         <button type="button" className="subtle" onClick={pasteBridges}>
           {t("Paste bridges from clipboard")}

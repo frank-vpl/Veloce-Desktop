@@ -12,7 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   from bridges.torproject.org (BridgeDB) — choose plain (vanilla),
   obfs4 or WebTunnel, toggle IPv6, and press **Fetch bridges**;
   fetched lines are validated, de-duplicated and added to the
-  bridges field. BridgeDB sometimes asks for a captcha, which
+  bridges field. An **Open @GetBridgesBot on Telegram** button
+  next to **Open BridgeDB** opens the Tor Project's Telegram bot
+  for free bridge lines. BridgeDB sometimes asks for a captcha, which
   Veloce never bypasses: then **Open BridgeDB** (with your type and
   IPv6 choice), solve it there, copy the lines and use **Paste
   bridges from clipboard**. Manual pasting keeps working, and
