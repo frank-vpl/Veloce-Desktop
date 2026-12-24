@@ -196,7 +196,7 @@ struct Core {
 }
 enum CoreChild {
     Std(Child),
-    // Raw process handle from CreateProcessW (hidden-console spawn);
+    // Raw process handle from CreateProcessW (no-window spawn);
     // std has no Child::from_raw_handle on Windows.
     #[cfg(windows)]
     Raw(Option<isize>),
@@ -327,14 +327,11 @@ fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> 
     );
     #[cfg(windows)]
     {
-        // Preferred Windows spawn: hidden console + job object, so
-        // Tor/lyrebird inherit a hidden console instead of opening
-        // their own visible one. Fall through to the plain spawn
-        // below if it fails for any reason; Tor still works there,
-        // and the job guard is attached on that path too.
-        if let Ok(core) = spawn_core_windows(&root, &config) {
-            return Ok(core);
-        }
+        // Windows spawn: no console window + job object, assigned
+        // before the worker resumes. No silent fallback: if this
+        // spawn fails the connect fails with a clear error instead
+        // of degrading to a spawn that can show a Tor window.
+        return spawn_core_windows(&root, &config);
     }
     let child = quiet(&mut command)
         .stdin(Stdio::piped())
@@ -361,18 +358,15 @@ fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> 
 }
 
 /*
- * Windows core spawn with a hidden console.
+ * Windows core spawn without a console window.
  *
- * The plain spawn uses CREATE_NO_WINDOW, so the worker has no
- * console at all. That is fine for the worker itself, but the
- * Hiddify (x-ray, sing-box) core then execs the bundled tor.exe, a
- * console program: with no parent console to inherit, Windows
- * allocates a fresh, visible console window for Tor (and again for
- * lyrebird under bridges). Giving the worker its own console that
- * starts hidden (CREATE_NEW_CONSOLE + STARTF_USESHOWWINDOW/SW_HIDE)
- * makes Tor and lyrebird inherit that hidden console, so no window
- * ever appears, while their process names (tor.exe, lyrebird.exe)
- * and the TUN loop guard stay exactly as they are.
+ * The worker is this same GUI-subsystem executable, so it has no
+ * console; CREATE_NEW_CONSOLE allocates none for a GUI process,
+ * which is why the earlier hidden-console spawn still let Windows
+ * open a visible console for the tor.exe the core exec'd. Tor now
+ * goes through the GUI-subsystem veloce-tor launcher (see
+ * config::tor_executable), which starts the real tor.exe with
+ * CREATE_NO_WINDOW, so no console window ever appears.
  *
  * The worker is created suspended, assigned to a KILL_ON_JOB_CLOSE
  * job before it can spawn anything, then resumed; closing the job
@@ -390,8 +384,8 @@ fn spawn_core_windows(root: &Path, config: &Value) -> Result<Core> {
         System::{
             Pipes::CreatePipe,
             Threading::{
-                CreateProcessW, ResumeThread, CREATE_NEW_CONSOLE, CREATE_SUSPENDED,
-                PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTF_USESTDHANDLES, STARTUPINFOW,
+                CreateProcessW, ResumeThread, CREATE_NO_WINDOW, CREATE_SUSPENDED,
+                PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOW,
             },
         },
     };
@@ -432,8 +426,7 @@ fn spawn_core_windows(root: &Path, config: &Value) -> Result<Core> {
         }
         let mut startup: STARTUPINFOW = std::mem::zeroed();
         startup.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
-        startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-        startup.wShowWindow = 0; // SW_HIDE: the console starts hidden
+        startup.dwFlags = STARTF_USESTDHANDLES;
         startup.hStdInput = read_pipe;
         startup.hStdOutput = nul;
         startup.hStdError = nul;
@@ -444,7 +437,7 @@ fn spawn_core_windows(root: &Path, config: &Value) -> Result<Core> {
             std::ptr::null(),
             std::ptr::null(),
             1,
-            CREATE_NEW_CONSOLE | CREATE_SUSPENDED,
+            CREATE_NO_WINDOW | CREATE_SUSPENDED,
             std::ptr::null(),
             directory.as_ptr(),
             &startup,

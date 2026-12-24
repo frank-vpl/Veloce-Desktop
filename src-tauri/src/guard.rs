@@ -291,6 +291,7 @@ fn install_windows(bypass_lan: bool, root: &Path) -> Result<WebRtcGuard> {
         "aether.exe",
         "pt/psiphon-tunnel-core.exe",
         "tor/tor.exe",
+        "tor/veloce-tor.exe",
         "tor/pluggable_transports/lyrebird.exe",
     ] {
         let path = root.join(rel);

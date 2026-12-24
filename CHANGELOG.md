@@ -4,6 +4,28 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.11] - 2026-12-24
+
+### Fixed
+
+- **Tor console window on Windows, properly this time**: 0.3.9
+  spawned the core worker with `CREATE_NEW_CONSOLE` + `SW_HIDE`,
+  but the worker is the GUI-subsystem `Veloce.exe`, and Windows
+  allocates no console for a GUI process — so when the core exec'd
+  the bundled console `tor.exe`, Windows still opened a visible
+  Tor window. The core now execs a small GUI-subsystem launcher,
+  `veloce-tor.exe`, which opens no window itself and starts the
+  real `tor.exe` beside it with `CREATE_NO_WINDOW`, forwarding
+  every argument and stdio handle; Tor runs in a
+  `KILL_ON_JOB_CLOSE` job owned by the launcher, so a Tor restart,
+  disconnect or crash cannot orphan Tor/lyrebird or duplicate them
+  on reconnect. The worker spawn itself is now
+  `CREATE_NO_WINDOW` + suspended job assignment with no silent
+  fallback to a window-showing spawn. Process names for the TUN
+  loop guard and the WebRTC firewall guard cover the launcher
+  alongside `tor.exe` / `lyrebird.exe`; macOS and Linux are
+  unaffected.
+
 ## [0.3.10] - 2026-12-24
 
 ### Fixed

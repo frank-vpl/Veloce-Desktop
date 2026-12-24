@@ -288,7 +288,19 @@ pub fn tor_dir(root: &Path) -> std::path::PathBuf {
     }
 }
 pub fn tor_executable(root: &Path) -> std::path::PathBuf {
-    tor_dir(root).join(if cfg!(windows) { "tor.exe" } else { "tor" })
+    /*
+     * Windows execs the GUI-subsystem veloce-tor launcher instead
+     * of tor.exe itself: the core worker has no console to inherit
+     * (it is the GUI Veloce.exe), so exec'ing the console tor.exe
+     * directly made Windows open a visible Tor console window.
+     * The launcher starts the real tor.exe beside itself with
+     * CREATE_NO_WINDOW; see src/bin/veloce-tor.rs.
+     */
+    tor_dir(root).join(if cfg!(windows) {
+        "veloce-tor.exe"
+    } else {
+        "tor"
+    })
 }
 fn tor_outbound(
     req: &Request,
@@ -1249,7 +1261,13 @@ pub fn build(
             ]);
         }
         if tor_process {
-            names.extend(["tor", "tor.exe", "lyrebird", "lyrebird.exe"]);
+            names.extend([
+                "tor",
+                "tor.exe",
+                "veloce-tor.exe",
+                "lyrebird",
+                "lyrebird.exe",
+            ]);
         }
         rules.insert(0, json!({"process_name":names,"outbound":"v-direct"}));
     }
@@ -1810,7 +1828,11 @@ mod tests {
             assert!(tor["executable_path"]
                 .as_str()
                 .unwrap()
-                .ends_with(if cfg!(windows) { "tor.exe" } else { "tor" }));
+                .ends_with(if cfg!(windows) {
+                    "veloce-tor.exe"
+                } else {
+                    "tor"
+                }));
             assert!(tor["data_directory"]
                 .as_str()
                 .unwrap()

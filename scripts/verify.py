@@ -77,6 +77,7 @@ with zipfile.ZipFile(root / "Veloce-windows-portable.zip") as archive:
         "resources/aether.exe",
         "resources/pt/psiphon-tunnel-core.exe",
         "resources/tor/tor.exe",
+        "resources/tor/veloce-tor.exe",
         "resources/tor/pluggable_transports/lyrebird.exe",
     ]:
         with archive.open(name) as f:
