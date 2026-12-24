@@ -57,6 +57,7 @@ import { translate } from "./i18n";
 import {
   defaults,
   normalizeSettings,
+  statusIconMode,
   resetSettings,
   ensureExitLocation,
   clearExitLocation,
@@ -227,17 +228,35 @@ function App() {
         .catch(() => {});
   }, [s.theme]);
   // Keep the tray menu in sync: Disconnect while connected, Connect
-  // otherwise, in the selected language.
+  // otherwise, in the selected language. The tray (notification
+  // area / menu bar) and taskbar/window icon also follow the
+  // connection: a colored dot per service mode while connected,
+  // the plain app icon while disconnected.
   useEffect(() => {
-    if (!preview)
-      invoke("tray_labels", {
-        open: t("Open"),
-        toggle: t(
-          online || held || (busy && connecting) ? "Disconnect" : "Connect",
-        ),
-        exit: t("Exit"),
-      }).catch(() => {});
-  }, [online, held, busy, connecting, s.lang]);
+    if (preview) return;
+    invoke("tray_labels", {
+      open: t("Open"),
+      toggle: t(
+        online || held || (busy && connecting) ? "Disconnect" : "Connect",
+      ),
+      exit: t("Exit"),
+    }).catch(() => {});
+    const iconMode = statusIconMode(online, held, s.mode);
+    invoke("status_icon", {
+      mode: iconMode,
+      tooltip:
+        iconMode === "off"
+          ? "Veloce"
+          : "Veloce — " +
+            t(
+              iconMode === "tun"
+                ? "VPN (TUN)"
+                : iconMode === "system"
+                  ? "System Proxy"
+                  : "Proxy",
+            ),
+    }).catch(() => {});
+  }, [online, held, busy, connecting, s.lang, s.mode]);
   const visible = list.filter(
     (n) =>
       (!group || d.sources.find((x) => x.id === group)?.nodes.includes(n)) &&

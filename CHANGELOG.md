@@ -34,6 +34,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   by default, in English and Farsi); the desktop shortcut is created
   only when it stays checked, the Start Menu shortcut is always
   created, and uninstall removes both shortcuts.
+- **Connection status icon** (issue #4): while connected, the tray
+  (notification area / menu bar) and taskbar/window icon gain a
+  colored dot — green for VPN (TUN), sky for System Proxy, violet
+  for Proxy — and the tray tooltip names the mode; disconnecting
+  restores the plain app icon. On macOS the menu-bar icon changes
+  (the Dock icon remains the bundle icon).
 - **WebRTC route setting**: **Settings → Network → WebRTC route**
   with **Through proxy** (the default), **Direct (bypass)** and
   **Block**, persisted with the other settings and applied on

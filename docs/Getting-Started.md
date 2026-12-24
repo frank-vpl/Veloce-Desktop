@@ -42,7 +42,9 @@ Veloce data, not OS-managed WebView caches.
      (Settings → Service mode, default 10808, persisted and validated), for apps you point
      at `127.0.0.1:<port>` by hand; the OS proxy and TUN are untouched.
 4. Press the power button. Changing servers while connected reconnects automatically.
-   The active status means the local core and controller are ready; use a URL test to check the
+   The active status means the local core and controller are ready; the tray (notification
+   area / menu bar) and taskbar/window icon gain a colored dot for the service mode
+   (green VPN/TUN, sky System Proxy, violet Proxy) while connected. Use a URL test to check the
    remote server. WebRTC/STUN goes through the selected server by default
    (**Settings → Network → WebRTC route**: Through proxy / Direct (bypass) / Block).
 

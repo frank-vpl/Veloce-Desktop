@@ -825,6 +825,7 @@ import {
   resetSettings,
   defaults,
   normalizeSettings,
+  statusIconMode,
   DEFAULT_TEST_URL,
   proxyPortError,
 } from "../src/model.ts";
@@ -1027,6 +1028,15 @@ test("WebRTC route defaults to proxy and persists", () => {
     assert.equal(normalizeSettings({ webrtc: mode }).webrtc, mode);
   }
   assert.equal(resetSettings({ lang: "fa" }).webrtc, "proxy");
+});
+
+test("status icon follows connection state and service mode", () => {
+  assert.equal(statusIconMode(false, false, "tun"), "off");
+  assert.equal(statusIconMode(true, false, "tun"), "tun");
+  assert.equal(statusIconMode(true, false, "system"), "system");
+  assert.equal(statusIconMode(true, false, "proxy"), "proxy");
+  // Held system proxy after a core failure still shows as connected.
+  assert.equal(statusIconMode(false, true, "system"), "system");
 });
 
 test("automatic Tor bridges: url, validation, dedupe merge", () => {

@@ -55,6 +55,7 @@ packages include all cores.
 - **Encrypted vault** — profiles in an AES-GCM vault, optional Argon2id vault password
 - **7 interface languages** — English, Persian, Arabic, Chinese, Russian, German, Turkish; RTL for Persian and Arabic
 - **Tray, autostart, update check** — system tray icon, optional start on login, manual/automatic update check against GitHub releases
+- **Connection status icon** — while connected, the tray (notification area / menu bar) and taskbar/window icon show a colored dot per service mode (green VPN/TUN, sky System Proxy, violet Proxy) with the mode in the tray tooltip; disconnected shows the plain icon (macOS: menu-bar icon; Dock keeps the bundle icon)
 - **Portable mode** — `portable.flag` / `Veloce.portable` / matching `.portable` file next to the AppImage
 
 ## Protocols

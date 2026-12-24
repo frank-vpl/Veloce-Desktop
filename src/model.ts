@@ -2306,6 +2306,19 @@ export function normalizeSettings(stored: Obj | undefined): Obj {
  * interface language is kept so the UI does not switch language
  * under the user.
  */
+/*
+ * Which status icon the tray/taskbar should show: the service mode
+ * while connected (or while the system proxy is held after a core
+ * failure), "off" (the plain app icon) otherwise. The backend maps
+ * tun/system/proxy to a green/sky/violet dot on the app icon.
+ */
+export function statusIconMode(
+  online: boolean,
+  held: boolean,
+  mode: string,
+): string {
+  return online || held ? mode : "off";
+}
 export function resetSettings(current: Obj): Obj {
   return { ...defaults, lang: current.lang || defaults.lang };
 }

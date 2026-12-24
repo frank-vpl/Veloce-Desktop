@@ -286,6 +286,40 @@ fn tray_labels(items: State<'_, TrayItems>, open: String, toggle: String, exit: 
     let _ = items.toggle.set_text(toggle);
     let _ = items.quit.set_text(exit);
 }
+/*
+ * Status icon variants: the app icon with a colored dot in the
+ * corner — green for VPN (TUN), sky for System Proxy, violet for
+ * Proxy — so the connection state and mode are visible at a glance
+ * in the notification area / menu bar and on the taskbar.
+ */
+fn status_icon_bytes(mode: &str) -> Option<&'static [u8]> {
+    // Raw 128x128 RGBA (the app icon plus the mode dot), embedded
+    // so no PNG decoder feature is needed.
+    match mode {
+        "tun" => Some(include_bytes!("../icons/status-tun.rgba")),
+        "system" => Some(include_bytes!("../icons/status-system.rgba")),
+        "proxy" => Some(include_bytes!("../icons/status-proxy.rgba")),
+        _ => None,
+    }
+}
+#[tauri::command]
+fn status_icon(app: tauri::AppHandle, mode: String, tooltip: String) {
+    let icon = match status_icon_bytes(&mode) {
+        Some(bytes) => tauri::image::Image::new_owned(bytes.to_vec(), 128, 128),
+        // Disconnected (or unknown): back to the plain app icon.
+        None => match app.default_window_icon() {
+            Some(icon) => icon.clone(),
+            None => return,
+        },
+    };
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_icon(Some(icon.clone()));
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_icon(icon);
+    }
+}
 /// Disconnect, cancelling a connection attempt still in flight.
 #[tauri::command]
 async fn disconnect(state: State<'_, Shared>) -> Result<()> {
@@ -737,7 +771,7 @@ fn main() {
                 .item(&items.quit)
                 .build()?;
             app.manage(items);
-            let _tray = TrayIconBuilder::new()
+            let _tray = TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("Veloce")
                 .menu(&menu)
@@ -777,6 +811,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             quit,
             tray_labels,
+            status_icon,
             load,
             save,
             connect,
@@ -845,4 +880,23 @@ fn parses_bridgedb_lines() {
     assert!(parse_bridgelines(&html, "webtunnel").is_empty());
     let vanilla = format!("<div id=\"bridgelines\">198.51.100.2:9001 {fp}</div>");
     assert_eq!(parse_bridgelines(&vanilla, "vanilla").len(), 1);
+}
+
+#[test]
+fn status_icons_exist_per_mode() {
+    for mode in ["tun", "system", "proxy"] {
+        let bytes = status_icon_bytes(mode).unwrap();
+        assert_eq!(bytes.len(), 128 * 128 * 4);
+        // The dot center is opaque and colored per mode.
+        let dot = ((99 * 128) + 99) * 4;
+        assert_eq!(bytes[dot + 3], 255);
+        let expected = match mode {
+            "tun" => [34, 197, 94],
+            "system" => [56, 189, 248],
+            _ => [167, 139, 250],
+        };
+        assert_eq!(&bytes[dot..dot + 3], &expected);
+    }
+    assert!(status_icon_bytes("off").is_none());
+    assert!(status_icon_bytes("bogus").is_none());
 }
