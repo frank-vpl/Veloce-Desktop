@@ -37,9 +37,10 @@ computer. The app only talks to the servers **you** configure, plus the update c
   auto-install.
 - LAN/Wi-Fi sharing, only if you enable it: a local proxy (mixed/SOCKS5/HTTP, optional
   username/password) on your trusted LAN. Connections to it are not encrypted by Veloce.
-- Exit location while connected: the app asks ipwho.is (falling back to freeipapi.com)
-  through the tunnel/proxy which country/city your exit IP is in, to show the flag on the
-  Home card. Those services see the exit IP, like any site you visit through the tunnel.
+- Exit location while connected: once per connection, the app asks ipwho.is (falling
+  back to freeipapi.com) through the tunnel/proxy which country/city your exit IP is
+  in, to show the flag on the Home card; the result is kept for that connection and
+  is not re-asked on tab switches or window focus changes. Those services see the exit IP, like any site you visit through the tunnel.
 - Tor, Psiphon and Aether profiles contact their respective networks when you connect
   with them; Tailscale contacts your coordination server.
 

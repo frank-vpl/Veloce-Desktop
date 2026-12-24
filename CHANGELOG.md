@@ -4,6 +4,25 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.6] - 2026-12-24
+
+### Fixed
+
+- **Exit country no longer reloads**: once the Home card exit
+  flag and city/country are received for a connection, they now
+  stay for that whole connection. Switching tabs/pages, opening
+  the server list, switching to another app and back (window
+  focus loss/regain), remounting, or editing settings that only
+  apply on reconnect (service mode, mixed/proxy ports) no longer
+  clears the flag to the globe or repeats the ipwho.is /
+  freeipapi.com lookup. The result is kept in session-level
+  state keyed by the connection identity and is reset only on
+  disconnect or a new connection (server/profile/chain switch
+  or reconnect), with stale results from a previous connection
+  discarded. A new connection keeps the existing schedule:
+  first try 2 seconds after connecting, up to 5 tries total,
+  otherwise only the globe icon.
+
 ## [0.3.5] - 2026-12-24
 
 ### Added

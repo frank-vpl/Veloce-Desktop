@@ -56,3 +56,6 @@ which can start/stop and be re-applied live while connected. Settings → Reset 
 (the interface language is kept). While connected, the Home server card shows the exit
 flag and city/country from ipwho.is (freeipapi.com fallback) through the tunnel/proxy:
 first try 2 seconds after connecting, up to 5 tries, otherwise only the globe icon.
+Once received it stays for that connection: switching tabs/pages, opening the
+server list, or losing/regaining window focus never reloads it; only disconnect
+or a server/profile switch (a new connection) resets it.

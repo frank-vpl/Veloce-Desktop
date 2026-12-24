@@ -1920,6 +1920,102 @@ export function parseFreeIpApi(j: Obj): ExitLocation | null {
 // every 2s, 5 tries total.
 export const exitRetryDelays = [2000, 2000, 2000, 2000, 2000];
 
+// Session-level exit-location store, deliberately outside React:
+// once a connection's exit location is known (or all tries have
+// failed and only the globe shows) it stays for that connection.
+// Tab/page switches, opening the server list, window focus loss
+// and regain, and React remounts/re-renders only re-read this
+// store -- they never clear it and never refetch. It is reset
+// only when the connection identity changes: disconnect, or a
+// new connection (server/profile/chain/mode switch, reconnect).
+// The lookup itself also lives here, so unmounting a component
+// cannot cancel it or start a duplicate, and a result that
+// arrives after the identity changed is discarded as stale.
+export interface ExitSession {
+  key: string;
+  location: ExitLocation | null;
+  settled: boolean;
+}
+let exitSession: (ExitSession & { timer: ReturnType<typeof setTimeout> | 0 }) | null =
+  null;
+const exitListeners = new Set<(s: ExitSession | null) => void>();
+const notifyExit = () => {
+  const snapshot = exitSession
+    ? {
+        key: exitSession.key,
+        location: exitSession.location,
+        settled: exitSession.settled,
+      }
+    : null;
+  for (const listener of exitListeners) listener(snapshot);
+};
+export function exitSnapshot(): ExitSession | null {
+  return exitSession
+    ? {
+        key: exitSession.key,
+        location: exitSession.location,
+        settled: exitSession.settled,
+      }
+    : null;
+}
+export function subscribeExit(
+  listener: (s: ExitSession | null) => void,
+): () => void {
+  exitListeners.add(listener);
+  return () => exitListeners.delete(listener);
+}
+// Start the lookup for a connection identity unless it is already
+// running or settled for that exact identity. Calling this again
+// with the same key (remount, tab switch, refocus) is a no-op.
+export function ensureExitLocation(
+  key: string,
+  fetchExit: () => Promise<ExitLocation | null>,
+  delays: number[] = exitRetryDelays,
+): void {
+  if (!key || exitSession?.key === key) return;
+  if (exitSession?.timer) clearTimeout(exitSession.timer);
+  const session: NonNullable<typeof exitSession> = {
+    key,
+    location: null,
+    settled: false,
+    timer: 0,
+  };
+  exitSession = session;
+  notifyExit();
+  const attempt = (index: number) => {
+    session.timer = setTimeout(async () => {
+      if (exitSession !== session) return;
+      let found: ExitLocation | null = null;
+      try {
+        found = await fetchExit();
+      } catch {}
+      // Stale: disconnected or switched while this try was in
+      // flight -- never let it overwrite the new connection.
+      if (exitSession !== session) return;
+      if (found?.countryCode) {
+        session.location = found;
+        session.settled = true;
+        notifyExit();
+        return;
+      }
+      if (index + 1 < delays.length) attempt(index + 1);
+      else {
+        session.settled = true;
+        notifyExit();
+      }
+    }, delays[index]);
+  };
+  attempt(0);
+}
+// Reset only on disconnect / connection-identity change. With a
+// key, clears only if that identity is still the current one.
+export function clearExitLocation(key?: string): void {
+  if (!exitSession || (key && exitSession.key !== key)) return;
+  if (exitSession.timer) clearTimeout(exitSession.timer);
+  exitSession = null;
+  notifyExit();
+}
+
 // Reset every setting to its default. Servers, profiles, favorites
 // and the vault password are not settings and are kept; the
 // interface language is kept so the UI does not switch language

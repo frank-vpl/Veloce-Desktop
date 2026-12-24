@@ -704,6 +704,9 @@ import {
   parseIpWho,
   parseFreeIpApi,
   exitRetryDelays,
+  ensureExitLocation,
+  clearExitLocation,
+  exitSnapshot,
   resetSettings,
   defaults,
   proxyPortError,
@@ -802,6 +805,62 @@ test("exit location parsing and retry schedule", () => {
   const free = parseFreeIpApi({ ipAddress: "198.51.100.3", countryName: "Netherlands", countryCode: "NL", cityName: "Amsterdam", regionName: "North Holland" });
   assert.equal(free.countryCode, "NL");
   assert.equal(parseFreeIpApi({ countryCode: "" }), null);
+});
+test("exit location persists per connection, no refetch on remount/refocus", async () => {
+  const tick = () => new Promise((r) => setTimeout(r, 15));
+  const de = { ip: "203.0.113.7", country: "Germany", countryCode: "DE", city: "Frankfurt", region: "" };
+  let calls = 0;
+  const fetchDe = async () => { calls++; return de; };
+  clearExitLocation();
+  ensureExitLocation("1:a", fetchDe, [0, 0, 0]);
+  await tick();
+  assert.equal(calls, 1);
+  assert.equal(exitSnapshot().location.countryCode, "DE");
+  // Tab switch / server list / focus regain / remount re-ensure
+  // with the same identity: no clear, no refetch.
+  ensureExitLocation("1:a", fetchDe, [0, 0, 0]);
+  ensureExitLocation("1:a", fetchDe, [0, 0, 0]);
+  await tick();
+  assert.equal(calls, 1);
+  assert.equal(exitSnapshot().location.countryCode, "DE");
+  // Disconnect clears; reconnecting (new sequence, same server)
+  // looks up again.
+  clearExitLocation();
+  assert.equal(exitSnapshot(), null);
+  ensureExitLocation("2:a", fetchDe, [0, 0, 0]);
+  await tick();
+  assert.equal(calls, 2);
+  clearExitLocation();
+});
+test("exit location: stale result discarded, failure settles to globe", async () => {
+  const tick = () => new Promise((r) => setTimeout(r, 15));
+  const de = { ip: "", country: "Germany", countryCode: "DE", city: "", region: "" };
+  const nl = { ip: "", country: "Netherlands", countryCode: "NL", city: "", region: "" };
+  let release;
+  const slow = () => new Promise((r) => { release = () => r(de); });
+  clearExitLocation();
+  ensureExitLocation("1:a", slow, [0]);
+  await tick();
+  // Switch server while the first lookup is in flight.
+  ensureExitLocation("2:b", async () => nl, [0]);
+  await tick();
+  assert.equal(exitSnapshot().location.countryCode, "NL");
+  release();
+  await tick();
+  assert.equal(exitSnapshot().location.countryCode, "NL");
+  // All tries fail: settles (globe) and does not refetch for the
+  // same connection, however often the UI re-ensures.
+  let calls = 0;
+  const fail = async () => { calls++; return null; };
+  ensureExitLocation("3:c", fail, [0, 0, 0]);
+  await tick();
+  assert.equal(calls, 3);
+  assert.equal(exitSnapshot().settled, true);
+  assert.equal(exitSnapshot().location, null);
+  ensureExitLocation("3:c", fail, [0, 0, 0]);
+  await tick();
+  assert.equal(calls, 3);
+  clearExitLocation();
 });
 test("proxy mode defaults and reset keeps language only", () => {
   assert.equal(defaults.mode, "tun");

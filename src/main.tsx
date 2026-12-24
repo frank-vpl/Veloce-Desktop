@@ -51,7 +51,10 @@ import { translate } from "./i18n";
 import {
   defaults,
   resetSettings,
-  exitRetryDelays,
+  ensureExitLocation,
+  clearExitLocation,
+  exitSnapshot,
+  subscribeExit,
   exitLabel,
   type ExitLocation,
   replaceSource,
@@ -152,7 +155,19 @@ function App() {
     [refreshing, updating] = useState(false),
     [connecting, connectingType] = useState(""),
     [cancelling, cancellingNow] = useState(false),
-    [exit, setExit] = useState<ExitLocation | null>(null);
+    // Exit location lives in the session-level store in model.ts
+    // (survives tab switches, focus changes and remounts); this
+    // state only mirrors it for rendering, seeded from the store
+    // so a remount shows the known flag immediately, no globe
+    // flash and no refetch.
+    [exit, setExit] = useState<ExitLocation | null>(
+      () => exitSnapshot()?.location ?? null,
+    ),
+    // Bumped on every successful connect/switch/disconnect so a
+    // reconnect to the same server is a new connection identity
+    // with a fresh lookup, while nothing else (page, focus,
+    // settings that apply on reconnect) can change the identity.
+    [connectionSeq, bumpConnection] = useState(0);
   const [filter, search] = useState(""),
     [stars, star] = useState(false),
     [sorted, sort] = useState(false),
@@ -373,6 +388,8 @@ function App() {
           request: { node: n, settings: store.settings },
         });
       if (switching) save({ ...previous.current, selected: n!.id });
+      if (down) clearExitLocation();
+      bumpConnection((x) => x + 1);
       hold(false);
       state(!down);
       setData(emptyStats());
@@ -381,6 +398,7 @@ function App() {
       );
       checking.current = false;
     } catch (e) {
+      clearExitLocation();
       state(false);
       if (String(e).includes("Connection cancelled")) {
         note(t("Connection cancelled"));
@@ -560,6 +578,7 @@ function App() {
         const v = await invoke<Obj>("stats");
         if (!valid) return;
         if (!v.active) {
+          clearExitLocation();
           state(false);
           hold(!!v.held);
           fail(t(v.held ? "System proxy held until released" : "Core stopped"));
@@ -589,34 +608,33 @@ function App() {
   }, [online, busy]);
   // Exit location on the Home server card: first try 2 seconds
   // after connecting, up to 5 tries total (ipwho.is, then
-  // freeipapi.com fallback, through the tunnel/proxy). Disconnect
-  // or a server switch cancels stale results; when nothing
-  // answers, only the globe icon shows.
+  // freeipapi.com fallback, through the tunnel/proxy); when
+  // nothing answers, only the globe icon shows. The result is
+  // kept in the session-level store (model.ts) keyed by the
+  // connection identity -- connection sequence + selected
+  // server -- so switching tabs/pages, opening the server list,
+  // losing/regaining window focus, remounting, or editing
+  // settings that only apply on reconnect (mode, mixed/proxy
+  // ports) never clears it and never refetches. Only disconnect
+  // or a new connection identity resets it, and stale results
+  // from a previous connection are discarded in the store.
+  // Cleanup here only unsubscribes the render mirror; it must
+  // not cancel the lookup or clear the known location.
+  useEffect(
+    () => subscribeExit((s) => setExit(s?.location ?? null)),
+    [],
+  );
+  const exitKey = online && d.selected ? connectionSeq + ":" + d.selected : "";
   useEffect(() => {
-    setExit(null);
-    if (!online || preview) return;
-    let valid = true;
-    let timer = 0;
-    const attempt = (index: number) => {
-      timer = window.setTimeout(async () => {
-        if (!valid) return;
-        try {
-          const found = await invoke<ExitLocation | null>("exit_location");
-          if (!valid) return;
-          if (found?.countryCode) {
-            setExit(found);
-            return;
-          }
-        } catch {}
-        if (valid && index + 1 < exitRetryDelays.length) attempt(index + 1);
-      }, exitRetryDelays[index]);
-    };
-    attempt(0);
-    return () => {
-      valid = false;
-      window.clearTimeout(timer);
-    };
-  }, [online, d.selected, s.mode, s.proxyPort, s.port]);
+    if (!online) {
+      clearExitLocation();
+      return;
+    }
+    if (preview || !exitKey) return;
+    ensureExitLocation(exitKey, () =>
+      invoke<ExitLocation | null>("exit_location"),
+    );
+  }, [online, exitKey]);
   useEffect(() => {
     document.documentElement.dir = rtl ? "rtl" : "ltr";
     document.documentElement.lang = s.lang;
