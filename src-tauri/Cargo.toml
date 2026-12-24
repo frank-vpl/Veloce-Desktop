@@ -5,6 +5,7 @@ description = "Veloce desktop client powered by Hiddify and Aether cores"
 authors = ["Hossein Pira"]
 license = "GPL-3.0-only"
 edition = "2021"
+default-run = "veloce"
 rust-version = "1.88"
 
 [build-dependencies]
