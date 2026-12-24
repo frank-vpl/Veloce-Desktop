@@ -95,7 +95,7 @@ const pages = [
 ];
 const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
 /*
- * WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
+ * WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
  * Tailscale are endpoints in the sing-box (Hiddify) core, not
  * urltest outbounds, and their delay test does not work in any
  * mode (URL, TCP or ICMP): their rows offer no Test button and
@@ -104,6 +104,7 @@ const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
  */
 const noDelayTest = [
   "wireguard",
+  "awg",
   "openconnect",
   "openvpn-client",
   "ikev2-client",

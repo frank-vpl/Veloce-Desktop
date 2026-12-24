@@ -30,7 +30,7 @@ Veloce Desktop — настольный спутник [Veloce для Android](h
 Cloudflare WARP, ядро Psiphon и встроенное ядро Tor **0.4.9.18** (официальный демон Tor,
 expert bundle) для профилей Tor. Отдельная установка ядер не нужна: все ядра входят в пакеты.
 
-> **Статус:** версия **0.3.6** опубликована в GitHub Releases. Сборки Windows не подписаны,
+> **Статус:** версия **0.3.7** опубликована в GitHub Releases. Сборки Windows не подписаны,
 > сборки macOS подписаны ad-hoc и не нотаризованы.
 
 ## Возможности
@@ -40,9 +40,9 @@ expert bundle) для профилей Tor. Отдельная установк�
 - **Бесплатный Psiphon + цепочки** — официальное [туннельное ядро Psiphon](https://github.com/psiphon-labs/psiphon-tunnel-core) (GPL-3.0) работает внутри встроенного ядра Aether; цепочка выбирается только в профиле Psiphon (Добавить профиль → Psiphon или его карандаш) — любая конфигурация (все протоколы) или Aether за Psiphon или перед ним, либо только Psiphon, для сетей, где одна сторона заблокирована, с выбором региона выхода; при подключении о Psiphon не спрашивают
 - **Подписки и импорт** — URL подписки, ссылки, QR-изображение и импорт файла, который определяет WireGuard `.conf`, OpenVPN `.ovpn`, ссылки `.txt`, JSON sing-box, Clash YAML, Base64 и SIP008 по содержимому, независимо от расширения; `Ctrl/Cmd+N`
 - **Локальные подписки** — на странице профилей (источников) кнопка только **Новая подписка**: **Локальный** создаёт именованную группу без URL (добавляйте конфигурации по одной или списком и выбирайте группу при добавлении локальной конфигурации), а **Внешняя ссылка** открывает добавление профиля с предустановленным типом URL
-- **VPN-протоколы** — WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, пользовательский MASQUE sing-box (CONNECT-IP, не Aether WARP) и Tailscale работают внутри ядра sing-box (Hiddify) (Добавить профиль → VPN), с ручными формами, редактированием карандашом и удалением с подтверждением, а также импортом `.ovpn` — файл с `auth-user-pass` без учётных данных импортируется как есть, а Veloce спрашивает имя пользователя и пароль при подключении (позже меняются карандашом); без дополнительного бинарника. Состоянием Tailscale управляет приложение
+- **VPN-протоколы** — WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, пользовательский MASQUE sing-box (CONNECT-IP, не Aether WARP) и Tailscale работают внутри ядра sing-box (Hiddify) (Добавить профиль → VPN), с ручными формами, редактированием карандашом и удалением с подтверждением, а также импортом `.ovpn` — файл с `auth-user-pass` без учётных данных импортируется как есть, а Veloce спрашивает имя пользователя и пароль при подключении (позже меняются карандашом); без дополнительного бинарника. Состоянием Tailscale управляет приложение
 - **Профили Tor** — Добавить профиль → Tor: только Tor, Tor → сервер, сервер → Tor или Aether (WARP) → Tor, с выбором страны выхода и строками мостов (обычные, obfs4, snowflake, meek_lite и webtunnel через встроенный транспорт lyrebird), редактирование карандашом. Официальный демон Tor (expert bundle, Tor 0.4.9.18) входит в поставку и управляется исходящим tor ядра sing-box (Hiddify); Aether после Tor не предлагается, при подключении о цепочке не спрашивают. Мосты необязательны: если Tor фильтруется в вашей сети, бесплатные строки мостов можно получить у Telegram-бота проекта Tor [@GetBridgesBot](https://t.me/GetBridgesBot) (или кнопка **Открыть @GetBridgesBot в Telegram** в форме Tor) и вставить в профиль Tor или получить автоматически в профиле Tor с bridges.torproject.org (BridgeDB): выберите обычный мост, obfs4 или WebTunnel, включите или выключите IPv6 и нажмите **Получить мосты** — полученные строки проверяются, очищаются от дублей и добавляются в профиль. BridgeDB иногда просит капчу, и Veloce никогда её не обходит: тогда нажмите **Открыть BridgeDB**, решите капчу там, скопируйте строки и используйте **Вставить мосты из буфера обмена** (snowflake/meek_lite остаются ручной вставкой)
-- **Ручное добавление и редактирование** — полная форма: 16 типов outbound и 7 типов endpoint, включая отдельную форму WireGuard; у каждой строки сервера есть карандаш, редактирующий любой протокол (VLESS, WireGuard, …) на месте с сохранением выбора, избранного и группы, и там же можно удалить эту конфигурацию после подтверждения
+- **Ручное добавление и редактирование** — полная форма: 27 типов outbound и 8 типов endpoint, включая отдельную форму WireGuard; у каждой строки сервера есть карандаш, редактирующий любой протокол (VLESS, WireGuard, …) на месте с сохранением выбора, избранного и группы, и там же можно удалить эту конфигурацию после подтверждения
 - **Три теста задержки** — URL-тест (по умолчанию), TCP и ICMP, выбор в настройках; у WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale и Tor нет теста задержки ни в одном режиме (нет кнопки теста в их строках, а «Тест всех» их пропускает)
 - **Режимы службы VPN / Системный прокси / Proxy** — VPN (TUN, по умолчанию) направляет весь трафик и требует прав администратора; Системный прокси задаёт прокси ОС; Proxy только обслуживает локальный SOCKS5/HTTP-вход на пользовательском сохраняемом порту (по умолчанию 10808). Настройки сбрасываются к значениям по умолчанию с подтверждением, без удаления серверов и профилей
 - **Региональная маршрутизация** — Иран, Китай, Россия, Афганистан, Индонезия, Турция, Бразилия и «Другие»; Выкл / Авто / Своя, независимые GeoSite и GeoIP, наборы правил в комплекте
@@ -58,11 +58,12 @@ expert bundle) для профилей Tor. Отдельная установк�
 
 | Категория | Поддержка |
 | --- | --- |
-| Outbound | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
-| Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Outbound | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat · Juicity · TrustTunnel · Sudoku · Mieru · ShadowQUIC · DNSTT · MasterDNS · GooseRelay · Soar · Call · Bond |
+| Endpoint | WireGuard · AmneziaWG · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | Psiphon | Psiphon (free, exit-country select, proxy chaining) |
 | Tor | Tor (bundled daemon, exit country, obfs4/snowflake/webtunnel bridges, server/Aether chaining) |
-| Транспорты | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
+| Транспорты | Raw (TCP) · WebSocket · HTTP · HTTPUpgrade · gRPC (custom path) · QUIC · XHTTP (Xray) · mKCP · XDrive · FinalMask · Multiplex (smux/yamux/h2mux/RMUX) · Shadowsocks obfs-local |
+| Xray | XHTTP, FinalMask, mKCP, Raw, XDrive, пользовательские пути gRPC и шифрование VLESS для Xray-совместимых серверов через ядро sing-box (Hiddify) |
 | Безопасность | TLS · REALITY · отпечаток uTLS |
 | Встроенные ядра | sing-box (Hiddify) v6.2.1 (прокси) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 |
 

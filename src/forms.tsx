@@ -179,9 +179,28 @@ export function Switch({
 }
 const describe = (s: string) =>
   s
-    .split("_")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .split(/[_\- ]/)
     .map((x) =>
-      ["id", "mtu", "tls", "uuid", "ip", "sni", "alpn"].includes(x)
+      [
+        "id",
+        "mtu",
+        "tls",
+        "uuid",
+        "ip",
+        "sni",
+        "alpn",
+        "dns",
+        "udp",
+        "tcp",
+        "jc",
+        "jmin",
+        "jmax",
+        "awg",
+        "xmux",
+        "s3",
+        "h2",
+      ].includes(x.toLowerCase())
         ? x.toUpperCase()
         : x[0].toUpperCase() + x.slice(1),
     )
@@ -314,9 +333,24 @@ function Manual({
             const field = keys.pop()!;
             let o = out;
             for (const part of keys) o = o[part] ??= {};
-            let format = keys.length
-              ? (extra as any)[keys[0]]?.[field]?.[0]
-              : defs[field]?.[0];
+            /*
+             * Resolve the field kind through the nested field
+             * definitions (transport.xmux.*, tls.utls.*,
+             * multiplex.brutal.*, finalmask.*, awg.*, ...), so a
+             * boolean or number typed into a sub-form is stored
+             * with its real JSON type, not as a string.
+             */
+            let format: string | undefined;
+            if (!keys.length) format = defs[field]?.[0];
+            else {
+              let group: any = (extra as any)[keys[0]];
+              for (const part of keys.slice(1)) {
+                if (group?.[part]?.[0] === "object")
+                  group = (extra as any)[part];
+                else group = undefined;
+              }
+              format = group?.[field]?.[0];
+            }
             if (!format) {
               let orig: any = initial;
               for (const part of [...keys, field]) orig = orig?.[part];
@@ -381,53 +415,25 @@ function Manual({
             )}
           </details>
         );
-      if (!prefix && key === "tls")
+      /*
+       * Nested objects with known sub-fields (TLS/uTLS/REALITY,
+       * transport incl. XHTTP/XDrive/mKCP and its xmux/download,
+       * multiplex incl. RMUX and brutal, FinalMask, AmneziaWG
+       * obfuscation, Sudoku HTTP mask, smart resolver pool) render
+       * as a sub-form; unknown nested fields from an imported
+       * config stay in the field state and round-trip untouched.
+       */
+      if (kind === "object" && (extra as any)[key])
         return (
           <details key={k}>
-            <summary>TLS · uTLS · REALITY</summary>
-            {form(
-              {
-                ...extra.tls,
-                "utls.enabled": ["boolean"],
-                "utls.fingerprint": [
-                  "string",
-                  "chrome",
-                  "firefox",
-                  "safari",
-                  "edge",
-                  "ios",
-                  "android",
-                  "randomized",
-                ],
-                "reality.enabled": ["boolean"],
-                "reality.public_key": ["string"],
-                "reality.short_id": ["string"],
-              },
-              "tls.",
-            )}
-          </details>
-        );
-      if (!prefix && key === "multiplex")
-        return (
-          <details key={k}>
-            <summary>Multiplex</summary>
-            {form(extra.multiplex, "multiplex.")}
-          </details>
-        );
-      if (!prefix && key === "transport")
-        return (
-          <details key={k}>
-            <summary>{t("Transport")}</summary>
-            {form(
-              {
-                type: ["string", "ws", "http", "httpupgrade", "grpc", "quic"],
-                path: ["string"],
-                host: ["string"],
-                headers: ["object"],
-                service_name: ["string"],
-              },
-              "transport.",
-            )}
+            <summary>
+              {key === "tls"
+                ? "TLS · uTLS · REALITY"
+                : key === "finalmask"
+                  ? "FinalMask"
+                  : label}
+            </summary>
+            {form((extra as any)[key], k + ".")}
           </details>
         );
       return (
@@ -446,11 +452,19 @@ function Manual({
                 <option key={x}>{x}</option>
               ))}
             </select>
-          ) : /certificate|client_key|^key$/.test(key) ? (
+          ) : /certificate|client_key|^key$/.test(key) ||
+            kind === "array" ||
+            kind === "object" ? (
             <textarea
               dir="ltr"
-              rows={4}
-              placeholder="-----BEGIN CERTIFICATE-----"
+              rows={kind === "array" || kind === "object" ? 3 : 4}
+              placeholder={
+                kind === "array"
+                  ? "[ … ]"
+                  : kind === "object"
+                    ? "{ … }"
+                    : "-----BEGIN CERTIFICATE-----"
+              }
               value={v}
               onChange={(e) => update(e.target.value)}
             />
@@ -463,7 +477,7 @@ function Manual({
               type={
                 kind === "integer"
                   ? "number"
-                  : /password|private_key|auth_key|psk|pre_shared_key|cookie/.test(
+                  : /password|private_key|auth_key|psk|pre_shared_key|cookie|tunnel_key|header_protection_key|secrets|join_link/.test(
                         key,
                       )
                     ? "password"
@@ -516,6 +530,7 @@ function Manual({
                   <optgroup label={t("VPN")}>
                     {[
                       "wireguard",
+                      "awg",
                       "openconnect",
                       "openvpn-client",
                       "ikev2-client",
@@ -534,6 +549,7 @@ function Manual({
                         (k) =>
                           ![
                             "wireguard",
+                            "awg",
                             "openconnect",
                             "openvpn-client",
                             "ikev2-client",
@@ -564,6 +580,12 @@ function Manual({
             />
           ) : (
             form(defs)
+          )}
+          {type !== "wireguard" && type !== "bond" && (
+            <details>
+              <summary>FinalMask</summary>
+              {form(extra.finalmask, "finalmask.")}
+            </details>
           )}
           {type !== "wireguard" && (
             <button className="link" onClick={() => more(!all)}>
@@ -1896,7 +1918,7 @@ export function Import({
               <>
                 <p>
                   {t(
-                    "WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale run inside the sing-box (Hiddify) core. Fill the form, or import an OpenVPN .ovpn file below.",
+                    "WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale run inside the sing-box (Hiddify) core. Fill the form, or import an OpenVPN .ovpn file below.",
                   )}
                 </p>
                 <Manual
@@ -1905,6 +1927,7 @@ export function Import({
                   set={setVPN}
                   types={[
                     "wireguard",
+                    "awg",
                     "openconnect",
                     "openvpn-client",
                     "ikev2-client",
@@ -2907,6 +2930,7 @@ export function Settings({
                     smux: "smux",
                     yamux: "yamux",
                     h2mux: "h2mux",
+                    rmux: "rmux",
                   })}
                   {input("streams", "Max streams · 1–256", 1, 256)}
                   {toggle("padding", "Mux padding")}
@@ -3037,6 +3061,16 @@ export function Settings({
                     title="Tor Core 0.4.9.18"
                     desc={t(
                       "Bundled Tor daemon (expert bundle) driven by the sing-box (Hiddify) core, with lyrebird for obfs4/snowflake/webtunnel bridges. Aether after Tor is not offered.",
+                    )}
+                  >
+                    <span>
+                      {info.core ? <Check size={16} /> : t("Missing core")}
+                    </span>
+                  </Label>
+                  <Label
+                    title="Xray"
+                    desc={t(
+                      "XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS encryption for Xray-compatible servers, through the sing-box (Hiddify) core",
                     )}
                   >
                     <span>

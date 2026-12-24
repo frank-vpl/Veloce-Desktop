@@ -1,7 +1,7 @@
 # FAQ
 
 **Is there a downloadable release?**
-Yes — version 0.3.6 packages are published on
+Yes — version 0.3.7 packages are published on
 [GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases).
 
 **System Proxy or TUN?**
@@ -17,7 +17,7 @@ bypass.
 **Which delay test should I use?**
 URL test (default) measures a real request through each server. TCP only connects to the server
 port. ICMP pings the server. Pick the type in Settings; stopping a batch cancels queued tests.
-WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode: their rows have no Test button and Test all skips them.
+WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode: their rows have no Test button and Test all skips them.
 
 **Is there a kill switch?**
 Strict routing applies while TUN is up, but there is no persistent system-wide firewall kill
@@ -35,6 +35,12 @@ password in Settings → Security for Argon2id-based protection. See the
 **Which languages does the interface support?**
 English, Persian, Arabic, Chinese, Russian, German and Turkish, with RTL layout for Persian and
 Arabic. Some desktop-only labels and errors remain in English.
+
+**Does it work with Xray servers?**
+Yes — Xray-compatible XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS
+encryption are supported through the sing-box (Hiddify) core, in manual add, pencil edit and
+imported configs. Newer Hiddify protocols (AmneziaWG, Juicity, TrustTunnel, Sudoku, Mieru,
+ShadowQUIC, DNSTT, MasterDNS, GooseRelay, Soar, Call, Bond) have manual forms too.
 
 **How is this different from Veloce for Android?**
 Same developer, same sing-box (Hiddify) and Aether cores and protocol coverage, but a Tauri/Rust desktop app with

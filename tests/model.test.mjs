@@ -904,3 +904,53 @@ test("automatic Tor bridges: url, validation, dedupe merge", () => {
   assert.equal(merged.bridges.split("\n").length, 2);
   assert.equal(torError({ ...torSettings({}), bridges: merged.bridges }), "");
 });
+test("Hiddify protocols: manual validation and import round-trip", async () => {
+  const { profileError, supported, endpoints, chainable, protocol } =
+    await import("../src/model.ts");
+  const good = [
+    { type: "awg", private_key: "k", address: ["10.8.0.2/32"], peers: [{ public_key: "p", address: "203.0.113.10", port: 51820 }] },
+    { type: "juicity", server: "j.example.com", server_port: 443, uuid: "11111111-2222-3333-4444-555555555555" },
+    { type: "trusttunnel", server: "t.example.com", server_port: 443, username: "u", password: "p" },
+    { type: "sudoku", server: "s.example.com", server_port: 443, key: "k" },
+    { type: "mieru", server: "m.example.com", portBindings: [{ protocol: "TCP", port: 443 }], username: "u", password: "p" },
+    { type: "shadowquic", server: "q.example.com", server_port: 443, username: "u", password: "p" },
+    { type: "dnstt", domain: "t.example.com", pubkey: "ab", resolvers: ["8.8.8.8"] },
+    { type: "masterdns", domains: ["t.example.com"], key: "k", resolvers: ["8.8.8.8"] },
+    { type: "gooserelay", script_keys: ["x"], tunnel_key: "ab" },
+    { type: "soar", domain: "t.example.com", public_key: "ab" },
+    { type: "call", platform: "vk", join_link: "https://vk.com/call/join/x" },
+    { type: "bond", outbounds: [
+      { outbound: { type: "socks", server: "127.0.0.1", server_port: 1080 }, download_ratio: 50, upload_ratio: 50 },
+      { outbound: { type: "socks", server: "127.0.0.1", server_port: 1081 }, download_ratio: 50, upload_ratio: 50 },
+    ] },
+  ];
+  for (const raw of good) {
+    assert.equal(profileError(raw), "", raw.type);
+    assert.ok(supported.includes(raw.type), raw.type);
+    const cfg = endpoints.includes(raw.type)
+      ? { endpoints: [{ ...raw, tag: raw.type }] }
+      : { outbounds: [{ ...raw, tag: raw.type }] };
+    const nodes = unpack(cfg, "src");
+    assert.equal(nodes.length, 1, raw.type);
+    assert.deepEqual(nodes[0].raw, cfg.endpoints?.[0] || cfg.outbounds[0]);
+  }
+  assert.equal(protocol("awg"), "AmneziaWG");
+  assert.equal(chainable("bond"), false);
+  assert.equal(chainable("juicity"), true);
+  assert.match(profileError({ type: "dnstt", domain: "t.example.com" }), /DNSTT/);
+  assert.match(profileError({ type: "call", platform: "bogus", join_link: "x" }), /Call/);
+  assert.match(
+    profileError({ type: "bond", outbounds: [
+      { outbound: { type: "socks" }, download_ratio: 10, upload_ratio: 10 },
+      { outbound: { type: "socks" }, download_ratio: 10, upload_ratio: 10 },
+    ] }),
+    /Bond/,
+  );
+  // XHTTP transport config imports untouched.
+  const xhttp = { type: "vless", tag: "X", server: "x.example.com", server_port: 443,
+    uuid: "11111111-2222-3333-4444-555555555555",
+    transport: { type: "xhttp", mode: "auto", host: "x.example.com", path: "/x",
+      xmux: { max_concurrency: "16-32" } },
+    finalmask: { tcp: [{ type: "fragment", settings: { packets: "tlshello" } }] } };
+  assert.deepEqual(unpack({ outbounds: [xhttp] }, "src")[0].raw, xhttp);
+});

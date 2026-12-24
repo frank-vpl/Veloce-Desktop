@@ -17,6 +17,9 @@
    "",
    "xtls-rprx-vision"
   ],
+  "encryption": [
+   "string"
+  ],
   "network": [
    "string",
    "tcp",
@@ -550,6 +553,493 @@
    "string"
   ]
  },
+ "juicity": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "uuid": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "congestion_control": [
+   "string",
+   "bbr",
+   "cubic",
+   "new_reno"
+  ],
+  "pinned_certchain_sha256": [
+   "string"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "underlay": [
+   "boolean"
+  ],
+  "tls": [
+   "object"
+  ],
+  "idle_timeout": [
+   "string"
+  ],
+  "keep_alive_period": [
+   "string"
+  ],
+  "max_concurrent_streams": [
+   "integer"
+  ],
+  "initial_packet_size": [
+   "integer"
+  ],
+  "disable_path_mtu_discovery": [
+   "boolean"
+  ]
+ },
+ "trusttunnel": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "health_check": [
+   "boolean"
+  ],
+  "quic": [
+   "boolean"
+  ],
+  "quic_congestion_control": [
+   "string",
+   "bbr",
+   "cubic",
+   "reno"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "sudoku": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "key": [
+   "string"
+  ],
+  "aead_method": [
+   "string",
+   "chacha20-poly1305",
+   "aes-128-gcm",
+   "none"
+  ],
+  "padding_min": [
+   "integer"
+  ],
+  "padding_max": [
+   "integer"
+  ],
+  "table_type": [
+   "string",
+   "prefer_entropy",
+   "prefer_ascii",
+   "up_ascii_down_entropy",
+   "up_entropy_down_ascii"
+  ],
+  "enable_pure_downlink": [
+   "boolean"
+  ],
+  "custom_table": [
+   "string"
+  ],
+  "custom_tables": [
+   "array"
+  ],
+  "multiplex": [
+   "string",
+   "off",
+   "auto",
+   "on"
+  ],
+  "http_mask": [
+   "object"
+  ]
+ },
+ "mieru": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ],
+  "portBindings": [
+   "array"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "multiplexing": [
+   "string",
+   "DEFAULT",
+   "LOW",
+   "MIDDLE",
+   "HIGH"
+  ],
+  "handshake_mode": [
+   "string",
+   "DEFAULT",
+   "STANDARD",
+   "NO_WAIT"
+  ]
+ },
+ "shadowquic": {
+  "tag": [
+   "string"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "username": [
+   "string"
+  ],
+  "password": [
+   "string"
+  ],
+  "server_name": [
+   "string"
+  ],
+  "alpn": [
+   "array"
+  ],
+  "congestion_control": [
+   "string",
+   "bbr",
+   "cubic",
+   "new_reno"
+  ],
+  "udp_over_stream": [
+   "boolean"
+  ],
+  "zero_rtt_handshake": [
+   "boolean"
+  ],
+  "network": [
+   "string",
+   "tcp",
+   "udp"
+  ]
+ },
+ "dnstt": {
+  "tag": [
+   "string"
+  ],
+  "domain": [
+   "string"
+  ],
+  "pubkey": [
+   "string"
+  ],
+  "resolvers": [
+   "array"
+  ],
+  "pretest-domain": [
+   "string"
+  ],
+  "pretest-record-type": [
+   "string",
+   "a",
+   "aaaa",
+   "cname",
+   "mx",
+   "ns",
+   "ptr",
+   "soa",
+   "srv",
+   "txt"
+  ],
+  "record-type": [
+   "string",
+   "txt",
+   "cname",
+   "a",
+   "aaaa",
+   "mx",
+   "ns",
+   "srv"
+  ],
+  "utls": [
+   "string"
+  ],
+  "single-resolver": [
+   "boolean"
+  ],
+  "dnstt-compat": [
+   "boolean"
+  ],
+  "clientid-size": [
+   "integer"
+  ],
+  "max-qname-len": [
+   "integer"
+  ],
+  "max-num-labels": [
+   "integer"
+  ],
+  "mtu": [
+   "integer"
+  ],
+  "max-streams": [
+   "integer"
+  ],
+  "idle-timeout": [
+   "string"
+  ],
+  "keepalive": [
+   "string"
+  ],
+  "smart_pool": [
+   "object"
+  ]
+ },
+ "masterdns": {
+  "tag": [
+   "string"
+  ],
+  "domains": [
+   "array"
+  ],
+  "resolvers": [
+   "array"
+  ],
+  "encryption": [
+   "string",
+   "none",
+   "xor",
+   "chacha20",
+   "aes-128-gcm",
+   "aes-192-gcm",
+   "aes-256-gcm"
+  ],
+  "key": [
+   "string"
+  ],
+  "mode": [
+   "string",
+   "socks5",
+   "tcp"
+  ],
+  "balancing": [
+   "string",
+   "random",
+   "round-robin",
+   "least-loss",
+   "lowest-latency",
+   "hybrid",
+   "loss-then-latency",
+   "least-loss-top-random",
+   "least-loss-top-round-robin"
+  ],
+  "packet_duplication": [
+   "integer"
+  ],
+  "setup_packet_duplication": [
+   "integer"
+  ],
+  "upload_compression": [
+   "string",
+   "off",
+   "zstd",
+   "lz4",
+   "zlib"
+  ],
+  "download_compression": [
+   "string",
+   "off",
+   "zstd",
+   "lz4",
+   "zlib"
+  ],
+  "base_encode": [
+   "boolean"
+  ],
+  "pretest_domain": [
+   "string"
+  ],
+  "pretest_record_type": [
+   "string"
+  ],
+  "workers": [
+   "integer"
+  ],
+  "ready_timeout": [
+   "string"
+  ],
+  "log_level": [
+   "string",
+   "debug",
+   "info",
+   "warn",
+   "error"
+  ],
+  "smart_pool": [
+   "object"
+  ]
+ },
+ "gooserelay": {
+  "tag": [
+   "string"
+  ],
+  "script_keys": [
+   "array"
+  ],
+  "tunnel_key": [
+   "string"
+  ],
+  "google_host": [
+   "string"
+  ],
+  "sni": [
+   "array"
+  ],
+  "udp_over_tcp": [
+   "boolean"
+  ],
+  "handshake_timeout": [
+   "string"
+  ],
+  "debug_timing": [
+   "boolean"
+  ]
+ },
+ "soar": {
+  "tag": [
+   "string"
+  ],
+  "domain": [
+   "string"
+  ],
+  "public_key": [
+   "string"
+  ],
+  "resolvers": [
+   "array"
+  ],
+  "pretest_domain": [
+   "string"
+  ],
+  "pretest_record_type": [
+   "string"
+  ],
+  "tcp": [
+   "string",
+   "auto",
+   "on",
+   "only",
+   "off"
+  ],
+  "safe_qname": [
+   "integer"
+  ],
+  "max_qname": [
+   "integer"
+  ],
+  "max_answer": [
+   "integer"
+  ],
+  "max_inflight": [
+   "integer"
+  ],
+  "max_streams": [
+   "integer"
+  ],
+  "hold": [
+   "string"
+  ],
+  "session_idle": [
+   "string"
+  ],
+  "smart_pool": [
+   "object"
+  ]
+ },
+ "call": {
+  "tag": [
+   "string"
+  ],
+  "platform": [
+   "string",
+   "vk",
+   "telemost",
+   "dion",
+   "wbstream",
+   "bitrix"
+  ],
+  "join_link": [
+   "string"
+  ],
+  "mode": [
+   "string",
+   "dc",
+   "video"
+  ],
+  "read_buffer": [
+   "integer"
+  ],
+  "max_buffered_amount": [
+   "integer"
+  ],
+  "memory_limit": [
+   "integer"
+  ],
+  "cookies": [
+   "array"
+  ]
+ },
+ "bond": {
+  "tag": [
+   "string"
+  ],
+  "outbounds": [
+   "array"
+  ]
+ },
  "wireguard": {
   "tag": [
    "string"
@@ -580,6 +1070,35 @@
   ],
   "udp_timeout": [
    "string"
+  ]
+ },
+ "awg": {
+  "tag": [
+   "string"
+  ],
+  "private_key": [
+   "string"
+  ],
+  "address": [
+   "array"
+  ],
+  "mtu": [
+   "integer"
+  ],
+  "listen_port": [
+   "integer"
+  ],
+  "awg": [
+   "object"
+  ],
+  "peers": [
+   "array"
+  ],
+  "mtu_discovery": [
+   "boolean"
+  ],
+  "fallback_address": [
+   "array"
   ]
  },
  "tailscale": {

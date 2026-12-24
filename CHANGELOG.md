@@ -4,6 +4,34 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.7] - 2026-12-24
+
+### Added
+
+- **More Hiddify protocols in manual add + pencil edit**: AmneziaWG
+  (VPN section, with obfuscation fields), Juicity, TrustTunnel,
+  Sudoku, Mieru, ShadowQUIC, DNSTT, MasterDNS, GooseRelay, Soar,
+  Call and Bond now have manual forms, import and pencil editing
+  like every other protocol, with required-field validation in the
+  form and again in Rust. SSH, SSTP, MASQUE, WireGuard, Psiphon and
+  WARP (Aether) were already covered. Bond legs are validated
+  (supported outbounds, ratios adding up to 100) and Bond is a
+  standalone profile (it has no detour, so it is not offered as a
+  Psiphon/Tor chain hop). AmneziaWG has no delay test, like the
+  other VPN endpoints; Bond/Call/DNSTT/MasterDNS/GooseRelay/Soar
+  delay tests always use the URL test.
+- **Xray transports**: XHTTP (host/path/mode, padding and session
+  options, xmux, h2 params, split download), Raw, mKCP and XDrive
+  joined the transport form next to WebSocket/HTTP/HTTPUpgrade/
+  gRPC (custom paths)/QUIC; FinalMask (tcp/udp masks) is editable
+  on every manual profile, multiplex gained RMUX (form and
+  Settings), Shadowsocks obfs-local stays available via plugin
+  fields, and VLESS gained the `encryption` field. Nested
+  sub-forms now store booleans/numbers with their real JSON types,
+  and unknown imported fields still round-trip through pencil
+  edits untouched. About, README (en/fa/zh/ru) and docs mention
+  Xray compatibility through the sing-box (Hiddify) core.
+
 ## [0.3.6] - 2026-12-24
 
 ### Fixed

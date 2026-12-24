@@ -112,6 +112,12 @@
   ],
   "certificate": [
    "string"
+  ],
+  "utls": [
+   "object"
+  ],
+  "reality": [
+   "object"
   ]
  },
  "multiplex": {
@@ -122,7 +128,8 @@
    "string",
    "smux",
    "yamux",
-   "h2mux"
+   "h2mux",
+   "rmux"
   ],
   "max_connections": [
    "integer"
@@ -134,6 +141,502 @@
    "integer"
   ],
   "padding": [
+   "boolean"
+  ],
+  "brutal": [
+   "object"
+  ]
+ },
+ "transport": {
+  "type": [
+   "string",
+   "raw",
+   "ws",
+   "http",
+   "httpupgrade",
+   "grpc",
+   "quic",
+   "xhttp",
+   "mkcp",
+   "xdrive"
+  ],
+  "host": [
+   "string"
+  ],
+  "path": [
+   "string"
+  ],
+  "headers": [
+   "object"
+  ],
+  "service_name": [
+   "string"
+  ],
+  "method": [
+   "string"
+  ],
+  "mode": [
+   "string",
+   "auto",
+   "packet-up",
+   "stream-up",
+   "stream-one"
+  ],
+  "max_early_data": [
+   "integer"
+  ],
+  "early_data_header_name": [
+   "string"
+  ],
+  "idle_timeout": [
+   "string"
+  ],
+  "ping_timeout": [
+   "string"
+  ],
+  "permit_without_stream": [
+   "boolean"
+  ],
+  "version": [
+   "integer"
+  ],
+  "x_padding_bytes": [
+   "string"
+  ],
+  "x_padding_obfs_mode": [
+   "boolean"
+  ],
+  "x_padding_key": [
+   "string"
+  ],
+  "x_padding_header": [
+   "string"
+  ],
+  "x_padding_placement": [
+   "string",
+   "queryInHeader",
+   "header",
+   "cookie",
+   "query"
+  ],
+  "x_padding_method": [
+   "string",
+   "repeat-x",
+   "tokenish"
+  ],
+  "uplink_http_method": [
+   "string",
+   "POST",
+   "GET"
+  ],
+  "session_placement": [
+   "string",
+   "path",
+   "query",
+   "header",
+   "cookie"
+  ],
+  "session_key": [
+   "string"
+  ],
+  "seq_placement": [
+   "string",
+   "path",
+   "query",
+   "header",
+   "cookie"
+  ],
+  "seq_key": [
+   "string"
+  ],
+  "uplink_data_placement": [
+   "string",
+   "body",
+   "header",
+   "cookie"
+  ],
+  "uplink_data_key": [
+   "string"
+  ],
+  "uplink_chunk_size": [
+   "integer"
+  ],
+  "no_grpc_header": [
+   "boolean"
+  ],
+  "no_sse_header": [
+   "boolean"
+  ],
+  "sc_max_each_post_bytes": [
+   "string"
+  ],
+  "sc_min_posts_interval_ms": [
+   "string"
+  ],
+  "sc_max_buffered_posts": [
+   "integer"
+  ],
+  "sc_stream_up_server_secs": [
+   "string"
+  ],
+  "xmux": [
+   "object"
+  ],
+  "h2_params": [
+   "object"
+  ],
+  "download": [
+   "object"
+  ],
+  "mtu": [
+   "integer"
+  ],
+  "tti": [
+   "integer"
+  ],
+  "uplink_capacity": [
+   "integer"
+  ],
+  "downlink_capacity": [
+   "integer"
+  ],
+  "cwnd_multiplier": [
+   "integer"
+  ],
+  "max_sending_window": [
+   "integer"
+  ],
+  "service": [
+   "string",
+   "google-drive",
+   "s3",
+   "template",
+   "local"
+  ],
+  "remote_folder": [
+   "string"
+  ],
+  "secrets": [
+   "array"
+  ],
+  "segment_bytes": [
+   "integer"
+  ],
+  "flush_interval_ms": [
+   "integer"
+  ],
+  "poll_interval_ms": [
+   "integer"
+  ],
+  "max_poll_interval_ms": [
+   "integer"
+  ],
+  "session_ttl_seconds": [
+   "integer"
+  ],
+  "concurrency": [
+   "integer"
+  ],
+  "eager_window_ms": [
+   "integer"
+  ],
+  "hole_timeout_ms": [
+   "integer"
+  ],
+  "template": [
+   "object"
+  ],
+  "s3": [
+   "object"
+  ],
+  "fronting_address": [
+   "string"
+  ],
+  "fronting_port": [
+   "integer"
+  ]
+ },
+ "finalmask": {
+  "tcp": [
+   "array"
+  ],
+  "udp": [
+   "array"
+  ],
+  "quicParams": [
+   "object"
+  ]
+ },
+ "awg": {
+  "jc": [
+   "integer"
+  ],
+  "jmin": [
+   "integer"
+  ],
+  "jmax": [
+   "integer"
+  ],
+  "s1": [
+   "integer"
+  ],
+  "s2": [
+   "integer"
+  ],
+  "s3": [
+   "integer"
+  ],
+  "s4": [
+   "integer"
+  ],
+  "h1": [
+   "string"
+  ],
+  "h2": [
+   "string"
+  ],
+  "h3": [
+   "string"
+  ],
+  "h4": [
+   "string"
+  ],
+  "i1": [
+   "string"
+  ],
+  "i2": [
+   "string"
+  ],
+  "i3": [
+   "string"
+  ],
+  "i4": [
+   "string"
+  ],
+  "i5": [
+   "string"
+  ],
+  "header_protection_key": [
+   "string"
+  ],
+  "content_padding_addition": [
+   "string"
+  ],
+  "rekey_after_time": [
+   "string"
+  ],
+  "rekey_timeout": [
+   "string"
+  ],
+  "reject_after_time": [
+   "string"
+  ]
+ },
+ "http_mask": {
+  "enabled": [
+   "boolean"
+  ],
+  "mode": [
+   "string",
+   "legacy",
+   "stream",
+   "poll",
+   "ws",
+   "auto"
+  ],
+  "host": [
+   "string"
+  ],
+  "path_root": [
+   "string"
+  ],
+  "multiplex": [
+   "string",
+   "off",
+   "auto",
+   "on"
+  ],
+  "tls": [
+   "object"
+  ]
+ },
+ "smart_pool": {
+  "enabled": [
+   "boolean"
+  ],
+  "load_balance": [
+   "string"
+  ],
+  "deadline": [
+   "string"
+  ],
+  "per_attempt": [
+   "string"
+  ],
+  "probe_interval": [
+   "string"
+  ],
+  "down_after": [
+   "integer"
+  ],
+  "duplicate": [
+   "integer"
+  ]
+ },
+ "brutal": {
+  "enabled": [
+   "boolean"
+  ],
+  "up_mbps": [
+   "integer"
+  ],
+  "down_mbps": [
+   "integer"
+  ]
+ },
+ "xmux": {
+  "max_concurrency": [
+   "string"
+  ],
+  "max_connections": [
+   "string"
+  ],
+  "c_max_reuse_times": [
+   "string"
+  ],
+  "h_max_request_times": [
+   "string"
+  ],
+  "h_max_reusable_secs": [
+   "string"
+  ],
+  "h_keep_alive_period": [
+   "integer"
+  ]
+ },
+ "utls": {
+  "enabled": [
+   "boolean"
+  ],
+  "fingerprint": [
+   "string",
+   "chrome",
+   "firefox",
+   "safari",
+   "edge",
+   "ios",
+   "android",
+   "randomized"
+  ]
+ },
+ "reality": {
+  "enabled": [
+   "boolean"
+  ],
+  "public_key": [
+   "string"
+  ],
+  "short_id": [
+   "string"
+  ]
+ },
+ "download": {
+  "host": [
+   "string"
+  ],
+  "path": [
+   "string"
+  ],
+  "headers": [
+   "object"
+  ],
+  "server": [
+   "string"
+  ],
+  "server_port": [
+   "integer"
+  ],
+  "tls": [
+   "object"
+  ],
+  "xmux": [
+   "object"
+  ],
+  "x_padding_bytes": [
+   "string"
+  ],
+  "no_grpc_header": [
+   "boolean"
+  ],
+  "no_sse_header": [
+   "boolean"
+  ],
+  "uplink_http_method": [
+   "string",
+   "POST",
+   "GET"
+  ],
+  "session_placement": [
+   "string",
+   "path",
+   "query",
+   "header",
+   "cookie"
+  ],
+  "seq_placement": [
+   "string",
+   "path",
+   "query",
+   "header",
+   "cookie"
+  ]
+ },
+ "s3": {
+  "endpoint": [
+   "string"
+  ],
+  "region": [
+   "string"
+  ],
+  "bucket": [
+   "string"
+  ],
+  "path_style": [
+   "boolean"
+  ]
+ },
+ "h2_params": {
+  "max_concurrent_streams": [
+   "integer"
+  ],
+  "strict_max_concurrent_requests": [
+   "boolean"
+  ],
+  "max_decoder_header_table_size": [
+   "integer"
+  ],
+  "max_encoder_header_table_size": [
+   "integer"
+  ],
+  "max_read_frame_size": [
+   "integer"
+  ],
+  "max_receive_buffer_per_connection": [
+   "integer"
+  ],
+  "max_receive_buffer_per_stream": [
+   "integer"
+  ],
+  "send_ping_timeout": [
+   "string"
+  ],
+  "ping_timeout": [
+   "string"
+  ],
+  "write_byte_timeout": [
+   "string"
+  ],
+  "permit_prohibited_cipher_suites": [
    "boolean"
   ]
  }

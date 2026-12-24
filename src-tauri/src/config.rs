@@ -69,7 +69,6 @@ pub fn check(v: &V) -> Result<()> {
                             | "file_descriptor"
                             | "system"
                             | "system_interface"
-                            | "platform"
                             | "listen"
                             | "plugin_path"
                             | "external_ui"
@@ -83,6 +82,10 @@ pub fn check(v: &V) -> Result<()> {
                             | "download_detour"
                             | "certificate_provider"
                     )
+                    // `platform` is the Call outbound's service
+                    // field; anywhere else it stays rejected.
+                    || (k == "platform"
+                        && obj.get("type").and_then(V::as_str) != Some("call"))
                     || (k == "plugin"
                         && !matches!(value.as_str(), Some("obfs-local" | "v2ray-plugin" | "")))
                 {
@@ -129,12 +132,22 @@ pub fn proxy_kind(kind: &str) -> bool {
             | "shadowquic"
             | "sudoku"
             | "mieru"
+            | "juicity"
+            | "trusttunnel"
+            | "dnstt"
+            | "masterdns"
+            | "gooserelay"
+            | "soar"
+            | "call"
+            | "bond"
+            | "awg"
     )
 }
 pub fn endpoint_kind(kind: &str) -> bool {
     matches!(
         kind,
         "wireguard"
+            | "awg"
             | "tailscale"
             | "openconnect"
             | "openvpn-client"
@@ -625,6 +638,140 @@ fn validate_endpoint(selected: &mut V, kind: &str) -> Result<()> {
             selected["tls"] = json!({"enabled": true});
         }
     }
+    // Newer Hiddify outbounds/endpoints: clear required-field
+    // errors here instead of a core startup failure. The core
+    // still validates every option value itself.
+    match kind {
+        "awg" => {
+            if selected["private_key"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+                || selected["peers"][0]["public_key"]
+                    .as_str()
+                    .is_none_or(|v| v.trim().is_empty())
+                || selected["peers"][0]["address"]
+                    .as_str()
+                    .is_none_or(|v| v.trim().is_empty())
+                || selected["peers"][0]["port"].as_u64().is_none()
+            {
+                return Err("Invalid AmneziaWG endpoint".into());
+            }
+        }
+        "juicity" | "trusttunnel" | "sudoku" | "shadowquic" => {
+            if selected["server"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+            {
+                return Err("Missing server".into());
+            }
+        }
+        "mieru" => {
+            if selected["server"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+                || selected["portBindings"]
+                    .as_array()
+                    .is_none_or(|v| v.is_empty())
+            {
+                return Err("Mieru needs a server and port bindings".into());
+            }
+        }
+        "dnstt" => {
+            if selected["domain"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+                || selected["pubkey"]
+                    .as_str()
+                    .is_none_or(|v| v.trim().is_empty())
+                || selected["resolvers"]
+                    .as_array()
+                    .is_none_or(|v| v.is_empty())
+            {
+                return Err("DNSTT needs a domain, public key and resolver".into());
+            }
+        }
+        "masterdns" => {
+            let domains_ok = selected["domains"]
+                .as_array()
+                .is_some_and(|v| !v.is_empty())
+                || selected["domains"]
+                    .as_str()
+                    .is_some_and(|v| !v.trim().is_empty());
+            let resolvers_ok = selected["resolvers"]
+                .as_array()
+                .is_some_and(|v| !v.is_empty())
+                || selected["resolvers"]
+                    .as_str()
+                    .is_some_and(|v| !v.trim().is_empty());
+            if !domains_ok
+                || !resolvers_ok
+                || selected["key"].as_str().is_none_or(|v| v.trim().is_empty())
+            {
+                return Err("MasterDNS needs a domain, key and resolver".into());
+            }
+        }
+        "gooserelay" => {
+            if selected["script_keys"]
+                .as_array()
+                .is_none_or(|v| v.is_empty())
+                || selected["tunnel_key"]
+                    .as_str()
+                    .is_none_or(|v| v.trim().is_empty())
+            {
+                return Err("GooseRelay needs script keys and a tunnel key".into());
+            }
+        }
+        "soar" => {
+            if selected["domain"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+                || selected["public_key"]
+                    .as_str()
+                    .is_none_or(|v| v.trim().is_empty())
+            {
+                return Err("Soar needs a domain and public key".into());
+            }
+        }
+        "call" => {
+            if !matches!(
+                selected["platform"].as_str(),
+                Some("vk" | "telemost" | "dion" | "wbstream" | "bitrix")
+            ) || selected["join_link"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+            {
+                return Err("Call needs a platform and a join link".into());
+            }
+        }
+        "bond" => {
+            let legs = selected["outbounds"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            if legs.len() < 2 {
+                return Err("Bond needs at least two legs".into());
+            }
+            for key in ["download_ratio", "upload_ratio"] {
+                let total: u64 = legs
+                    .iter()
+                    .map(|leg| leg[key].as_u64().unwrap_or(0) * leg["count"].as_u64().unwrap_or(1))
+                    .sum();
+                if total != 100 {
+                    return Err("Bond ratios must add up to 100".into());
+                }
+            }
+            for leg in &legs {
+                let leg_kind = leg["outbound"]["type"].as_str().unwrap_or("");
+                if !proxy_kind(leg_kind)
+                    || matches!(leg_kind, "bond" | "tor" | "aether" | "psiphon")
+                {
+                    return Err("Bond legs must be supported server outbounds".into());
+                }
+                check(&leg["outbound"])?;
+            }
+        }
+        _ => {}
+    }
     if kind == "tailscale" {
         if selected["auth_key"]
             .as_str()
@@ -713,7 +860,7 @@ pub fn build(
             "server-after" => {
                 let mut server = crate::aether::psiphon_server(n);
                 let server_kind = server["type"].as_str().unwrap_or("").to_owned();
-                if !proxy_kind(&server_kind) || server_kind == "tor" {
+                if !proxy_kind(&server_kind) || matches!(server_kind.as_str(), "tor" | "bond") {
                     return Err(
                         "Choose a server or paste its link or config for this Psiphon chain mode"
                             .into(),
@@ -760,7 +907,7 @@ pub fn build(
             let mut server = n["raw"]["tor"]["server"].clone();
             let server_kind = server["type"].as_str().unwrap_or("").to_owned();
             if !proxy_kind(&server_kind)
-                || matches!(server_kind.as_str(), "tor" | "aether" | "psiphon")
+                || matches!(server_kind.as_str(), "tor" | "aether" | "psiphon" | "bond")
             {
                 return Err("Choose the other hop for this Tor chain".into());
             }
@@ -900,6 +1047,10 @@ pub fn build(
             return Err("Invalid server port".into());
         }
     }
+    if s["mux"] != "off" && !matches!(s["mux"].as_str(), Some("smux" | "yamux" | "h2mux" | "rmux"))
+    {
+        return Err("Invalid multiplex protocol".into());
+    }
     if s["mux"] != "off"
         && matches!(
             selected_kind.as_str(),
@@ -928,7 +1079,7 @@ pub fn build(
     if psiphon_mode == "after-server" {
         let mut server = crate::aether::psiphon_server(n);
         let server_kind = server["type"].as_str().unwrap_or("").to_owned();
-        if !proxy_kind(&server_kind) || server_kind == "tor" {
+        if !proxy_kind(&server_kind) || matches!(server_kind.as_str(), "tor" | "bond") {
             return Err(
                 "Choose a server or paste its link or config for this Psiphon chain mode".into(),
             );
@@ -1453,6 +1604,101 @@ mod tests {
             let mut r = request();
             r.node = json!({"endpoint":true,"raw":raw});
             assert!(build(&r, Path::new("resources"), 12334, 12335, "secret", false).is_err());
+        }
+    }
+    #[test]
+    fn hiddify_protocols_and_transports_build() {
+        // Every newly added manual type builds into the right
+        // list (awg is an endpoint, the rest outbounds), XHTTP /
+        // FinalMask / RMUX fields pass through untouched, and
+        // Bond/Call validation rejects bad shapes clearly.
+        let cases: Vec<(V, bool)> = vec![
+            (
+                json!({"type":"awg","tag":"A","private_key":"k","address":["10.8.0.2/32"],"awg":{"jc":4,"h1":"1111111"},"peers":[{"address":"203.0.113.10","port":51820,"public_key":"p","allowed_ips":["0.0.0.0/0"]}]}),
+                true,
+            ),
+            (
+                json!({"type":"juicity","tag":"J","server":"j.example.com","server_port":443,"uuid":"11111111-2222-3333-4444-555555555555","tls":{"enabled":true}}),
+                false,
+            ),
+            (
+                json!({"type":"trusttunnel","tag":"T","server":"t.example.com","server_port":443,"username":"u","password":"p","tls":{"enabled":true}}),
+                false,
+            ),
+            (
+                json!({"type":"sudoku","tag":"S","server":"s.example.com","server_port":443,"key":"k","http_mask":{"enabled":true,"mode":"stream"}}),
+                false,
+            ),
+            (
+                json!({"type":"mieru","tag":"M","server":"m.example.com","portBindings":[{"protocol":"TCP","port":443}],"username":"u","password":"p"}),
+                false,
+            ),
+            (
+                json!({"type":"shadowquic","tag":"Q","server":"q.example.com","server_port":443,"username":"u","password":"p"}),
+                false,
+            ),
+            (
+                json!({"type":"dnstt","tag":"D","domain":"t.example.com","pubkey":"ab","resolvers":["8.8.8.8"]}),
+                false,
+            ),
+            (
+                json!({"type":"masterdns","tag":"MD","domains":["t.example.com"],"key":"k","resolvers":["8.8.8.8"]}),
+                false,
+            ),
+            (
+                json!({"type":"gooserelay","tag":"G","script_keys":["x"],"tunnel_key":"ab"}),
+                false,
+            ),
+            (
+                json!({"type":"soar","tag":"SO","domain":"t.example.com","public_key":"ab"}),
+                false,
+            ),
+            (
+                json!({"type":"call","tag":"C","platform":"vk","join_link":"https://vk.com/call/join/x"}),
+                false,
+            ),
+            (
+                json!({"type":"bond","tag":"B","outbounds":[{"outbound":{"type":"socks","server":"127.0.0.1","server_port":1080},"download_ratio":50,"upload_ratio":50},{"outbound":{"type":"socks","server":"127.0.0.1","server_port":1081},"download_ratio":50,"upload_ratio":50}]}),
+                false,
+            ),
+            (
+                json!({"type":"vless","tag":"X","server":"x.example.com","server_port":443,"uuid":"11111111-2222-3333-4444-555555555555","encryption":"none","transport":{"type":"xhttp","mode":"auto","host":"x.example.com","path":"/x","xmux":{"max_concurrency":"16-32"}},"multiplex":{"enabled":true,"protocol":"rmux"},"finalmask":{"tcp":[{"type":"fragment","settings":{"packets":"tlshello"}}]}}),
+                false,
+            ),
+        ];
+        for (raw, endpoint) in cases {
+            let kind = raw["type"].as_str().unwrap().to_owned();
+            let mut r = request();
+            r.node = json!({"raw": raw});
+            let cfg = build(&r, Path::new("resources"), 12334, 12335, "secret", true)
+                .unwrap_or_else(|e| panic!("{kind}: {e}"));
+            let list = if endpoint {
+                &cfg["endpoints"]
+            } else {
+                &cfg["outbounds"]
+            };
+            let selected = list
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|o| o["tag"] == "v-selected")
+                .unwrap_or_else(|| panic!("{kind} missing"));
+            assert_eq!(selected["type"], kind);
+            if kind == "vless" {
+                assert_eq!(selected["transport"]["type"], "xhttp");
+                assert_eq!(selected["multiplex"]["protocol"], "rmux");
+                assert!(selected["finalmask"]["tcp"].is_array());
+            }
+        }
+        for raw in [
+            json!({"type":"bond","tag":"B","outbounds":[{"outbound":{"type":"socks"},"download_ratio":10,"upload_ratio":10},{"outbound":{"type":"socks"},"download_ratio":10,"upload_ratio":10}]}),
+            json!({"type":"call","tag":"C","platform":"bogus","join_link":"x"}),
+            json!({"type":"dnstt","tag":"D","domain":"t.example.com"}),
+            json!({"type":"socks","tag":"S","server":"127.0.0.1","server_port":1080,"platform":"vk"}),
+        ] {
+            let mut r = request();
+            r.node = json!({"raw": raw});
+            assert!(build(&r, Path::new("resources"), 12334, 12335, "secret", true).is_err());
         }
     }
     #[test]

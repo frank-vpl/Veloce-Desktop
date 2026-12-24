@@ -245,11 +245,12 @@ for Psiphon always use the URL test.
 
 | Category | Supported |
 | --- | --- |
-| Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
-| VPN endpoints | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
+| Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat · Juicity · TrustTunnel · Sudoku · Mieru · ShadowQUIC · DNSTT · MasterDNS · GooseRelay · Soar · Call · Bond |
+| VPN endpoints | WireGuard · AmneziaWG · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | Bundled cores | Aether (Cloudflare WARP: MASQUE · WireGuard · Gool · Gool classic · MASQUE-in-MASQUE) · Psiphon tunnel core (free Psiphon, chainable with any config or Aether in either direction) |
-| Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
-| Security | TLS · REALITY · uTLS fingerprinting |
+| Transports | Raw (TCP) · WebSocket · HTTP · HTTPUpgrade · gRPC (custom path) · QUIC · XHTTP (Xray) · mKCP · XDrive · FinalMask · Multiplex (smux/yamux/h2mux/RMUX) · Shadowsocks obfs-local |
+| Security | TLS · REALITY · uTLS fingerprinting · VLESS encryption (Xray) |
+| Xray | XHTTP, FinalMask, mKCP, Raw, XDrive, custom gRPC paths and VLESS encryption for Xray-compatible servers, through the sing-box (Hiddify) core |
 
 Support for individual options depends on the sing-box (Hiddify) core v6.2.1, the Aether core v2.5.0 and the host.
 

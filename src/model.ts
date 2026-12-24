@@ -89,6 +89,7 @@ export const defaults: Obj = {
 };
 export const endpoints = [
   "wireguard",
+  "awg",
   "tailscale",
   "openconnect",
   "openvpn-client",
@@ -115,6 +116,14 @@ export const supported = [
   "sudoku",
   "mieru",
   "shadowquic",
+  "juicity",
+  "trusttunnel",
+  "dnstt",
+  "masterdns",
+  "gooserelay",
+  "soar",
+  "call",
+  "bond",
   /*
    * Aether is not a sing-box outbound: the desktop app runs the bundled
    * Aether core (Cloudflare WARP) itself and points sing-box at its local
@@ -140,6 +149,18 @@ export const protocols: Record<string, string> = {
   shadowsocks: "Shadowsocks",
   hysteria2: "Hysteria 2",
   wireguard: "WireGuard",
+  awg: "AmneziaWG",
+  juicity: "Juicity",
+  trusttunnel: "TrustTunnel",
+  sudoku: "Sudoku",
+  mieru: "Mieru",
+  shadowquic: "ShadowQUIC",
+  dnstt: "DNSTT",
+  masterdns: "MasterDNS",
+  gooserelay: "GooseRelay",
+  soar: "Soar",
+  call: "Call",
+  bond: "Bond",
   anytls: "AnyTLS",
   trojan: "Trojan",
   shadowtls: "ShadowTLS",
@@ -1452,6 +1473,80 @@ export function profileError(raw: Obj): string {
     !raw.tls?.peer_fingerprint
   )
     return "OpenVPN needs a CA certificate; import the .ovpn file or paste the CA under TLS";
+  if (raw.type === "awg") {
+    if (!raw.private_key)
+      return "WireGuard configuration is missing PrivateKey";
+    const address = Array.isArray(raw.address) ? raw.address : [raw.address];
+    if (!address.filter(Boolean).length)
+      return "WireGuard configuration is missing Address";
+    const peer = raw.peers?.[0];
+    if (!peer?.public_key)
+      return "WireGuard configuration is missing PublicKey";
+    if (!peer?.address || !peer?.port) return "Invalid WireGuard endpoint";
+  }
+  if (
+    ["juicity", "trusttunnel", "sudoku", "mieru", "shadowquic"].includes(
+      raw.type,
+    ) &&
+    !String(raw.server || "").trim()
+  )
+    return "Missing server";
+  if (raw.type === "juicity" && !raw.uuid) return "Missing UUID";
+  if (raw.type === "sudoku" && !raw.key) return "Missing key";
+  if (
+    raw.type === "mieru" &&
+    (!Array.isArray(raw.portBindings) || !raw.portBindings.length)
+  )
+    return "Mieru needs port bindings";
+  if (raw.type === "dnstt") {
+    if (!raw.domain || !raw.pubkey) return "DNSTT needs a domain and public key";
+    if (!Array.isArray(raw.resolvers) || !raw.resolvers.length)
+      return "DNSTT needs at least one resolver";
+  }
+  if (raw.type === "masterdns") {
+    const domains = Array.isArray(raw.domains) ? raw.domains : [raw.domains];
+    if (!domains.filter(Boolean).length || !raw.key)
+      return "MasterDNS needs a domain and key";
+    const resolvers = Array.isArray(raw.resolvers)
+      ? raw.resolvers
+      : [raw.resolvers];
+    if (!resolvers.filter(Boolean).length)
+      return "MasterDNS needs at least one resolver";
+  }
+  if (raw.type === "gooserelay") {
+    if (!Array.isArray(raw.script_keys) || !raw.script_keys.length || !raw.tunnel_key)
+      return "GooseRelay needs script keys and a tunnel key";
+  }
+  if (raw.type === "soar" && (!raw.domain || !raw.public_key))
+    return "Soar needs a domain and public key";
+  if (raw.type === "call") {
+    if (
+      !["vk", "telemost", "dion", "wbstream", "bitrix"].includes(raw.platform)
+    )
+      return "Call needs a platform";
+    if (!String(raw.join_link || "").trim()) return "Call needs a join link";
+  }
+  if (raw.type === "bond") {
+    const legs = Array.isArray(raw.outbounds) ? raw.outbounds : [];
+    if (legs.length < 2) return "Bond needs at least two legs";
+    for (const key of ["download_ratio", "upload_ratio"]) {
+      const total = legs.reduce(
+        (sum: number, leg: Obj) =>
+          sum + Number(leg?.[key] || 0) * Number(leg?.count || 1),
+        0,
+      );
+      if (total !== 100) return "Bond ratios must add up to 100";
+    }
+    if (
+      legs.some(
+        (leg: Obj) =>
+          !leg?.outbound?.type ||
+          !supported.includes(leg.outbound.type) ||
+          ["bond", "aether", "psiphon", "tor"].includes(leg.outbound.type),
+      )
+    )
+      return "Bond legs must be supported server outbounds";
+  }
   if (
     raw.server_port !== undefined &&
     (!Number.isInteger(raw.server_port) ||
@@ -1554,7 +1649,11 @@ export const psiphonMode = (mode: unknown): string =>
   (psiphonModes.includes(String(mode)) ? String(mode) : "alone");
 export const chainable = (type: unknown): boolean =>
   supported.includes(String(type)) &&
-  !["aether", "psiphon", "tor"].includes(String(type));
+  /*
+   * Bond has no detour field, so it cannot be dialed through
+   * Psiphon/Tor; it is a standalone selected profile only.
+   */
+  !["aether", "psiphon", "tor", "bond"].includes(String(type));
 export function psiphonError(p: PsiphonSettings): string {
   if (!psiphonModes.includes(psiphonMode(p.mode)))
     return "Invalid Psiphon mode";

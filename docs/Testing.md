@@ -25,11 +25,18 @@ interface tests, Rust format check and Rust tests on every build, and the smoke 
   profile preset to the URL type, in every interface language
 - Create a local subscription, add configs into it one by one and as a list,
   and add a local config choosing it (or a new one) as the destination
-- Add WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
+- Add WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
   Tailscale profiles with the manual forms (the Manual Protocol list's
   VPN section starts with WireGuard, like Add profile → VPN); connect,
-  cancel while connecting, disconnect; check none of the seven has a
+  cancel while connecting, disconnect; check none of the eight has a
   Test button in any delay mode and Test all skips them
+- Add Juicity, TrustTunnel, Sudoku, Mieru, ShadowQUIC, DNSTT, MasterDNS,
+  GooseRelay, Soar, Call and Bond profiles manually and by import; edit
+  each with the pencil and check unknown fields survive. Add a VLESS
+  Xray server with XHTTP (host/path/mode/xmux), FinalMask, mKCP, Raw,
+  XDrive, a custom gRPC path, RMUX multiplex and VLESS encryption;
+  check the delay test for Bond/Call/DNSTT/MasterDNS/GooseRelay/Soar
+  always uses the URL test
 - Add Tor profiles in all four modes (alone, Tor → server, server →
   Tor, Aether → Tor) with exit country and a bridge line; edit and
   delete one with the pencil; check connecting never asks about

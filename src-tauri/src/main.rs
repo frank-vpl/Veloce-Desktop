@@ -543,6 +543,7 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
             kind.as_str(),
             Some(
                 "wireguard"
+                    | "awg"
                     | "openconnect"
                     | "openvpn-client"
                     | "ikev2-client"
@@ -565,7 +566,16 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
      * delay test is always a real URL request through the tunnel,
      * whatever test type is selected in Settings.
      */
-    let test_kind = if aether::is_aether(&req.node) || aether::is_psiphon(&req.node) {
+    /*
+     * Bond, Call, DNSTT, MasterDNS, GooseRelay and Soar have no
+     * single server host to TCP/ICMP-probe either; their delay
+     * test is always the real URL request through the tunnel.
+     */
+    let url_only = matches!(
+        raw["type"].as_str(),
+        Some("bond" | "call" | "dnstt" | "masterdns" | "gooserelay" | "soar")
+    );
+    let test_kind = if aether::is_aether(&req.node) || aether::is_psiphon(&req.node) || url_only {
         "url"
     } else {
         s["test"].as_str().unwrap_or("url")
