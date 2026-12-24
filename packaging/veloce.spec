@@ -4,7 +4,7 @@ Release: 1
 Summary: Veloce desktop network client
 License: GPL-3.0-only
 URL: https://github.com/frank-vpl/Veloce-Desktop
-Requires: gtk3, webkit2gtk4.1, glib2, polkit, gsettings-desktop-schemas
+Requires: gtk3, webkit2gtk4.1, glib2, polkit, gsettings-desktop-schemas, nftables
 Recommends: libayatana-appindicator-gtk3
 AutoReqProv: no
 %global debug_package %{nil}

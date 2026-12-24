@@ -31,7 +31,7 @@ Cloudflare WARP profiles, the Psiphon core, and the bundled Tor core **0.4.9.18*
 Tor daemon, expert bundle) for Tor profiles. No separate core installation is needed; release
 packages include all cores.
 
-> **Status:** version **0.3.12** is published on GitHub Releases. Windows builds are unsigned and
+> **Status:** version **0.3.13** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
@@ -49,7 +49,7 @@ packages include all cores.
 - **Region routing** — Iran, China, Russia, Afghanistan, Indonesia, Turkey, Brazil and Other; Off / Automatic / Custom with independent GeoSite and GeoIP toggles and bundled rule sets
 - **Per-process proxy** — include/exclude by executable name in TUN mode
 - **Custom routing rules** — ordered domain suffix/keyword, IP/CIDR, port/range and process rules → proxy/direct/block, enable/disable per rule, applied before region routing, persisted with full add/edit/delete/reorder UI
-- **WebRTC route** — Settings → Network: **Through proxy** (default, WebRTC/STUN goes through the selected server/chain), **Direct (bypass)** or **Block** (reject), matched on the sniffed STUN/DTLS protocols plus the STUN/TURN ports, before custom/region/split rules; on Windows in VPN (TUN) mode a firewall guard also blocks browser WebRTC that tries to bypass the tunnel (per-interface STUN); in System Proxy mode apps that ignore the OS proxy are not covered
+- **WebRTC route** — Settings → Network: **Through proxy** (default, WebRTC/STUN goes through the selected server/chain), **Direct (bypass)** or **Block** (reject), matched on the sniffed STUN/DTLS protocols plus the STUN/TURN ports, before custom/region/split rules; in VPN (TUN) mode on Windows, Linux and macOS a firewall guard also blocks browser WebRTC that tries to bypass the tunnel (per-interface STUN); in System Proxy mode apps that ignore the OS proxy are not covered
 - **LAN/Wi-Fi sharing** — mixed/SOCKS5/HTTP protocol, custom port, bind choice (all interfaces or LAN address only), optional username/password authentication, LAN IP, copy link and QR code, live start/stop and status on a trusted LAN
 - **Exit location** — the Home server card shows the exit flag and city/country (ipwho.is, with freeipapi.com fallback, through the tunnel/proxy; first try 2 seconds after connecting, up to 5 tries, otherwise only the globe icon; once received it stays for that connection — tab switches, the server list and window focus changes never reload it, only disconnect or a server switch resets it)
 - **Encrypted vault** — profiles in an AES-GCM vault, optional Argon2id vault password

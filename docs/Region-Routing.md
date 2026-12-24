@@ -66,27 +66,33 @@ The WebRTC rules are evaluated before custom routing rules, LAN bypass, region r
 split tunneling, so the chosen route wins over all of them; the TUN loop guard for the
 bundled Aether/Psiphon/Tor child processes still comes first.
 
-On Windows in VPN (TUN) mode, **Through proxy** and **Block** also install a firewall
-guard (dynamic WFP filters in the elevated helper, removed on disconnect) while connected.
-Browsers gather ICE candidates per interface and bind a UDP socket to the physical
-adapter; Windows then sends that socket's STUN outside the TUN default route, so it never
-reaches the core and no route rule can see it — that is how a leak test could still show
-the real public IP. The guard blocks outbound UDP (all ports, so ICE media to arbitrary
-peer ports is covered) and TCP to the STUN/TURN ports, except traffic from the TUN or
-loopback addresses, the bundled Veloce/Aether/Psiphon/Tor/lyrebird processes, DHCP, and —
-with LAN bypass on — private remote addresses. STUN from the TUN candidate still enters
-the core and follows the route above; with Tor or a TCP-only server it fails closed
-instead of leaking. **Direct** installs no guard. Local host candidates (private LAN or
-TUN addresses) can still be enumerated by the browser; the guard stops the public
-address from leaking, it does not hide local candidates.
+In VPN (TUN) mode on Windows, Linux and macOS, **Through proxy** and **Block** also
+install a firewall guard in the elevated helper while connected: dynamic WFP filters on
+Windows, an nftables table (iptables/ip6tables fallback) on Linux, and a pf anchor under
+`com.apple` on macOS. The guard is removed on disconnect, server switch or app exit, and
+on Linux/macOS a watchdog removes it if the helper itself dies. Browsers gather ICE
+candidates per interface and bind a UDP socket to the physical adapter; that socket's
+STUN can leave outside the TUN default route, so it never reaches the core and no route
+rule can see it — that is how a leak test could still show the real public IP. The guard
+blocks outbound UDP (all ports, so ICE media to arbitrary peer ports is covered) and TCP
+to the STUN/TURN ports, except traffic from the TUN or loopback addresses, the bundled
+Veloce/Aether/Psiphon/Tor/lyrebird processes, DHCP, and — with LAN bypass on — private
+remote addresses. On Linux/macOS the core and Tor run as root in the helper and are
+exempt by user, while Aether/Psiphon (started before the TUN from the unelevated app) are
+exempt by the local source ports of their already-open sockets. If the guard cannot be
+installed, the connect fails closed with a clear error instead of leaking. STUN from the
+TUN candidate still enters the core and follows the route above; with Tor or a TCP-only
+server it fails closed instead of leaking. **Direct** installs no guard. Local host
+candidates (private LAN or TUN addresses) can still be enumerated by the browser; the
+guard stops the public address from leaking, it does not hide local candidates.
 
 Honest limits:
 
-- Outside Windows VPN (TUN) mode, the setting applies to traffic that **reaches Veloce**:
+- Outside VPN (TUN) mode, the setting applies to traffic that **reaches Veloce**:
   in Proxy mode only apps pointed at the local SOCKS5/HTTP inbound; in System Proxy mode
   only apps that honor the OS proxy — a browser or app that ignores the system proxy
   sends WebRTC outside Veloce and cannot be covered by any of the three values. Use VPN
-  (TUN) mode on Windows for the firewall guard.
+  (TUN) mode for the firewall guard.
 - In **Through proxy** mode the selected server/chain must support UDP. With a TCP-only
   server or a Tor profile, WebRTC fails instead of leaking outside the tunnel; choose
   Direct or Block, or a UDP-capable server, if calls must work.

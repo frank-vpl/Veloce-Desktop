@@ -144,7 +144,7 @@ Architecture: amd64
 Maintainer: Hossein Pira <h3dev.pira@gmail.com>
 Section: net
 Priority: optional
-Depends: libwebkit2gtk-4.1-0, libgtk-3-0 | libgtk-3-0t64, libayatana-appindicator3-1, gsettings-desktop-schemas, pkexec | policykit-1
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0 | libgtk-3-0t64, libayatana-appindicator3-1, gsettings-desktop-schemas, pkexec | policykit-1, nftables | iptables
 Recommends: iputils-ping
 Description: Veloce desktop network client with embedded sing-box (Hiddify), Aether and Psiphon cores
 """)

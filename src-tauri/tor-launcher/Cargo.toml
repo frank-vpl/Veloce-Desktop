@@ -1,6 +1,6 @@
 [package]
 name = "veloce-tor"
-version = "0.3.12"
+version = "0.3.13"
 description = "Windows GUI-subsystem launcher for the bundled Tor daemon"
 authors = ["Hossein Pira"]
 license = "GPL-3.0-only"

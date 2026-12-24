@@ -4,6 +4,32 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.13] - 2026-12-25
+
+### Added
+
+- **WebRTC firewall guard on Linux and macOS**: the guard that
+  stopped browser WebRTC from leaking the real public IP in VPN
+  (TUN) mode was Windows-only (WFP); Linux and macOS only had the
+  core route rule, which per-interface STUN can bypass. With
+  WebRTC route **Through proxy** (default) or **Block**, the
+  elevated helper now also installs the guard on Linux (its own
+  nftables table, with an iptables/ip6tables fallback) and macOS
+  (a pf anchor under `com.apple`, enabled with a reference token
+  so the system's own pf state is untouched). It blocks outbound
+  UDP on all ports and TCP to the STUN/TURN ports 3478, 5349,
+  19302 and 19305, except TUN/loopback source addresses (traffic
+  that enters the core), root sockets (the core and Tor/lyrebird
+  in the helper), the already-open Aether/Psiphon sockets
+  exempted by local source port, DHCP, and private destinations
+  while LAN bypass is on. The guard is removed on disconnect,
+  server switch and app exit, a watchdog removes it if the
+  helper dies, a Direct-route session clears any stale guard,
+  and a guard that cannot be installed fails the connect closed
+  instead of leaking. The Settings text, READMEs in all four
+  languages and the docs no longer describe the guard as
+  Windows-only.
+
 ## [0.3.12] - 2026-12-25
 
 ### Fixed

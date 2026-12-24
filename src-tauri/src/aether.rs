@@ -300,6 +300,12 @@ pub struct Aether {
 }
 
 impl Aether {
+    /// Process id, so the Linux/macOS WebRTC guard can exempt
+    /// this process tree's already-open sockets.
+    pub fn pid(&self) -> Option<u32> {
+        self.child.lock().ok().map(|child| child.id())
+    }
+
     pub fn alive(&self) -> bool {
         self.child
             .lock()

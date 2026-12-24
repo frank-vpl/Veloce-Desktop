@@ -90,7 +90,7 @@ fn engine(args: &[String]) -> Result<()> {
 pub fn dispatch() {
     let args = env::args().skip(1).collect::<Vec<_>>();
     #[cfg(unix)]
-    if crate::aether::watchdog(&args) {
+    if crate::aether::watchdog(&args) || crate::guard::watchdog(&args) {
         process::exit(0);
     }
     let r = match args.first().map(String::as_str) {
@@ -573,9 +573,9 @@ fn helper(port: &str, key: &str) -> Result<()> {
     stream.write_all(key.as_bytes()).map_err(err)?;
     let mut core: Option<Core> = None;
     /*
-     * Windows WebRTC guard (guard.rs): installed before the core
-     * starts and dropped with it on stop/switch/exit, so its WFP
-     * filters never outlive the TUN session.
+     * WebRTC guard (guard.rs): installed before the core starts
+     * and dropped with it on stop/switch/exit, so its firewall
+     * rules never outlive the TUN session.
      */
     let mut guard: Option<crate::guard::WebRtcGuard> = None;
     loop {
@@ -587,12 +587,12 @@ fn helper(port: &str, key: &str) -> Result<()> {
             Some("start") => {
                 core = None;
                 guard = None;
-                match serde_json::from_value::<(Request, u16, u16, String, bool)>(
+                match serde_json::from_value::<(Request, u16, u16, String, bool, Option<u32>)>(
                     command["data"].clone(),
                 )
                 .map_err(err)
-                .and_then(|(req, port, api, secret, probe)| {
-                    let installed = crate::guard::install(&req, &root()?, probe)?;
+                .and_then(|(req, port, api, secret, probe, exempt_pid)| {
+                    let installed = crate::guard::install(&req, &root()?, probe, exempt_pid)?;
                     match spawn_core(&req, port, api, &secret, probe) {
                         Ok(started) => Ok((started, installed)),
                         Err(e) => Err(e),
@@ -925,9 +925,14 @@ impl Session {
              * appears only for the first TUN connect of this app
              * session (or after the helper died).
              */
+            // Aether/Psiphon already run (started above, before
+            // the TUN); the Linux/macOS WebRTC guard exempts
+            // their open sockets by pid. Psiphon-after-server
+            // starts later, through the TUN, and needs no exempt.
+            let exempt_pid = aether.as_ref().and_then(|aether| aether.pid());
             let reply = helper_command(&json!({
                 "cmd": "start",
-                "data": (&*req, port, api, &secret, probe),
+                "data": (&*req, port, api, &secret, probe, exempt_pid),
             }))?;
             if reply["ok"] != true {
                 return Err(reply["error"]

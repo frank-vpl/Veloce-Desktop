@@ -47,8 +47,8 @@ Veloce data, not OS-managed WebView caches.
    (green VPN/TUN, sky System Proxy, violet Proxy) while connected. Use a URL test to check the
    remote server. WebRTC/STUN goes through the selected server by default
    (**Settings → Network → WebRTC route**: Through proxy / Direct (bypass) / Block);
-   on Windows in VPN (TUN) mode a firewall guard also blocks browser WebRTC that tries
-   to bypass the tunnel.
+   in VPN (TUN) mode on Windows, Linux and macOS a firewall guard also blocks browser
+   WebRTC that tries to bypass the tunnel.
 
 ## Honest limitations
 

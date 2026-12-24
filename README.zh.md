@@ -30,7 +30,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 配置，并内置 Psiphon 核心与 Tor 核心 **0.4.9.18**（官方 Tor 守护进程，expert bundle）
 用于 Tor 配置。无需单独安装任何核心，发布包内含全部核心。
 
-> **状态：** **0.3.12** 版已在 GitHub Releases 发布。
+> **状态：** **0.3.13** 版已在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
 
 ## 功能
@@ -48,7 +48,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 - **区域路由** — 伊朗、中国、俄罗斯、阿富汗、印度尼西亚、土耳其、巴西和其他；关闭 / 自动 / 自定义，GeoSite 与 GeoIP 独立开关，规则集随包附带
 - **按进程代理** — TUN 模式下按可执行文件名包含/排除
 - **自定义路由规则** — 有序的域名/IP/CIDR/端口/进程规则 → 代理/直连/阻止，可逐条启停，在区域路由之前生效，支持添加/编辑/删除/排序
-- **WebRTC 路由** — 设置 → 网络：**通过代理**（默认，WebRTC/STUN 经所选服务器/链路）、**直连（绕过）**或**阻止**（拒绝），按嗅探到的 STUN/DTLS 协议及 STUN/TURN 端口匹配，在自定义/区域/分流规则之前生效；在 Windows 的 VPN（TUN）模式下，防火墙防护还会阻止浏览器试图绕过隧道的 WebRTC（物理网卡上的 STUN）；在系统代理模式下，忽略系统代理的应用不受覆盖
+- **WebRTC 路由** — 设置 → 网络：**通过代理**（默认，WebRTC/STUN 经所选服务器/链路）、**直连（绕过）**或**阻止**（拒绝），按嗅探到的 STUN/DTLS 协议及 STUN/TURN 端口匹配，在自定义/区域/分流规则之前生效；在 Windows、Linux 和 macOS 的 VPN（TUN）模式下，防火墙防护还会阻止浏览器试图绕过隧道的 WebRTC（物理网卡上的 STUN）；在系统代理模式下，忽略系统代理的应用不受覆盖
 - **局域网/Wi-Fi 共享** — mixed/SOCKS5/HTTP 协议、自定义端口、绑定选择、可选用户名/密码认证、局域网 IP、复制链接与二维码、实时启停与状态
 - **出口位置** — 主页服务器卡显示出口旗帜与城市/国家（经隧道/代理查询 ipwho.is，失败时用 freeipapi.com；连接后 2 秒首次尝试，最多 5 次，否则仅显示地球图标；获取后在该连接期间保持不变——切换标签页、打开服务器列表或窗口焦点变化都不会重新加载，只有断开连接或切换服务器才会重置）
 - **加密保险库** — AES-GCM，可选 Argon2id 保险库密码

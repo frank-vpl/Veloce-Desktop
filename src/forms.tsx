@@ -2928,7 +2928,7 @@ export function Settings({
                   })}
                   <p>
                     {t(
-                      "Proxy (default) sends WebRTC/STUN through the selected server, Direct lets it bypass the tunnel and can reveal your real IP, and Block rejects it. In VPN (TUN) mode on Windows a firewall guard also blocks WebRTC that browsers try to send outside the tunnel; in System Proxy mode, apps that ignore the system proxy are not covered.",
+                      "Proxy (default) sends WebRTC/STUN through the selected server, Direct lets it bypass the tunnel and can reveal your real IP, and Block rejects it. In VPN (TUN) mode a firewall guard also blocks WebRTC that browsers try to send outside the tunnel; in System Proxy mode, apps that ignore the system proxy are not covered.",
                     )}
                   </p>
                 </>,

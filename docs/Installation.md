@@ -67,7 +67,8 @@ your profiles.
 ## Linux (x86_64)
 
 Requirements: WebKitGTK 4.1 and GTK 3 (the packages declare their dependencies), plus
-`pkexec` (polkit) for TUN/VPN mode. The workflow targets Ubuntu 22.04 and compatible
+`pkexec` (polkit) for TUN/VPN mode, plus `nftables` (or `iptables`) for the WebRTC
+firewall guard in TUN mode. The workflow targets Ubuntu 22.04 and compatible
 distributions.
 
 ### AppImage (`Veloce-linux-x86_64.AppImage`)
@@ -100,7 +101,7 @@ sudo apt install ./Veloce-linux-x86_64.deb
 veloce            # or launch "Veloce" from your app menu
 ```
 
-`apt` pulls the declared dependencies (WebKitGTK 4.1, GTK 3, AppIndicator, polkit)
+`apt` pulls the declared dependencies (WebKitGTK 4.1, GTK 3, AppIndicator, polkit, nftables/iptables)
 automatically. Update by installing the newer `.deb` the same way. Uninstall:
 
 ```sh
