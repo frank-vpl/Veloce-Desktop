@@ -48,7 +48,12 @@ jobs:
         include:
           - { name: Windows-x64, os: windows-2022, package: windows }
           - { name: Linux-x64, os: ubuntu-22.04, package: linux }
-          - { name: macOS-Universal, os: macos-15, package: macos }
+          # Intel runner pool: the macOS arm64 pool is capacity
+          # constrained and GitHub cancels queued arm64 jobs after
+          # ~15 minutes without acquiring a runner ("The job was not
+          # acquired by Runner of type hosted"). The universal build
+          # still produces arm64 + x86_64 slices on Intel.
+          - { name: macOS-Universal, os: macos-15-intel, package: macos }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     env:
