@@ -290,10 +290,19 @@ fn parse_freeipapi(j: &Value) -> Option<Value> {
     }))
 }
 fn fetch_exit(port: u16) -> Option<Value> {
+    // SOCKS5 with remote DNS (socks5h), like the Android app: the
+    // domain is resolved by the core/Tor exit, never locally, and no
+    // HTTP CONNECT is involved. The timeout must cover a cold Tor
+    // stream plus the TLS handshake, which routinely takes longer
+    // than a few seconds from filtered networks; the old 8-second
+    // total cap made every try fail over Tor even though the same
+    // sites opened fine in the browser. A browser-like user agent
+    // is sent because the lookup services reject bare clients.
     let client = reqwest::blocking::Client::builder()
         .no_proxy()
-        .proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{port}")).ok()?)
-        .timeout(Duration::from_secs(8))
+        .proxy(reqwest::Proxy::all(format!("socks5h://127.0.0.1:{port}")).ok()?)
+        .user_agent(concat!("Veloce/", env!("CARGO_PKG_VERSION")))
+        .timeout(Duration::from_secs(20))
         .build()
         .ok()?;
     for (url, parse) in [
@@ -306,7 +315,7 @@ fn fetch_exit(port: u16) -> Option<Value> {
             parse_freeipapi as fn(&Value) -> Option<Value>,
         ),
     ] {
-        if let Ok(response) = client.get(url).send() {
+        if let Ok(response) = client.get(url).header("Accept", "application/json").send() {
             if response.status().is_success() {
                 if let Ok(body) = response.json::<Value>() {
                     if let Some(found) = parse(&body) {
@@ -357,13 +366,7 @@ async fn stats(state: State<'_, Shared>) -> Result<Value> {
 }
 fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
     let s = &req.settings;
-    // Tor bootstrap on first use can take well over the delay-test
-    // timeout; give Tor probes up to 90 seconds.
-    let timeout = Duration::from_secs(if req.node["raw"]["type"] == "tor" {
-        config::number(s, "timeout", 2, 30)?.max(90)
-    } else {
-        config::number(s, "timeout", 2, 30)?
-    });
+    let timeout = Duration::from_secs(config::number(s, "timeout", 2, 30)?);
     let raw = &req.node["raw"];
     let host = raw["server"]
         .as_str()
@@ -378,10 +381,11 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
     // Tailscale are endpoints in the sing-box (Hiddify) core, not
     // urltest outbounds, and their delay test does not work in any
     // mode (URL, TCP or ICMP), so no delay test is offered for
-    // them at all; the frontend hides the Test button and Test all
+    // them at all. Tor has no delay test either, in any mode or
+    // chain. The frontend hides the Test button and Test all
     // skips their rows, and this guard keeps the probe honest for
-    // any other caller, including a Psiphon/Tor profile chained
-    // with one of them.
+    // any other caller, including a Psiphon profile chained with
+    // one of them.
     let no_delay = |kind: &Value| {
         matches!(
             kind.as_str(),
@@ -393,6 +397,7 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
                     | "sstp-client"
                     | "masque-client"
                     | "tailscale"
+                    | "tor"
             )
         )
     };
@@ -403,15 +408,14 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
     {
         return Err("Delay test is not supported for this VPN protocol".into());
     }
-    // Aether, Psiphon and Tor have no fixed server to ping: their
+    // Aether and Psiphon have no fixed server to ping: their
     // delay test is always a real URL request through the tunnel,
     // whatever test type is selected in Settings.
-    let test_kind =
-        if aether::is_aether(&req.node) || aether::is_psiphon(&req.node) || raw["type"] == "tor" {
-            "url"
-        } else {
-            s["test"].as_str().unwrap_or("url")
-        };
+    let test_kind = if aether::is_aether(&req.node) || aether::is_psiphon(&req.node) {
+        "url"
+    } else {
+        s["test"].as_str().unwrap_or("url")
+    };
     match test_kind {
         "tcp" | "icmp" => {
             let addr = (host, port as u16)

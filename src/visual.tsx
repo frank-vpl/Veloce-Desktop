@@ -1,5 +1,5 @@
 // Visual components: earth backdrop, flags and traffic indicators.
-import { memo } from "react";
+import { memo, useState } from "react";
 import { ArrowDown, ArrowUp, Globe2, Timer } from "lucide-react";
 import dots from "./earth.json";
 import { flag, bytes } from "./model";
@@ -132,13 +132,14 @@ export function Flag({
     : exitCountry && /^[a-z]{2}$/i.test(exitCountry)
       ? exitCountry.toLowerCase()
       : flag(name);
+  const [broken, setBroken] = useState("");
   return (
     <span className="flag">
-      {/^[a-z]{2}$/.test(country) ? (
+      {/^[a-z]{2}$/.test(country) && broken !== country ? (
         <img
           src={"./flags/" + country + ".svg"}
           alt=""
-          onError={(e) => (e.currentTarget.style.display = "none")}
+          onError={() => setBroken(country)}
         />
       ) : (
         <Globe2 size={20} />

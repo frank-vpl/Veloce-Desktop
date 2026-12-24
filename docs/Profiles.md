@@ -100,12 +100,12 @@ on the physical interface like any endpoint. Add profile → VPN offers:
 Credentials and certificates live in the encrypted profile vault with the
 rest of the profile and are never logged. Connecting, cancelling (tap the
 power button again), disconnecting and status work like every other
-profile. None of WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE or
-Tailscale has a delay test in any mode (URL, TCP or ICMP) — they are
-endpoints in the core, not urltest outbounds, and testing them does
-not work — so their server rows have no Test button, **Test all**
-skips them, and the probe refuses them (including a Psiphon/Tor
-profile chained with one).
+profile. None of WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE,
+Tailscale or Tor has a delay test in any mode (URL, TCP or ICMP) —
+the VPN protocols are endpoints in the core, not urltest outbounds,
+and testing them does not work — so their server rows have no Test
+button, **Test all** skips them, and the probe refuses them
+(including a Psiphon profile chained with one).
 
 ## Tor
 

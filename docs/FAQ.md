@@ -1,7 +1,7 @@
 # FAQ
 
 **Is there a downloadable release?**
-Yes — version 0.3.3 packages are published on
+Yes — version 0.3.4 packages are published on
 [GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases).
 
 **System Proxy or TUN?**
@@ -17,7 +17,7 @@ bypass.
 **Which delay test should I use?**
 URL test (default) measures a real request through each server. TCP only connects to the server
 port. ICMP pings the server. Pick the type in Settings; stopping a batch cancels queued tests.
-WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale have no delay test in any mode: their rows have no Test button and Test all skips them.
+WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode: their rows have no Test button and Test all skips them.
 
 **Is there a kill switch?**
 Strict routing applies while TUN is up, but there is no persistent system-wide firewall kill

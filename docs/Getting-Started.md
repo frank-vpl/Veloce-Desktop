@@ -24,7 +24,7 @@ Veloce data, not OS-managed WebView caches.
    OpenVPN/IKEv2/SSTP/MASQUE/Tailscale profile manually in the VPN tab, or a Tor profile. See [Profiles](Profiles.md).
 2. Select a server. Optionally run a delay test from **Servers** — URL test (default, real request
    through the server), TCP or ICMP; the type is selectable in **Settings**. WireGuard,
-   OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale have no delay test in any mode:
+   OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode:
    their rows have no Test button and Test all skips them.
 3. Choose the mode **before** connecting:
    - **VPN** (TUN, default) — captures traffic through a virtual interface and needs

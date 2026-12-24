@@ -33,7 +33,8 @@ interface tests, Rust format check and Rust tests on every build, and the smoke 
 - Add Tor profiles in all four modes (alone, Tor → server, server →
   Tor, Aether → Tor) with exit country and a bridge line; edit and
   delete one with the pencil; check connecting never asks about
-  chaining
+  chaining and no Tor row has a Test button in any delay mode
+  (Test all skips Tor)
 - Edit a VLESS and a WireGuard server with the pencil; check the selection,
   favorite and group survive, and the new settings connect
 - Run URL, TCP and ICMP tests, single and all; stop a batch mid-run
@@ -46,8 +47,10 @@ interface tests, Rust format check and Rust tests on every build, and the smoke 
   before region routing
 - LAN/Wi-Fi sharing: mixed/SOCKS5/HTTP, custom port, bind choice,
   optional auth, copy link/QR, live start/stop and status
-- Exit flag/city on the Home card after connecting (and globe-only
-  when the lookup fails); disconnect/switch clears stale results
+- Exit flag/city on the Home card after connecting — including over
+  Tor, first try 2 seconds after connecting, up to 5 tries (and
+  globe-only when the lookup fails); disconnect/switch clears
+  stale results
 - Vault password set/remove; portable mode; autostart; tray; update check
 - Every interface language, including RTL Persian and Arabic
 

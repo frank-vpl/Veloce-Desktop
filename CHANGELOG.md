@@ -4,6 +4,28 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.4] - 2026-12-24
+
+### Fixed
+
+- **Exit flag over Tor**: the Home card exit-location lookup
+  (ipwho.is, freeipapi.com fallback) now goes through the mixed
+  inbound as SOCKS5 with remote DNS (like the Android app) with a
+  Tor-friendly timeout and a Veloce user agent, instead of an
+  HTTP CONNECT capped at 8 seconds total, which a cold Tor stream
+  plus TLS handshake routinely exceeded — so the flag never showed
+  over Tor even though the same sites opened in the browser. The
+  schedule is unchanged: first try 2 seconds after connecting, up
+  to 5 tries total, otherwise only the globe icon (also shown if a
+  flag image fails to load).
+
+### Removed
+
+- Delay testing for Tor is gone entirely, in every delay mode
+  (URL, TCP and ICMP) and every Tor chain mode: Tor rows no longer
+  offer a Test button and Test all skips them, like WireGuard,
+  OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale.
+
 ## [0.3.3] - 2026-12-24
 
 ### Added

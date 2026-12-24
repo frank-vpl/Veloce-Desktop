@@ -30,7 +30,7 @@ plus the bundled [Aether core](https://github.com/CluvexStudio/Aether) **v2.5.0*
 Cloudflare WARP profiles. No separate sing-box (Hiddify) or Aether installation is needed; release
 packages include both cores.
 
-> **Status:** version **0.3.3** is published on GitHub Releases. Windows builds are unsigned and
+> **Status:** version **0.3.4** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
@@ -43,7 +43,7 @@ packages include both cores.
 - **VPN protocols** — WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, custom sing-box MASQUE (CONNECT-IP, not Aether WARP) and Tailscale run inside the sing-box (Hiddify) core (Add profile → VPN), with manual forms, pencil edit and delete confirmation, plus `.ovpn` import — an `auth-user-pass` file without credentials imports as-is and Veloce asks for the username/password when you connect (editable later from the pencil); no extra binary. Tailscale state is app-managed
 - **Tor profiles** — Add profile → Tor: Tor alone, Tor → server, server → Tor, or Aether (WARP) → Tor, with exit country and bridge lines (plain, obfs4, snowflake, meek_lite and webtunnel via the bundled lyrebird transport), editable from the pencil. The official Tor daemon (expert bundle, Tor 0.4.9.18) is bundled and driven by the sing-box (Hiddify) core's tor outbound; Aether-after-Tor is not offered, and connecting never asks about chaining
 - **Manual servers & editing** — full form covering 16 outbound and 7 endpoint types, including a dedicated WireGuard form (Manual protocol list has a VPN section with WireGuard first, like Add profile → VPN); every server row has a pencil that edits any protocol (VLESS, WireGuard, …) in place, keeping its selection, favorite and group, and can delete that config after a confirmation
-- **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings; WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale have no delay test in any mode (no Test button on their rows, and Test all skips them)
+- **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings; WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode (no Test button on their rows, and Test all skips them)
 - **VPN / System Proxy / Proxy service modes** — VPN (TUN, the default) routes all traffic and needs administrator permission; System Proxy sets the OS proxy (WinINET on Windows, GNOME-compatible GSettings on Linux, active network service on macOS); Proxy only serves a local SOCKS5/HTTP mixed inbound on a custom, persisted port (default 10808) for apps you point at it by hand. Settings can be reset to defaults (with confirmation) without deleting servers or profiles
 - **Region routing** — Iran, China, Russia, Afghanistan, Indonesia, Turkey, Brazil and Other; Off / Automatic / Custom with independent GeoSite and GeoIP toggles and bundled rule sets
 - **Per-process proxy** — include/exclude by executable name in TUN mode

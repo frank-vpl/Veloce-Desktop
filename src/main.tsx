@@ -88,8 +88,8 @@ const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
 // Tailscale are endpoints in the sing-box (Hiddify) core, not
 // urltest outbounds, and their delay test does not work in any
 // mode (URL, TCP or ICMP): their rows offer no Test button and
-// Test all skips them, including a Psiphon/Tor profile chained
-// with one of them.
+// Test all skips them, including a Psiphon profile chained with
+// one of them. Tor has no delay test either, in any mode.
 const noDelayTest = [
   "wireguard",
   "openconnect",
@@ -98,6 +98,7 @@ const noDelayTest = [
   "sstp-client",
   "masque-client",
   "tailscale",
+  "tor",
 ];
 const delayTestable = (n: Server) =>
   !noDelayTest.includes(n.raw.type) &&
@@ -451,7 +452,7 @@ function App() {
       const result = preview
         ? ({
             data: fixture(),
-            version: "0.3.3",
+            version: "0.3.4",
             platform: "Desktop",
             arch: "x64",
             core: true,
