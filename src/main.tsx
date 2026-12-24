@@ -702,28 +702,6 @@ function App() {
     [],
   );
   const exitKey = online && d.selected ? connectionSeq + ":" + d.selected : "";
-  /*
-   * Home ping: once a connection is up, measure the connected
-   * config once so the Latency metric on Overview shows its
-   * ping without opening the server list; clicking the metric
-   * re-tests that same config. Only for configs that have a
-   * delay test at all (endpoint/Tor profiles show no ping),
-   * and only once per connection identity, so tab switches
-   * and remounts never re-test by themselves.
-   */
-  const homePingKey = useRef("");
-  useEffect(() => {
-    if (!online || preview || !exitKey || homePingKey.current === exitKey)
-      return;
-    const node = list.find((n) => n.id === d.selected);
-    if (!node || !delayTestable(node)) return;
-    homePingKey.current = exitKey;
-    const timer = window.setTimeout(() => {
-      if (!testing) void test([node]);
-    }, 600);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [online, exitKey]);
   useEffect(() => {
     if (!online) {
       clearExitLocation();
@@ -1101,23 +1079,6 @@ function App() {
                     name={t("Upload")}
                     history={data.tx}
                     total={data.up}
-                  />
-                  <Metric
-                    i={2}
-                    name={t("Latency")}
-                    history={[]}
-                    total={delays[d.selected]}
-                    {...(online &&
-                    current &&
-                    delayTestable(current)
-                      ? {
-                          onClick: () => {
-                            if (!testing) void test([current]);
-                          },
-                          title: t("Tap to test ping again"),
-                          disabled: delays[current.id] === 0,
-                        }
-                      : {})}
                   />
                 </div>
               </section>

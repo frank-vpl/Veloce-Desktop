@@ -30,8 +30,8 @@ Veloce data, not OS-managed WebView caches.
    OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode:
    their rows have no Test button and Test all skips them. Tests measure 5 servers at
    the same time by default ("Servers tested at once" in Settings → Real Delay takes
-   1-10). After connecting, the Overview Latency metric shows the connected config's
-   ping when that config has a delay test; click it to measure again.
+   1-10). Overview shows no ping; delay results live in the
+   server list.
 3. Choose the mode **before** connecting:
    - **VPN** (TUN, default) — captures traffic through a virtual interface and needs
      administrator permission (UAC, polkit or macOS authorization), asked once per app

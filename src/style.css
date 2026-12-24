@@ -591,7 +591,7 @@ header.top {
 }
 .metrics {
   display: grid;
-  grid-template-columns: 1.14fr 1.14fr 0.88fr;
+  grid-template-columns: 1fr 1fr;
   min-height: 110px;
   align-items: center;
   background: var(--panel);
