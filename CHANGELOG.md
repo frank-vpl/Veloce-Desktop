@@ -4,6 +4,24 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.12] - 2026-12-25
+
+### Fixed
+
+- **Tor console window on Windows, for real this time**: 0.3.11
+  shipped the launcher as a console program after all, so the
+  black `veloce-tor.exe` window still appeared. The workflow
+  built the launcher in debug (where `windows_subsystem` was
+  gated off by `not(debug_assertions)`) into `resources/tor`, and
+  packaging copied the release GUI launcher first and then staged
+  `resources/tor` over it — the debug console copy won. The
+  launcher is now GUI-subsystem in every profile, the workflow
+  builds it in release, packaging copies the release launcher
+  after staging the Tor resources, and release verification now
+  reads the PE subsystem of `Veloce.exe` and `veloce-tor.exe`
+  and fails the build unless both are GUI (subsystem 2), so a
+  console launcher can never ship again unnoticed.
+
 ## [0.3.11] - 2026-12-24
 
 ### Fixed

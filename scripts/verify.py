@@ -32,13 +32,23 @@ def verify(value, label):
         raise ValueError(label)
 
 
-def pe(stream):
-    """Return the machine type of a Windows PE image."""
+def pe(stream, gui=False):
+    """Check a Windows PE image is x64, and GUI-subsystem if asked.
+
+    The subsystem field sits 68 bytes into the optional header:
+    2 is Windows GUI (no console window), 3 is Windows console.
+    Veloce.exe and the veloce-tor launcher must be GUI; a console
+    launcher is exactly the black Tor window users saw in 0.3.11.
+    """
     verify(stream.read(2) == b"MZ", "Invalid Windows image")
     stream.seek(60)
     pos = struct.unpack("<I", stream.read(4))[0]
     stream.seek(pos)
     verify(stream.read(6) == b"PE\x00\x00\x64\x86", "Not x64")
+    if gui:
+        stream.seek(pos + 4 + 20 + 68)
+        subsystem = struct.unpack("<H", stream.read(2))[0]
+        verify(subsystem == 2, "Not GUI-subsystem (console window)")
 
 
 def universal(buf):
@@ -81,7 +91,7 @@ with zipfile.ZipFile(root / "Veloce-windows-portable.zip") as archive:
         "resources/tor/pluggable_transports/lyrebird.exe",
     ]:
         with archive.open(name) as f:
-            pe(f)
+            pe(f, gui=name in ("Veloce.exe", "resources/tor/veloce-tor.exe"))
     verify(
         hashlib.sha256(archive.read("resources/hiddify-core.dll")).hexdigest()
         == "4c9e836089dab46c086d99cf05f464891029335cc4214f178db3c0d334ba7e6d",

@@ -86,13 +86,17 @@ def windows(stage):
     """Build the Windows portable ZIP from the staged release build."""
     rel = Path(os.getenv("WIN_RELEASE", target / "release"))
     copy(rel / "veloce.exe", stage / "Veloce.exe")
-    # GUI-subsystem Tor launcher: the core execs this instead of
-    # tor.exe so no Tor console window appears (see
-    # src-tauri/tor-launcher/src/main.rs). It must sit beside tor.exe.
-    copy(src / "tor-launcher/target/release/veloce-tor.exe", stage / "resources/tor/veloce-tor.exe")
     if (rel / "WebView2Loader.dll").exists():
         copy(rel / "WebView2Loader.dll", stage / "WebView2Loader.dll")
     core(stage / "resources", "win")
+    # GUI-subsystem Tor launcher: the core execs this instead of
+    # tor.exe so no Tor console window appears (see
+    # src-tauri/tor-launcher/src/main.rs). It must sit beside tor.exe,
+    # and it is copied after core() stages resources/tor so a stale
+    # launcher in the resources tree can never overwrite the release
+    # build (that is how a console-subsystem debug launcher shipped
+    # in 0.3.11 and the Tor window came back).
+    copy(src / "tor-launcher/target/release/veloce-tor.exe", stage / "resources/tor/veloce-tor.exe")
     docs(stage)
     with zipfile.ZipFile(
         out / "Veloce-windows-portable.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=7

@@ -20,7 +20,7 @@
  * orphaned and duplicated on the next connect. The launcher waits
  * for Tor and exits with Tor's exit code.
  */
-#![cfg_attr(all(not(debug_assertions), windows), windows_subsystem = "windows")]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]
 fn quote(arg: &str) -> String {

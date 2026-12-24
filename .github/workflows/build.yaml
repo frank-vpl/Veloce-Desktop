@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version such as 0.3.11 or v0.3.11
-        default: "0.3.11"
+        description: Version such as 0.3.12 or v0.3.12
+        default: "0.3.12"
         required: true
         type: string
       publish:
@@ -96,8 +96,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          cargo build --locked --manifest-path src-tauri/tor-launcher/Cargo.toml
-          Copy-Item src-tauri/tor-launcher/target/debug/veloce-tor.exe src-tauri/resources/tor/veloce-tor.exe
+          cargo build --release --locked --manifest-path src-tauri/tor-launcher/Cargo.toml
+          Copy-Item src-tauri/tor-launcher/target/release/veloce-tor.exe src-tauri/resources/tor/veloce-tor.exe
       - name: Rust checks
         working-directory: src-tauri
         run: |
