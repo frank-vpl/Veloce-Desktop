@@ -993,12 +993,21 @@ function App() {
                             }
                             globeOnly={online && !exit}
                           />
-                          <span className="truncate" dir="auto">
-                            {clean(current.name)}
+                          <span
+                            className="chosenText"
+                            title={
+                              clean(current.name) +
+                              (online && exit
+                                ? " · " +
+                                  exitLabel(exit) +
+                                  (exit.ip ? " · " + exit.ip : "")
+                                : "")
+                            }
+                          >
+                            <b dir="auto">{clean(current.name)}</b>
                             {online && exit && (
                               <small dir="auto">
-                                {" "}
-                                · {exitLabel(exit)}
+                                {exitLabel(exit)}
                                 {exit.ip ? " · " + exit.ip : ""}
                               </small>
                             )}

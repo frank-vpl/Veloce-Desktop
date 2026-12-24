@@ -350,8 +350,9 @@ header.top {
   mask-image: linear-gradient(90deg, transparent 18%, #000 82%);
 }
 .heroText {
-  padding-inline-start: 5%;
-  width: 48%;
+  padding-inline-start: 4%;
+  width: 57%;
+  min-width: 0;
   color: #fff;
   position: relative;
 }
@@ -381,12 +382,16 @@ header.top {
 }
 .chosen {
   display: flex;
+  align-items: center;
+  text-align: start;
   gap: 11px;
   background: #ffffff0b;
   border: 1px solid #ffffff27;
   border-radius: 12px;
-  max-width: 90%;
-  padding: 11px 14px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
   font-weight: 500;
   min-height: 43px;
   backdrop-filter: blur(16px);
@@ -395,6 +400,31 @@ header.top {
 }
 .chosen:hover {
   background: #ffffff18;
+}
+.chosenText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.35;
+}
+.chosenText b,
+.chosenText small {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chosenText b {
+  font-weight: 600;
+}
+.chosenText small {
+  color: #c9cbe4;
+  font-size: 12px;
+  font-weight: 450;
+}
+.chosen > svg:last-child {
+  flex-shrink: 0;
 }
 .chosen svg:last-child {
   margin-inline-start: 12px;
@@ -1240,7 +1270,8 @@ footer {
     width: 47%;
   }
   .heroText {
-    width: 53%;
+    width: 60%;
+    padding-inline-start: 14px;
   }
   .chosen {
     padding: 8px;

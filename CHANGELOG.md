@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Fixed
 
+- **Exit country info on the Overview card no longer truncates at
+  some window sizes**: the selected-server button now shows the
+  server name on its own line and the exit city, country and IP on
+  a second line that wraps instead of being cut off with an
+  ellipsis (for example "Falkenstein/Vogtl., Germany" plus a long
+  IPv6 address), the hero text column is wider, and the full text
+  is also available as a tooltip.
 - **WebRTC no longer leaks the real public IP on Windows in VPN
   (TUN) mode**: browsers gather ICE candidates per interface and
   bind a UDP socket to the physical adapter, and Windows'
