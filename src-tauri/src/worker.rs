@@ -579,6 +579,12 @@ fn helper(port: &str, key: &str) -> Result<()> {
         TcpStream::connect(("127.0.0.1", port.parse::<u16>().map_err(err)?)).map_err(err)?;
     stream.write_all(key.as_bytes()).map_err(err)?;
     let mut core: Option<Core> = None;
+    /*
+     * Windows WebRTC guard (guard.rs): installed before the core
+     * starts and dropped with it on stop/switch/exit, so its WFP
+     * filters never outlive the TUN session.
+     */
+    let mut guard: Option<crate::guard::WebRtcGuard> = None;
     loop {
         let command = match read_frame(&mut stream) {
             Ok(Some(command)) => command,
@@ -587,15 +593,21 @@ fn helper(port: &str, key: &str) -> Result<()> {
         let reply = match command["cmd"].as_str() {
             Some("start") => {
                 core = None;
+                guard = None;
                 match serde_json::from_value::<(Request, u16, u16, String, bool)>(
                     command["data"].clone(),
                 )
                 .map_err(err)
                 .and_then(|(req, port, api, secret, probe)| {
-                    spawn_core(&req, port, api, &secret, probe)
+                    let installed = crate::guard::install(&req, &root()?, probe)?;
+                    match spawn_core(&req, port, api, &secret, probe) {
+                        Ok(started) => Ok((started, installed)),
+                        Err(e) => Err(e),
+                    }
                 }) {
-                    Ok(started) => {
+                    Ok((started, installed)) => {
                         core = Some(started);
+                        guard = installed;
                         json!({"ok": true})
                     }
                     Err(e) => json!({"ok": false, "error": e}),
@@ -603,6 +615,7 @@ fn helper(port: &str, key: &str) -> Result<()> {
             }
             Some("stop") => {
                 core = None;
+                guard = None;
                 json!({"ok": true})
             }
             Some("status") => {

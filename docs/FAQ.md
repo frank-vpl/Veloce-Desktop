@@ -1,7 +1,7 @@
 # FAQ
 
 **Is there a downloadable release?**
-Yes — version 0.3.9 packages are published on
+Yes — version 0.3.10 packages are published on
 [GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases).
 
 **System Proxy or TUN?**
@@ -22,13 +22,17 @@ WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and T
 
 **Can WebRTC leak my real IP?**
 By default, no — **Settings → Network → WebRTC route** is **Through proxy**, so
-WebRTC/STUN traffic that reaches Veloce goes through the selected server. You can switch
-it to **Direct (bypass)** (destinations see your real IP) or **Block** (rejected). In
-System Proxy mode, apps that ignore the OS proxy never reach Veloce and are not covered;
-VPN (TUN) mode covers everything. See [Region Routing](Region-Routing.md#webrtc-route).
+WebRTC/STUN goes through the selected server. On Windows in VPN (TUN) mode a firewall
+guard also blocks the per-interface STUN browsers try to send outside the tunnel (with
+Tor or a TCP-only server WebRTC then fails instead of leaking your real IP). You can
+switch the route to **Direct (bypass)** (destinations see your real IP) or **Block**
+(rejected). In System Proxy mode, apps that ignore the OS proxy never reach Veloce and
+are not covered — use VPN (TUN) mode for full coverage.
+See [Region Routing](Region-Routing.md#webrtc-route).
 
 **Is there a kill switch?**
-Strict routing applies while TUN is up, but there is no persistent system-wide firewall kill
+Strict routing applies while TUN is up, and on Windows the WebRTC firewall guard (above)
+blocks off-tunnel UDP while connected, but there is no persistent system-wide firewall kill
 switch after a core crash. Verify leak behavior yourself.
 
 **Windows/macOS warnings?**

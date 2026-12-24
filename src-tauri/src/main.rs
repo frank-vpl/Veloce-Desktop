@@ -10,6 +10,7 @@
  */
 mod aether;
 mod config;
+mod guard;
 mod lan;
 mod proxy;
 mod vault;

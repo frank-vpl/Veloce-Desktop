@@ -159,14 +159,14 @@ const extra: Record<string, string[]> = {
     "Doğrudan (baypas)",
   ],
   Block: ["مسدود", "حظر", "Blockieren", "Блокировать", "阻止", "Engelle"],
-  "Proxy (default) sends WebRTC/STUN through the selected server, Direct lets it bypass the tunnel and can reveal your real IP, and Block rejects it. Applies to traffic that reaches Veloce; in System Proxy mode, apps that ignore the system proxy are not covered.":
+  "Proxy (default) sends WebRTC/STUN through the selected server, Direct lets it bypass the tunnel and can reveal your real IP, and Block rejects it. In VPN (TUN) mode on Windows a firewall guard also blocks WebRTC that browsers try to send outside the tunnel; in System Proxy mode, apps that ignore the system proxy are not covered.":
     [
-      "پروکسی (پیش‌فرض) WebRTC/STUN را از طریق سرور انتخاب‌شده می‌فرستد، مستقیم آن را بدون تونل عبور می‌دهد و می‌تواند IP واقعی شما را نشان دهد و مسدود آن را رد می‌کند. برای ترافیکی اعمال می‌شود که به Veloce می‌رسد؛ در حالت پروکسی سیستم، برنامه‌هایی که پروکسی سیستم را نادیده می‌گیرند پوشش داده نمی‌شوند.",
-      "الوكيل (الافتراضي) يرسل WebRTC/STUN عبر الخادم المحدد، والمباشر يمرّره خارج النفق وقد يكشف عنوان IP الحقيقي، والحظر يرفضه. ينطبق على حركة المرور التي تصل إلى Veloce؛ وفي وضع وكيل النظام، التطبيقات التي تتجاهل وكيل النظام غير مشمولة.",
-      "Proxy (Standard) sendet WebRTC/STUN über den ausgewählten Server, Direkt lässt es den Tunnel umgehen und kann deine echte IP zeigen, Blockieren lehnt es ab. Gilt für Datenverkehr, der Veloce erreicht; im Systemproxy-Modus sind Apps, die den Systemproxy ignorieren, nicht abgedeckt.",
-      "Прокси (по умолчанию) отправляет WebRTC/STUN через выбранный сервер, напрямую — в обход туннеля с возможным раскрытием реального IP, блокировка отклоняет его. Применяется к трафику, попадающему в Veloce; в режиме системного прокси приложения, игнорирующие системный прокси, не охватываются.",
-      "代理（默认）通过所选服务器发送 WebRTC/STUN，直连会绕过隧道并可能暴露真实 IP，阻止则拒绝它。适用于到达 Veloce 的流量；在系统代理模式下，忽略系统代理的应用不受覆盖。",
-      "Proxy (varsayılan) WebRTC/STUN'u seçili sunucu üzerinden gönderir, Doğrudan tüneli baypas eder ve gerçek IP'nizi gösterebilir, Engelle ise reddeder. Veloce'ye ulaşan trafiğe uygulanır; Sistem Proxy modunda sistem proxy'sini yok sayan uygulamalar kapsanmaz.",
+      "پروکسی (پیش‌فرض) WebRTC/STUN را از طریق سرور انتخاب‌شده می‌فرستد، مستقیم آن را بدون تونل عبور می‌دهد و می‌تواند IP واقعی شما را نشان دهد و مسدود آن را رد می‌کند. در حالت VPN (TUN) در ویندوز، یک گارد فایروال WebRTCای را هم که مرورگرها می‌خواهند بیرون از تونل بفرستند مسدود می‌کند؛ در حالت پروکسی سیستم، برنامه‌هایی که پروکسی سیستم را نادیده می‌گیرند پوشش داده نمی‌شوند.",
+      "الوكيل (الافتراضي) يرسل WebRTC/STUN عبر الخادم المحدد، والمباشر يمرّره خارج النفق وقد يكشف عنوان IP الحقيقي، والحظر يرفضه. في وضع VPN (TUN) على Windows، يحظر جدار حماية أيضًا WebRTC الذي تحاول المتصفحات إرساله خارج النفق؛ وفي وضع وكيل النظام، التطبيقات التي تتجاهل وكيل النظام غير مشمولة.",
+      "Proxy (Standard) sendet WebRTC/STUN über den ausgewählten Server, Direkt lässt es den Tunnel umgehen und kann deine echte IP zeigen, Blockieren lehnt es ab. Im VPN-Modus (TUN) unter Windows blockiert eine Firewall-Sperre auch WebRTC, das Browser am Tunnel vorbei senden wollen; im Systemproxy-Modus sind Apps, die den Systemproxy ignorieren, nicht abgedeckt.",
+      "Прокси (по умолчанию) отправляет WebRTC/STUN через выбранный сервер, напрямую — в обход туннеля с возможным раскрытием реального IP, блокировка отклоняет его. В режиме VPN (TUN) на Windows межсетевой экран также блокирует WebRTC, который браузеры пытаются отправить вне туннеля; в режиме системного прокси приложения, игнорирующие системный прокси, не охватываются.",
+      "代理（默认）通过所选服务器发送 WebRTC/STUN，直连会绕过隧道并可能暴露真实 IP，阻止则拒绝它。在 Windows 的 VPN（TUN）模式下，防火墙防护还会阻止浏览器试图绕过隧道发送的 WebRTC；在系统代理模式下，忽略系统代理的应用不受覆盖。",
+      "Proxy (varsayılan) WebRTC/STUN'u seçili sunucu üzerinden gönderir, Doğrudan tüneli baypas eder ve gerçek IP'nizi gösterebilir, Engelle ise reddeder. Windows'ta VPN (TUN) modunda bir güvenlik duvarı koruması, tarayıcıların tünel dışından göndermeye çalıştığı WebRTC'yi de engeller; Sistem Proxy modunda sistem proxy'sini yok sayan uygulamalar kapsanmaz.",
     ],
   "Invalid WebRTC route": [
     "مسیر WebRTC نامعتبر است",

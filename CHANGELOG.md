@@ -4,6 +4,35 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.10] - 2026-12-24
+
+### Fixed
+
+- **WebRTC no longer leaks the real public IP on Windows in VPN
+  (TUN) mode**: browsers gather ICE candidates per interface and
+  bind a UDP socket to the physical adapter, and Windows'
+  strong-host send model forces that socket's STUN out of the
+  physical interface, bypassing the TUN default route — it never
+  reached the core, so the 0.3.9 route rule could not see it and
+  a leak test still showed the real IP (for example with a Tor
+  profile). With WebRTC route **Through proxy** (default) or
+  **Block**, the elevated helper now installs a firewall guard
+  (dynamic-session WFP filters, removed on disconnect, switch,
+  helper exit or crash) that blocks outbound UDP on all ports
+  and TCP to the STUN/TURN ports 3478, 5349, 19302 and 19305,
+  except traffic from the TUN/loopback addresses, the bundled
+  Veloce/Aether/Psiphon/Tor/lyrebird processes, DHCP, and private
+  remote addresses when LAN bypass is on. STUN from the TUN
+  candidate still enters the core and follows the WebRTC route;
+  with Tor or a TCP-only server it fails closed instead of
+  leaking. **Direct** installs no guard. If the guard cannot be
+  installed the connect fails with a clear error instead of
+  silently leaking. System Proxy / Proxy modes and non-Windows
+  platforms keep the route-rule behavior (documented in the
+  setting text in all six languages, FAQ and Region Routing
+  guide); local host candidates can still be enumerated by the
+  browser.
+
 ## [0.3.9] - 2026-12-24
 
 ### Fixed
