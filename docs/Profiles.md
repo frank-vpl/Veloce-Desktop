@@ -128,7 +128,10 @@ the tunnel they feed. Modes (traffic order, exit last):
 - **Tor after Aether** — Aether (WARP) → Tor, so the exit is Tor's.
 
 An exit country can be requested (Automatic lets Tor choose), and
-bridge lines can be pasted one per line: plain bridges plus
+bridge lines can be pasted one per line. Bridges are optional —
+if Tor is filtered on your network, free bridge lines are available
+from the Tor Project's Telegram bot
+[@GetBridgesBot](https://t.me/GetBridgesBot). Supported: plain bridges plus
 **obfs4, snowflake, meek_lite and webtunnel** pluggable transports,
 which run through the bundled lyrebird binary (also from the
 expert bundle, on Windows, Linux and macOS alike). Honest

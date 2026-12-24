@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**A fast, modern VPN client for Windows, Linux and macOS, powered by the sing-box (Hiddify), Aether (WARP) and Psiphon cores.**
+**A fast, modern VPN client for Windows, Linux and macOS, powered by the sing-box (Hiddify), Aether (WARP), Psiphon and Tor cores.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -27,8 +27,9 @@ Veloce Desktop is the desktop companion to [Veloce for Android](https://github.c
 It is built with **Tauri 2 + Rust** and a **React 19 + TypeScript** interface, and runs the
 [sing-box (Hiddify) core](https://github.com/hiddify/hiddify-core) **v6.2.1** in a dedicated worker process,
 plus the bundled [Aether core](https://github.com/CluvexStudio/Aether) **v2.5.0** for
-Cloudflare WARP profiles. No separate sing-box (Hiddify) or Aether installation is needed; release
-packages include both cores.
+Cloudflare WARP profiles, the Psiphon core, and the bundled Tor core **0.4.9.18** (official
+Tor daemon, expert bundle) for Tor profiles. No separate core installation is needed; release
+packages include all cores.
 
 > **Status:** version **0.3.4** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
@@ -41,7 +42,7 @@ packages include both cores.
 - **Subscriptions & import** — subscription URL, share links, QR image, and File import that detects WireGuard `.conf`, OpenVPN `.ovpn`, `.txt` links, sing-box JSON, Clash YAML, Base64 and SIP008 from the contents, whatever the extension; `Ctrl/Cmd+N` opens import
 - **Local subscriptions** — on the Profiles (sources) page the button is **New subscription**: **Local** creates a named group with no URL (add configs into it one by one or as a list, and choose the destination when adding a local config), while **External link** opens Add profile preset to the URL type
 - **VPN protocols** — WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, custom sing-box MASQUE (CONNECT-IP, not Aether WARP) and Tailscale run inside the sing-box (Hiddify) core (Add profile → VPN), with manual forms, pencil edit and delete confirmation, plus `.ovpn` import — an `auth-user-pass` file without credentials imports as-is and Veloce asks for the username/password when you connect (editable later from the pencil); no extra binary. Tailscale state is app-managed
-- **Tor profiles** — Add profile → Tor: Tor alone, Tor → server, server → Tor, or Aether (WARP) → Tor, with exit country and bridge lines (plain, obfs4, snowflake, meek_lite and webtunnel via the bundled lyrebird transport), editable from the pencil. The official Tor daemon (expert bundle, Tor 0.4.9.18) is bundled and driven by the sing-box (Hiddify) core's tor outbound; Aether-after-Tor is not offered, and connecting never asks about chaining
+- **Tor profiles** — Add profile → Tor: Tor alone, Tor → server, server → Tor, or Aether (WARP) → Tor, with exit country and bridge lines (plain, obfs4, snowflake, meek_lite and webtunnel via the bundled lyrebird transport), editable from the pencil. The official Tor daemon (expert bundle, Tor 0.4.9.18) is bundled and driven by the sing-box (Hiddify) core's tor outbound; Aether-after-Tor is not offered, and connecting never asks about chaining. Bridges are optional — if Tor is filtered on your network, you can get free bridge lines from the Tor Project's Telegram bot [@GetBridgesBot](https://t.me/GetBridgesBot) and paste them into the Tor profile
 - **Manual servers & editing** — full form covering 16 outbound and 7 endpoint types, including a dedicated WireGuard form (Manual protocol list has a VPN section with WireGuard first, like Add profile → VPN); every server row has a pencil that edits any protocol (VLESS, WireGuard, …) in place, keeping its selection, favorite and group, and can delete that config after a confirmation
 - **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings; WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode (no Test button on their rows, and Test all skips them)
 - **VPN / System Proxy / Proxy service modes** — VPN (TUN, the default) routes all traffic and needs administrator permission; System Proxy sets the OS proxy (WinINET on Windows, GNOME-compatible GSettings on Linux, active network service on macOS); Proxy only serves a local SOCKS5/HTTP mixed inbound on a custom, persisted port (default 10808) for apps you point at it by hand. Settings can be reset to defaults (with confirmation) without deleting servers or profiles

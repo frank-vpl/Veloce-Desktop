@@ -6,7 +6,7 @@
 
 # ولوچه برای دسکتاپ
 
-**کلاینت سریع و مدرن VPN برای ویندوز، لینوکس و macOS، با هسته‌های sing-box (Hiddify)، Aether (WARP) و Psiphon.**
+**کلاینت سریع و مدرن VPN برای ویندوز، لینوکس و macOS، با هسته‌های sing-box (Hiddify)، Aether (WARP)، Psiphon و Tor.**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -26,8 +26,9 @@
 ولوچهٔ دسکتاپ همراهِ [ولوچهٔ اندروید](https://github.com/frank-vpl/Veloce) است؛ با **Tauri 2 و Rust**
 و رابط **React 19 و TypeScript** ساخته شده و هستهٔ [sing-box (Hiddify)](https://github.com/hiddify/hiddify-core)
 نسخهٔ **۶٫۲٫۱** را در فرایندی جدا و هستهٔ [Aether](https://github.com/CluvexStudio/Aether)
-نسخهٔ **۲٫۵٫۰** را برای پروفایل‌های Cloudflare WARP اجرا می‌کند. نیازی به نصب جداگانهٔ
-sing-box (Hiddify) یا Aether نیست و بسته‌های نهایی هر دو هسته را دارند.
+نسخهٔ **۲٫۵٫۰** را برای پروفایل‌های Cloudflare WARP، هستهٔ Psiphon و هستهٔ Tor
+نسخهٔ **۰٫۴٫۹٫۱۸** (دیمن رسمی Tor، expert bundle) را برای پروفایل‌های Tor اجرا می‌کند.
+نیازی به نصب جداگانهٔ هیچ هسته‌ای نیست و بسته‌های نهایی همهٔ هسته‌ها را دارند.
 
 > **وضعیت:** نسخهٔ **۰٫۳٫۴** در GitHub Releases منتشر شده است. خروجی ویندوز بدون امضاست و خروجی macOS امضای ad-hoc دارد و
 > notarize نشده است.
@@ -40,7 +41,7 @@ sing-box (Hiddify) یا Aether نیست و بسته‌های نهایی هر د�
 - **اشتراک و ورود کانفیگ** — آدرس اشتراک، لینک، تصویر QR و ورود فایل که WireGuard ‏(.conf)، OpenVPN ‏(.ovpn)، لینک‌های .txt، ‏JSON سینگ‌باکس، Clash YAML، ‏Base64 و SIP008 را از محتوای فایل تشخیص می‌دهد، هر پسوندی که باشد؛ `Ctrl/Cmd+N`
 - **اشتراک محلی** — در صفحهٔ پروفایل‌ها (منابع) دکمه فقط **اشتراک جدید** است: **محلی** گروه نام‌دار بدون نشانی می‌سازد (کانفیگ‌ها را یکی‌یکی یا به‌صورت فهرست به آن اضافه کن و هنگام افزودن کانفیگ محلی مقصد را انتخاب کن) و **لینک خارجی** افزودن پروفایل را با نوع URL باز می‌کند
 - **پروتکل‌های VPN** — WireGuard و OpenConnect و OpenVPN و IKEv2 و SSTP و MASQUE سفارشی sing-box ‏(CONNECT-IP، نه Aether WARP) و Tailscale داخل هستهٔ sing-box (Hiddify) اجرا می‌شوند (افزودن پروفایل ← VPN)، با فرم دستی، ویرایش با مداد و حذف با تأیید، به‌همراه ورود .ovpn — فایل auth-user-pass بدون نام کاربری و رمز عبور همان‌طور وارد می‌شود و Veloce هنگام اتصال آن‌ها را می‌پرسد (بعداً با مداد قابل ویرایش‌اند)؛ بدون باینری اضافه. وضعیت Tailscale را خود برنامه مدیریت می‌کند
-- **پروفایل Tor** — افزودن پروفایل ← Tor: فقط Tor، Tor ← سرور، سرور ← Tor یا Aether ‏(WARP) ← Tor، با کشور خروجی و خطوط پل (ساده، obfs4، snowflake، meek_lite و webtunnel با ترابری lyrebird همراه برنامه)، قابل ویرایش با مداد. دیمن رسمی Tor ‏(expert bundle، نسخهٔ 0.4.9.18) همراه برنامه است و با خروجی tor هستهٔ sing-box (Hiddify) اجرا می‌شود؛ Aether بعد از Tor ارائه نمی‌شود و هنگام اتصال سؤالی پرسیده نمی‌شود
+- **پروفایل Tor** — افزودن پروفایل ← Tor: فقط Tor، Tor ← سرور، سرور ← Tor یا Aether ‏(WARP) ← Tor، با کشور خروجی و خطوط پل (ساده، obfs4، snowflake، meek_lite و webtunnel با ترابری lyrebird همراه برنامه)، قابل ویرایش با مداد. دیمن رسمی Tor ‏(expert bundle، نسخهٔ 0.4.9.18) همراه برنامه است و با خروجی tor هستهٔ sing-box (Hiddify) اجرا می‌شود؛ Aether بعد از Tor ارائه نمی‌شود و هنگام اتصال سؤالی پرسیده نمی‌شود. پل‌ها اختیاری‌اند — اگر Tor در شبکهٔ شما فیلتر است، می‌توانید خطوط پل را رایگان از ربات تلگرام پروژهٔ Tor یعنی [@GetBridgesBot](https://t.me/GetBridgesBot) بگیرید و در پروفایل Tor بچسبانید
 - **افزودن دستی و ویرایش** — فرم کامل ۱۶ نوع outbound و ۷ نوع endpoint، با فرم اختصاصی WireGuard؛ هر ردیف سرور مداد ویرایش دارد و هر پروتکلی (VLESS، WireGuard و…) را درجا ویرایش می‌کند، با حفظ انتخاب، علاقه‌مندی و گروه، و همان‌جا با تأیید می‌توان آن کانفیگ را حذف کرد
 - **سه نوع تست تأخیر** — تست URL (پیش‌فرض)، TCP و ICMP، قابل انتخاب در تنظیمات؛ WireGuard و OpenConnect و OpenVPN و IKEv2 و SSTP و MASQUE و Tailscale و Tor در هیچ حالتی تست تأخیر ندارند (دکمهٔ تست روی ردیفشان نیست و «تست همه» از آن‌ها رد می‌شود)
 - **حالت‌های سرویس VPN / پروکسی سیستم / Proxy** — VPN ‏(TUN، پیش‌فرض) همه ترافیک را می‌فرستد و مجوز مدیر سیستم می‌خواهد؛ پروکسی سیستم پروکسی سیستم‌عامل را تنظیم می‌کند؛ Proxy فقط یک ورودی محلی SOCKS5/HTTP روی پورت سفارشی ذخیره‌شونده (پیش‌فرض 10808) می‌دهد. تنظیمات با تأیید به پیش‌فرض برمی‌گردد، بدون حذف سرور یا پروفایل

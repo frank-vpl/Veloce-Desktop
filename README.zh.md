@@ -6,7 +6,7 @@
 
 # Veloce Desktop
 
-**适用于 Windows、Linux 和 macOS 的快速现代 VPN 客户端，由 sing-box (Hiddify) 、Aether (WARP) 与 Psiphon 核心驱动。**
+**适用于 Windows、Linux 和 macOS 的快速现代 VPN 客户端，由 sing-box (Hiddify)、Aether (WARP)、Psiphon 与 Tor 核心驱动。**
 
 [![Latest release](https://img.shields.io/github/v/release/frank-vpl/Veloce-Desktop?style=for-the-badge&label=Latest%20release&color=6d5df6)](https://github.com/frank-vpl/Veloce-Desktop/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/frank-vpl/Veloce-Desktop/total?style=for-the-badge&label=Downloads&color=00b894)](https://github.com/frank-vpl/Veloce-Desktop/releases)
@@ -27,7 +27,8 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 使用 **Tauri 2 + Rust** 与 **React 19 + TypeScript** 界面构建，在独立工作进程中运行
 [sing-box (Hiddify) 核心](https://github.com/hiddify/hiddify-core) **v6.2.1**，并内置
 [Aether 核心](https://github.com/CluvexStudio/Aether) **v2.5.0** 用于 Cloudflare WARP
-配置。无需单独安装 sing-box (Hiddify) 或 Aether，发布包内含两个核心。
+配置，并内置 Psiphon 核心与 Tor 核心 **0.4.9.18**（官方 Tor 守护进程，expert bundle）
+用于 Tor 配置。无需单独安装任何核心，发布包内含全部核心。
 
 > **状态：** **0.3.4** 版已在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
@@ -40,7 +41,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 - **订阅与导入** — 订阅链接、分享链接、二维码图片，以及根据内容识别 WireGuard `.conf`、OpenVPN `.ovpn`、`.txt` 链接、sing-box JSON、Clash YAML、Base64 和 SIP008 的文件导入（与扩展名无关）；`Ctrl/Cmd+N`
 - **本地订阅** — 在配置（来源）页，按钮只有**新建订阅**：**本地**创建没有 URL 的命名分组（逐个或以列表形式添加配置，添加本地配置时可选择目标分组），**外部链接**则打开预设为 URL 类型的添加配置
 - **VPN 协议** — WireGuard、OpenConnect、OpenVPN、IKEv2、SSTP、自定义 sing-box MASQUE（CONNECT-IP，非 Aether WARP）和 Tailscale 在 sing-box (Hiddify) 核心内运行（添加配置 → VPN），支持手动表单、铅笔编辑与删除确认，以及 `.ovpn` 导入——无凭据的 `auth-user-pass` 文件可直接导入，Veloce 会在连接时询问用户名和密码（之后可通过铅笔修改）；无额外二进制。Tailscale 状态由应用管理
-- **Tor 配置** — 添加配置 → Tor：仅 Tor、Tor → 服务器、服务器 → Tor，或 Aether (WARP) → Tor，可选出口国家和网桥行（普通、obfs4、snowflake、meek_lite 和 webtunnel，经捆绑的 lyrebird 传输），可通过铅笔编辑。官方 Tor 守护进程（expert bundle，Tor 0.4.9.18）随应用捆绑，由 sing-box (Hiddify) 核心的 tor 出站驱动；不提供 Tor 之后的 Aether，连接时不会询问串联方式
+- **Tor 配置** — 添加配置 → Tor：仅 Tor、Tor → 服务器、服务器 → Tor，或 Aether (WARP) → Tor，可选出口国家和网桥行（普通、obfs4、snowflake、meek_lite 和 webtunnel，经捆绑的 lyrebird 传输），可通过铅笔编辑。官方 Tor 守护进程（expert bundle，Tor 0.4.9.18）随应用捆绑，由 sing-box (Hiddify) 核心的 tor 出站驱动；不提供 Tor 之后的 Aether，连接时不会询问串联方式。网桥为可选项——如果你的网络屏蔽了 Tor，可从 Tor 项目的 Telegram 机器人 [@GetBridgesBot](https://t.me/GetBridgesBot) 免费获取网桥行，并粘贴到 Tor 配置中
 - **手动添加与编辑** — 完整表单，覆盖 16 种 outbound 与 7 种 endpoint，含专用 WireGuard 表单；每个服务器行都有铅笔按钮，可原地编辑任意协议（VLESS、WireGuard 等），并保留选择、收藏和分组，也可在确认后删除该配置
 - **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择；WireGuard、OpenConnect、OpenVPN、IKEv2、SSTP、MASQUE、Tailscale 和 Tor 在任何模式下都没有延迟测试（其行上没有测试按钮，全部测试会跳过它们）
 - **VPN / 系统代理 / Proxy 服务模式** — VPN（TUN，默认）转发所有流量且需要管理员权限；系统代理设置操作系统代理；Proxy 仅在自定义持久端口（默认 10808）提供本地 SOCKS5/HTTP 入站。设置可经确认重置为默认，不删除服务器或配置
