@@ -4,6 +4,23 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.15] - 2026-12-25
+
+### Changed
+
+- **Real Delay matches Android**: Warm (unified) delay is now
+  the default, including for settings saved before this
+  release (an explicit Cold choice afterwards is kept). The
+  URL test sends a HEAD request through each server twice on
+  the same connection and reports only the second — one
+  round trip, the number Hiddify and Android show — instead
+  of a cold GET (or, with Warm on, the median of three GETs
+  after a warm-up). Bulk tests keep running several servers
+  at once (Settings → Real Delay → "Servers tested at once",
+  1-10, default 5), each probe its own core session on its
+  own loopback port, and the Overview ping after connecting
+  uses the same measurement.
+
 ## [0.3.14] - 2026-12-25
 
 ### Added

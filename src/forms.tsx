@@ -2974,6 +2974,11 @@ export function Settings({
                   {input("timeout", "Timeout (s)", 2, 30)}
                   {input("testConcurrency", "Servers tested at once · 1–10", 1, 10)}
                   {toggle("warm", "Warm")}
+                  <p>
+                    {t(
+                      "Warm tests send the request twice on the same connection and report only the second one, like Android and Hiddify.",
+                    )}
+                  </p>
                   {select("log", "Core log level", {
                     error: "Error",
                     warn: "Warning",

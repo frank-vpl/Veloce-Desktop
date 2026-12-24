@@ -89,7 +89,16 @@ export const defaults: Obj = {
   webrtc: "proxy",
   target: DEFAULT_TEST_URL,
   timeout: 8,
-  warm: false,
+  /*
+   * Warm (unified) delay by default, like Android: the test
+   * request runs twice on the same connection and only the
+   * second is reported, so the number is one round trip
+   * through the server instead of the whole cold connect.
+   * warmV2 marks settings already migrated to this default,
+   * so a later explicit Cold choice is kept.
+   */
+  warm: true,
+  warmV2: true,
   /*
    * How many servers a delay test measures at the same time
    * (Settings -> Real Delay, 1-10, default 5, like Android).
@@ -2303,6 +2312,13 @@ export function normalizeSettings(stored: Obj | undefined): Obj {
   // unknown value) fall back to the proxy default.
   if (!["proxy", "direct", "block"].includes(settings.webrtc)) {
     settings.webrtc = "proxy";
+  }
+  // Settings saved before Warm became the default (no warmV2
+  // marker) migrate to Warm once, like Android; an explicit
+  // Cold choice after that carries the marker and is kept.
+  if (!stored?.warmV2) {
+    settings.warm = true;
+    settings.warmV2 = true;
   }
   // Settings stored before this existed get the default 5.
   settings.testConcurrency = Math.max(

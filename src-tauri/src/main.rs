@@ -678,24 +678,32 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .map_err(err)?;
+            /*
+             * Real delay exactly like Android: a HEAD request
+             * through the server. Warm (the default) sends it
+             * twice on the same connection and reports only
+             * the second — one round trip, the unified delay
+             * Hiddify shows — and either request failing fails
+             * the test. Cold reports the single request
+             * including the connect. Bulk tests already run
+             * several of these probes at once (Settings ->
+             * Real Delay, 1-10, default 5): each probe is its
+             * own core session on its own loopback port.
+             */
             let measure = || -> Result<u64> {
                 let start = Instant::now();
                 let response = client
-                    .get(url.clone())
+                    .head(url.clone())
                     .send()
                     .map_err(|e| e.without_url().to_string())?;
                 if !response.status().is_success() {
                     return Err("Test target failed".into());
                 }
-                let elapsed = ms(start);
-                std::io::copy(&mut response.take(16384), &mut std::io::sink()).map_err(err)?;
-                Ok(elapsed)
+                Ok(ms(start))
             };
             if s["warm"] == true {
                 measure()?;
-                let mut samples = [measure()?, measure()?, measure()?];
-                samples.sort();
-                Ok(samples[1])
+                measure()
             } else {
                 measure()
             }

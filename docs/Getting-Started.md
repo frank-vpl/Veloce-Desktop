@@ -25,7 +25,7 @@ Veloce data, not OS-managed WebView caches.
    (WireGuard `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64 and SIP008 are
    detected from the contents), create a local subscription, or add a WireGuard/OpenConnect/
    OpenVPN/IKEv2/SSTP/MASQUE/Tailscale profile manually in the VPN tab, or a Tor profile. See [Profiles](Profiles.md).
-2. Select a server. Optionally run a delay test from **Servers** — URL test (default, real request
+2. Select a server. Optionally run a delay test from **Servers** — URL test (default, Warm unified delay like Android/Hiddify: the request runs twice on the same connection and only the second is reported; real request
    through the server), TCP or ICMP; the type is selectable in **Settings**. WireGuard,
    OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode:
    their rows have no Test button and Test all skips them. Tests measure 5 servers at

@@ -1017,6 +1017,20 @@ test("delay-test URL default matches Android and migrates legacy", () => {
   );
 });
 
+test("Warm delay is the default and migrates like Android", () => {
+  assert.equal(defaults.warm, true);
+  assert.equal(normalizeSettings(undefined).warm, true);
+  assert.equal(normalizeSettings({}).warm, true);
+  // Settings saved before Warm was the default migrate once.
+  assert.equal(normalizeSettings({ warm: false }).warm, true);
+  // An explicit Cold choice after migration is kept.
+  assert.equal(
+    normalizeSettings({ warm: false, warmV2: true }).warm,
+    false,
+  );
+  assert.equal(resetSettings({ lang: "fa" }).warm, true);
+});
+
 test("WebRTC route defaults to proxy and persists", () => {
   assert.equal(defaults.webrtc, "proxy");
   // Stored settings from before the option existed get the default.
