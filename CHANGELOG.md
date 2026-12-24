@@ -4,6 +4,21 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.5] - 2026-12-24
+
+### Added
+
+- **Automatic Tor bridges**: the Tor profile can fetch free bridges
+  from bridges.torproject.org (BridgeDB) — choose plain (vanilla),
+  obfs4 or WebTunnel, toggle IPv6, and press **Fetch bridges**;
+  fetched lines are validated, de-duplicated and added to the
+  bridges field. BridgeDB sometimes asks for a captcha, which
+  Veloce never bypasses: then **Open BridgeDB** (with your type and
+  IPv6 choice), solve it there, copy the lines and use **Paste
+  bridges from clipboard**. Manual pasting keeps working, and
+  snowflake/meek_lite lines (not offered by BridgeDB) stay
+  manual-paste only.
+
 ## [0.3.4] - 2026-12-24
 
 ### Fixed

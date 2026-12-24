@@ -131,7 +131,20 @@ An exit country can be requested (Automatic lets Tor choose), and
 bridge lines can be pasted one per line. Bridges are optional —
 if Tor is filtered on your network, free bridge lines are available
 from the Tor Project's Telegram bot
-[@GetBridgesBot](https://t.me/GetBridgesBot). Supported: plain bridges plus
+[@GetBridgesBot](https://t.me/GetBridgesBot), or fetched automatically in
+the Tor profile from
+[bridges.torproject.org](https://bridges.torproject.org/options)
+(BridgeDB): choose the bridge type (plain/vanilla, obfs4 or WebTunnel —
+the types BridgeDB offers), toggle **IPv6 bridges**, and press
+**Fetch bridges**; fetched lines are validated, de-duplicated against
+the lines already there, and added to the bridges field. BridgeDB
+sometimes answers with a captcha instead of bridges, and Veloce never
+bypasses it: in that case press **Open BridgeDB** (opens BridgeDB with
+your chosen type and IPv6 setting), solve the captcha there, copy the
+bridge lines, and press **Paste bridges from clipboard** — only valid,
+new bridge lines are added. Manual pasting into the bridges field keeps
+working as before, and snowflake/meek_lite lines (not offered by
+BridgeDB) are manual-paste only. Supported: plain bridges plus
 **obfs4, snowflake, meek_lite and webtunnel** pluggable transports,
 which run through the bundled lyrebird binary (also from the
 expert bundle, on Windows, Linux and macOS alike). Honest

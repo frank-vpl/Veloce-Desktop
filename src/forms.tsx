@@ -52,6 +52,9 @@ import {
   psiphonRegions,
   type PsiphonSettings,
   torError,
+  torBridgeUrl,
+  extractBridges,
+  mergeBridges,
   torRaw,
   torSettings,
   nativeTor,
@@ -1016,6 +1019,60 @@ function TorForm({
     "tor-aether":
       "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's. Aether after Tor is not offered.",
   };
+  const [bridgeType, setBridgeType] = useState("obfs4");
+  const [bridgeIpv6, setBridgeIpv6] = useState(false);
+  const [bridgeBusy, setBridgeBusy] = useState(false);
+  const [bridgeNote, setBridgeNote] = useState("");
+  const addBridges = (lines: string[]) => {
+    const merged = mergeBridges(value.bridges, lines);
+    if (merged.added) set({ ...value, bridges: merged.bridges });
+    setBridgeNote(
+      merged.added
+        ? t("Bridges added") + ": " + merged.added
+        : t("No new bridges were added."),
+    );
+  };
+  const fetchBridges = async () => {
+    setBridgeBusy(true);
+    setBridgeNote("");
+    try {
+      const lines = await invoke<string[]>("tor_bridges", {
+        transport: bridgeType,
+        ipv6: bridgeIpv6,
+      });
+      addBridges(lines);
+    } catch (e) {
+      setBridgeNote(
+        String(e).toLowerCase().includes("captcha")
+          ? t(
+              "BridgeDB did not return bridges. It may be asking for a captcha: open BridgeDB, solve it there, copy the lines and paste them here.",
+            )
+          : t(
+              "Could not fetch bridges. Check your connection, or open BridgeDB and paste the lines manually.",
+            ),
+      );
+    } finally {
+      setBridgeBusy(false);
+    }
+  };
+  const pasteBridges = async () => {
+    try {
+      const text = preview
+        ? await navigator.clipboard.readText()
+        : await readText();
+      const lines = extractBridges(text || "");
+      if (!lines.length)
+        setBridgeNote(t("No bridge lines found in the clipboard."));
+      else addBridges(lines);
+    } catch {
+      setBridgeNote(t("No bridge lines found in the clipboard."));
+    }
+  };
+  const openBridgeDb = () => {
+    const url = torBridgeUrl(bridgeType, bridgeIpv6);
+    if (preview) window.open(url, "_blank", "noopener");
+    else openUrl(url).catch((e) => setBridgeNote(String(e)));
+  };
   const serverMode = ["server-after", "tor-after"].includes(value.mode);
   const picked = servers.findIndex(
     (n) =>
@@ -1060,6 +1117,48 @@ function TorForm({
           onChange={(e) => set({ ...value, bridges: e.target.value })}
         />
       </Label>
+      <Label
+        title={t("Get bridges automatically")}
+        desc={t(
+          "Fetch free bridges from bridges.torproject.org (BridgeDB) and add them above. BridgeDB offers plain, obfs4 and WebTunnel bridges; snowflake and meek_lite lines can still be pasted manually.",
+        )}
+      >
+        <select
+          value={bridgeType}
+          onChange={(e) => setBridgeType(e.target.value)}
+          aria-label={t("Bridge type")}
+        >
+          <option value="vanilla">{t("Plain (vanilla)")}</option>
+          <option value="obfs4">obfs4</option>
+          <option value="webtunnel">WebTunnel</option>
+        </select>
+      </Label>
+      <Label title={t("IPv6 bridges")}>
+        <Switch value={bridgeIpv6} set={setBridgeIpv6} />
+      </Label>
+      <div className="aetherTools">
+        <button
+          type="button"
+          className="subtle"
+          disabled={bridgeBusy}
+          onClick={fetchBridges}
+        >
+          {bridgeBusy && <LoaderCircle size={16} className="spin" />}
+          {t(bridgeBusy ? "Fetching bridges…" : "Fetch bridges")}
+        </button>
+        <button type="button" className="subtle" onClick={openBridgeDb}>
+          {t("Open BridgeDB")}
+        </button>
+        <button type="button" className="subtle" onClick={pasteBridges}>
+          {t("Paste bridges from clipboard")}
+        </button>
+      </div>
+      <p>
+        {t(
+          "BridgeDB sometimes asks for a captcha. Veloce never bypasses it: if fetching fails, open BridgeDB, solve the captcha there, copy the bridge lines, then paste them here.",
+        )}
+      </p>
+      {bridgeNote && <p>{bridgeNote}</p>}
       {serverMode && (
         <>
           <Label title={t("Server")}>

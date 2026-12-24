@@ -688,6 +688,10 @@ test("Psiphon modes, validation and stable identity", async () => {
 import {
   profileError,
   torError,
+  torBridgeUrl,
+  validBridgeLine,
+  extractBridges,
+  mergeBridges,
   torRaw,
   torSettings,
   nativeTor,
@@ -809,4 +813,35 @@ test("proxy mode defaults and reset keeps language only", () => {
   assert.equal(reset.proxyPort, defaults.proxyPort);
   assert.deepEqual(reset.customRules, []);
   assert.equal(reset.share, false);
+});
+
+test("automatic Tor bridges: url, validation, dedupe merge", () => {
+  assert.equal(
+    torBridgeUrl("obfs4", false),
+    "https://bridges.torproject.org/bridges?transport=obfs4",
+  );
+  assert.equal(
+    torBridgeUrl("webtunnel", true),
+    "https://bridges.torproject.org/bridges?transport=webtunnel&ipv6=yes",
+  );
+  assert.match(torBridgeUrl("snowflake", false), /transport=obfs4/);
+  const fp = "0123456789ABCDEF0123456789ABCDEF01234567";
+  assert.equal(validBridgeLine(`obfs4 203.0.113.1:443 ${fp} cert=x iat-mode=0`), true);
+  assert.equal(validBridgeLine(`webtunnel [2001:db8::1]:443 ${fp} url=https://example.com/`), true);
+  assert.equal(validBridgeLine(`198.51.100.2:9001 ${fp}`), true);
+  assert.equal(validBridgeLine("obfs4 not-an-address"), false);
+  assert.equal(validBridgeLine("obfs4 203.0.113.1:99999 " + fp), false);
+  assert.equal(validBridgeLine("hello world"), false);
+  const pasted = extractBridges(
+    `Here are your bridges:\nBridge obfs4 203.0.113.1:443 ${fp} cert=x\nnoise\nobfs4 203.0.113.1:443 ${fp} cert=x`,
+  );
+  assert.equal(pasted.length, 1);
+  const merged = mergeBridges(`198.51.100.2:9001 ${fp}`, [
+    ...pasted,
+    `198.51.100.2:9001 ${fp}`,
+    "garbage",
+  ]);
+  assert.equal(merged.added, 1);
+  assert.equal(merged.bridges.split("\n").length, 2);
+  assert.equal(torError({ ...torSettings({}), bridges: merged.bridges }), "");
 });

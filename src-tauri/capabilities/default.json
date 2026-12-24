@@ -12,6 +12,7 @@
       "allow": [
         { "url": "https://github.com/frank-vpl/Veloce-Desktop*" },
         { "url": "https://t.me/h3dev" },
+        { "url": "https://bridges.torproject.org/*" },
         { "url": "mailto:h3dev.pira@gmail.com" }
       ]
     }

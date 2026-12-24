@@ -115,6 +115,129 @@ fn fetch(text: &str, allow: bool) -> Result<String> {
 async fn import_profiles(text: String, url: bool, allow_http: bool) -> Result<Value> {
     blocking(move || worker::parse(if url { fetch(&text, allow_http)? } else { text })).await
 }
+fn valid_bridge_line(line: &str, transport: &str) -> bool {
+    let parts: Vec<&str> = line.split_whitespace().collect();
+    if line.len() > 1024 || parts.is_empty() {
+        return false;
+    }
+    let at = match transport {
+        "vanilla" => 0,
+        "obfs4" | "webtunnel" => {
+            if parts[0] != transport {
+                return false;
+            }
+            1
+        }
+        _ => return false,
+    };
+    let Some(address) = parts.get(at) else {
+        return false;
+    };
+    let Some((host, port)) = address.rsplit_once(':') else {
+        return false;
+    };
+    let host_ok = if host.starts_with('[') && host.ends_with(']') {
+        host[1..host.len() - 1]
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() || c == ':')
+    } else {
+        !host.is_empty()
+            && host
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+    };
+    let port_ok = port
+        .parse::<u32>()
+        .map(|p| (1..=65535).contains(&p))
+        .unwrap_or(false);
+    if !host_ok || !port_ok {
+        return false;
+    }
+    // A fingerprint right after the address is 40 hex characters.
+    if let Some(next) = parts.get(at + 1) {
+        if next.chars().all(|c| c.is_ascii_hexdigit()) && next.len() != 40 {
+            return false;
+        }
+    }
+    parts[at + 1..]
+        .iter()
+        .all(|p| !p.contains(['<', '>', '"', '\'']))
+}
+fn parse_bridgelines(html: &str, transport: &str) -> Vec<String> {
+    // BridgeDB puts the issued lines in <div id="bridgelines">.
+    let Some(start) = html.find("bridgelines") else {
+        return vec![];
+    };
+    let section = &html[start..];
+    // Skip the rest of the opening <div ...> tag itself.
+    let section = section
+        .split_once('>')
+        .map(|(_, rest)| rest)
+        .unwrap_or(section);
+    let section = section.split("</div>").next().unwrap_or(section);
+    let mut text = String::new();
+    let mut tag = String::new();
+    let mut in_tag = false;
+    for c in section.chars() {
+        match c {
+            '<' => {
+                in_tag = true;
+                tag.clear();
+            }
+            '>' => {
+                in_tag = false;
+                if tag.trim_start_matches('/').starts_with("br") {
+                    text.push('\n');
+                }
+            }
+            _ if in_tag => tag.push(c),
+            _ => text.push(c),
+        }
+    }
+    let text = text
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'");
+    let mut out: Vec<String> = vec![];
+    for raw in text.lines() {
+        let line = raw.trim().trim_start_matches("Bridge ").trim();
+        if valid_bridge_line(line, transport)
+            && !out.iter().any(|l: &String| l.eq_ignore_ascii_case(line))
+        {
+            out.push(line.to_string());
+        }
+        if out.len() >= 10 {
+            break;
+        }
+    }
+    out
+}
+#[tauri::command]
+async fn tor_bridges(transport: String, ipv6: bool) -> Result<Vec<String>> {
+    blocking(move || {
+        if !["vanilla", "obfs4", "webtunnel"].contains(&transport.as_str()) {
+            return Err("Invalid bridge type".into());
+        }
+        // Same request the BridgeDB options form makes. BridgeDB
+        // sometimes answers with a captcha instead of bridges;
+        // Veloce never bypasses it and tells the user to solve it
+        // on the BridgeDB page and paste the lines instead.
+        let url = format!(
+            "https://bridges.torproject.org/bridges?transport={}{}",
+            transport,
+            if ipv6 { "&ipv6=yes" } else { "" }
+        );
+        let html = fetch(&url, false)?;
+        let lines = parse_bridgelines(&html, &transport);
+        if lines.is_empty() {
+            return Err("BridgeDB returned no bridges; it may require a captcha".into());
+        }
+        Ok(lines)
+    })
+    .await
+}
 #[tauri::command]
 async fn update() -> Result<Value> {
     blocking(||{
@@ -612,7 +735,8 @@ fn main() {
             exit_location,
             probe,
             update,
-            import_profiles
+            import_profiles,
+            tor_bridges
         ])
         .build(tauri::generate_context!())
         .expect("Veloce startup failed");
@@ -650,4 +774,19 @@ fn rejects_bad_urls_and_paths() {
     }
     assert!(config::check(&json!({"tls":{"certificate_path":"a"}})).is_err());
     assert!(config::check(&json!({"plugin":"arbitrary"})).is_err());
+}
+
+#[test]
+fn parses_bridgedb_lines() {
+    let fp = "0123456789ABCDEF0123456789ABCDEF01234567";
+    let html = format!(
+        "<div id=\"bridgelines\">obfs4 203.0.113.1:443 {fp} cert=abc iat-mode=0<br>obfs4 203.0.113.1:443 {fp} cert=abc iat-mode=0<br>junk line<br>obfs4 [2001:db8::1]:8443 {fp} cert=def iat-mode=0</div>"
+    );
+    let lines = parse_bridgelines(&html, "obfs4");
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].starts_with("obfs4 203.0.113.1:443"));
+    assert!(parse_bridgelines("<p>captcha</p>", "obfs4").is_empty());
+    assert!(parse_bridgelines(&html, "webtunnel").is_empty());
+    let vanilla = format!("<div id=\"bridgelines\">198.51.100.2:9001 {fp}</div>");
+    assert_eq!(parse_bridgelines(&vanilla, "vanilla").len(), 1);
 }

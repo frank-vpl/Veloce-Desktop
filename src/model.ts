@@ -1622,6 +1622,64 @@ export function torError(t: TorSettings): string {
   }
   return "";
 }
+// BridgeDB (bridges.torproject.org/options) hands out plain
+// (vanilla), obfs4 and webtunnel bridges; snowflake/meek_lite
+// lines are manual-paste only (e.g. from @GetBridgesBot).
+export const bridgeTransports = ["vanilla", "obfs4", "webtunnel"];
+export function torBridgeUrl(transport: string, ipv6: boolean): string {
+  const type = bridgeTransports.includes(transport) ? transport : "obfs4";
+  return (
+    "https://bridges.torproject.org/bridges?transport=" +
+    type +
+    (ipv6 ? "&ipv6=yes" : "")
+  );
+}
+const bridgeLineTransports = ["obfs4", "snowflake", "meek_lite", "webtunnel"];
+export function validBridgeLine(line: string): boolean {
+  const bridge = line.trim();
+  if (!bridge || bridge.length > 1024 || /[\u0000-\u001f\u007f]/.test(bridge))
+    return false;
+  const parts = bridge.split(/\s+/);
+  const at = bridgeLineTransports.includes(parts[0].toLowerCase()) ? 1 : 0;
+  const address = parts[at] || "";
+  const match = address.match(
+    /^(?:\[[0-9a-fA-F:]+\]|[A-Za-z0-9][A-Za-z0-9.-]*):(\d{1,5})$/,
+  );
+  if (!match) return false;
+  const port = Number(match[1]);
+  if (port < 1 || port > 65535) return false;
+  // A fingerprint, when present right after the address, is 40 hex.
+  const next = parts[at + 1];
+  if (next && /^[0-9a-fA-F]+$/.test(next) && next.length !== 40) return false;
+  return parts.slice(at + 1).every((p) => !/[<>"']/.test(p));
+}
+export function extractBridges(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.trim().replace(/^bridge\s+/i, "");
+    if (validBridgeLine(line) && !out.includes(line)) out.push(line);
+  }
+  return out;
+}
+export function mergeBridges(
+  existing: string,
+  incoming: string[],
+): { bridges: string; added: number } {
+  const lines = existing
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const seen = new Set(lines.map((l) => l.toLowerCase()));
+  let added = 0;
+  for (const line of incoming) {
+    const bridge = line.trim();
+    if (!validBridgeLine(bridge) || seen.has(bridge.toLowerCase())) continue;
+    seen.add(bridge.toLowerCase());
+    lines.push(bridge);
+    added++;
+  }
+  return { bridges: lines.join("\n"), added };
+}
 export function torSettings(raw: Obj): TorSettings {
   const t = raw?.tor || {};
   return {
