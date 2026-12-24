@@ -32,7 +32,7 @@ for name in ["package.json", "package-lock.json", "src-tauri/tauri.conf.json"]:
 for name, package in [("src-tauri/Cargo.toml", "veloce"), ("src-tauri/Cargo.lock", "veloce"), ("src-tauri/tor-launcher/Cargo.toml", "veloce-tor"), ("src-tauri/tor-launcher/Cargo.lock", "veloce-tor")]:
     path = Path(name)
     text, count = re.subn(
-        r'(name = "veloce"\nversion = ")[^"]+(")',
+        rf'(name = "{package}"\nversion = ")[^"]+(")',
         lambda m: m[1] + v + m[2],
         path.read_text(),
         count=1,
