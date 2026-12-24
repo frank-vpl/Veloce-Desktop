@@ -13,6 +13,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   Latency metric is gone from Overview, like Android. Delay
   tests in the server list are unchanged.
 
+### Changed
+
+- **Manual delay tests are immediate, with a sliding
+  window**: every queued server shows as testing at once,
+  results land as each probe finishes, and with "Servers
+  tested at once" at 5 the moment one server finishes the
+  next starts — no waiting for a whole batch. Language in
+  Settings is a select box, like Android.
+
 ## [0.3.15] - 2026-12-25
 
 ### Changed

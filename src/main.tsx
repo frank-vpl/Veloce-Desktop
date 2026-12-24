@@ -358,6 +358,18 @@ function App() {
     if (!queue.length) return;
     const id = ++seq.current;
     testingNow(true);
+    /*
+     * Manual test feedback is immediate: every queued server
+     * shows as testing at once, results land as each probe
+     * finishes, and the runners below are a sliding window —
+     * the moment one server finishes, that runner pulls the
+     * next, so the concurrency count stays in flight with no
+     * batch wait.
+     */
+    measure((ds) => ({
+      ...ds,
+      ...Object.fromEntries(queue.map((n) => [n.id, 0])),
+    }));
     const run = async () => {
       while (queue.length && seq.current === id) {
         const n = queue.shift()!;
