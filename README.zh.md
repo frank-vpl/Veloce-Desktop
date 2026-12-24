@@ -30,7 +30,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 配置，并内置 Psiphon 核心与 Tor 核心 **0.4.9.18**（官方 Tor 守护进程，expert bundle）
 用于 Tor 配置。无需单独安装任何核心，发布包内含全部核心。
 
-> **状态：** **0.3.10** 版已在 GitHub Releases 发布。
+> **状态：** **0.3.12** 版已在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
 
 ## 功能
