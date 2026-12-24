@@ -29,7 +29,7 @@ for name in ["package.json", "package-lock.json", "src-tauri/tauri.conf.json"]:
     if name == "package-lock.json":
         data["packages"][""]["version"] = v
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-for name, package in [("src-tauri/Cargo.toml", "veloce"), ("src-tauri/Cargo.lock", "veloce"), ("src-tauri/tor-launcher/Cargo.toml", "veloce-tor")]:
+for name, package in [("src-tauri/Cargo.toml", "veloce"), ("src-tauri/Cargo.lock", "veloce"), ("src-tauri/tor-launcher/Cargo.toml", "veloce-tor"), ("src-tauri/tor-launcher/Cargo.lock", "veloce-tor")]:
     path = Path(name)
     text, count = re.subn(
         r'(name = "veloce"\nversion = ")[^"]+(")',
