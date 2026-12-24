@@ -185,8 +185,7 @@ nav {
   gap: 6px;
   margin-top: 44px;
 }
-nav button,
-.core {
+nav button {
   justify-content: flex-start;
   gap: 13px;
   color: var(--muted);
@@ -197,7 +196,6 @@ nav button,
   font-weight: 495;
 }
 nav button:hover,
-.core:hover,
 .icon:hover,
 .subtle:hover,
 .server:hover:not(.active) {
@@ -247,40 +245,6 @@ nav button:nth-child(5):before {
   border: 1px solid var(--border);
   padding: 4px 10px;
   border-radius: 8px;
-}
-.core {
-  width: 100%;
-  height: 64px;
-  color: var(--ink);
-  font-size: 13px;
-  gap: 11px;
-  line-height: 1.6;
-  text-align: start;
-  padding-inline: 12px;
-}
-.coreIcon {
-  padding: 9px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--soft);
-  color: var(--muted);
-}
-.core small {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-}
-.core i,
-.state i {
-  height: 6px;
-  width: 6px;
-  border-radius: 50%;
-  background: var(--gold);
-}
-.core .lit {
-  background: var(--mint);
-  box-shadow: 0 0 7px #7fffd44d;
 }
 .sidefoot {
   display: flex;
@@ -1158,12 +1122,6 @@ footer {
   .bars i {
     width: 4px;
   }
-  .core {
-    padding-inline: 7px;
-  }
-  .coreIcon {
-    padding: 7px;
-  }
   .filters {
     gap: 6px;
   }
@@ -1180,7 +1138,6 @@ footer {
   }
   nav span,
   nav b,
-  .core span:not(.coreIcon),
   .sidefoot span,
   .preview {
     display: none;
@@ -1192,8 +1149,7 @@ footer {
     justify-content: center;
   }
   .sidefoot,
-  nav button,
-  .core {
+  nav button {
     padding-inline: 0;
     justify-content: center;
   }

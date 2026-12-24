@@ -4,6 +4,35 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.8] - 2026-12-24
+
+### Fixed
+
+- **Duplicate server names show the original name only**: servers
+  that share one name inside a subscription (or local subscription)
+  now show the identical original name, with no added number. The
+  Hiddify (x-ray, sing-box) core's own " § N" tag suffix is
+  stripped on import, subscription refresh, merge into a local
+  subscription, pencil edit and load of stored data, and a leftover
+  duplicate-generated " (N)" beside its plain base name is removed
+  on load (a genuinely unique config named "Name (2)" keeps its
+  name). Ids, the selection and favorites are untouched, so
+  refreshing never silently switches the selected config.
+- **Server list opens on the selected config's subscription**:
+  opening **Servers** now filters the list to the subscription (or
+  local subscription/group) that owns the currently selected
+  config, instead of all profiles. The filter can still be switched
+  by hand once the list is open, and with nothing selected it opens
+  on all profiles.
+
+### Changed
+
+- **Sidebar no longer shows core versions**: the core card at the
+  bottom of the sidebar (core names and versions) is gone; the app
+  version stays in the sidebar footer and the Hiddify (x-ray,
+  sing-box), Aether and Psiphon core versions remain in
+  Settings → About.
+
 ## [0.3.7] - 2026-12-24
 
 ### Added

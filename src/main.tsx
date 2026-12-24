@@ -37,7 +37,6 @@ import {
   Pencil,
   Share2,
   Wifi,
-  Server as Machine,
   ChevronDown,
   Clock3,
   Shield,
@@ -65,6 +64,8 @@ import {
   exitLabel,
   type ExitLocation,
   replaceSource,
+  normalizeStoredNames,
+  selectedSourceId,
   protocol,
   openvpnCredentialTarget,
   withOpenVPNCredentials,
@@ -295,11 +296,19 @@ function App() {
     }
     save({ ...d, settings: { ...s, [k]: v } });
   }
-  function go(i: number, id = "") {
+  function go(i: number, id?: string) {
     show(i);
     search("");
     star(false);
-    scope(id);
+    /*
+     * Opening the server list lands on the subscription (or local
+     * subscription/group) of the currently selected config, not
+     * on "all profiles" or the first source. An explicit id (a
+     * profile row, a just-imported source) still wins, and once
+     * the list is open the filter select is only changed by hand:
+     * nothing here re-applies while the user switches sources.
+     */
+    scope(id ?? (i === 1 ? selectedSourceId(d) : ""));
     document.querySelector("main")?.scrollTo(0, 0);
   }
   function open(
@@ -499,7 +508,7 @@ function App() {
       const result = preview
         ? ({
             data: fixture(),
-            version: "0.3.4",
+            version: "0.3.8",
             platform: "Desktop",
             arch: "x64",
             core: true,
@@ -510,7 +519,10 @@ function App() {
         return;
       }
       const store: Store = result.data
-        ? { ...result.data, settings: { ...defaults, ...result.data.settings } }
+        ? normalizeStoredNames({
+            ...result.data,
+            settings: { ...defaults, ...result.data.settings },
+          })
         : blank();
       previous.current = store;
       write(store);
@@ -900,18 +912,6 @@ function App() {
         </nav>
         <div className="sideBottom">
           {preview && <span className="preview">{t("Preview")}</span>}
-          <button className="core" onClick={() => go(5)}>
-            <span className="coreIcon">
-              <Machine size={17} />
-            </span>
-            <span>
-              Hiddify (x-ray, sing-box) + Aether + Psiphon
-              <small dir="ltr">
-                <i className={info.core && info.aether ? "lit" : ""} />
-                v6.2.1 · v{info.aetherVersion || "2.5.0"} · v2.0.44
-              </small>
-            </span>
-          </button>
           <div className="sidefoot">
             <span dir="ltr">Veloce {info.version}</span>
             <button

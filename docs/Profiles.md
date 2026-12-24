@@ -41,6 +41,17 @@ such as WireGuard `PostUp` or OpenVPN `up`/`plugin` are ignored and never
 executed, and external certificate/key files referenced by a config are never
 read — use inline blocks. Import limits: 4 MiB per file/feed, 3,000 servers total.
 
+Servers are shown with their original name only: the core's own
+trailing " § N" tag suffix is stripped and no number is added, so
+servers that share one name inside a subscription (or local
+subscription) show the identical name on import, refresh, merge
+into a local subscription and load of stored data; ids, the
+selection and favorites do not change. Opening the **Servers** list filters it
+to the subscription (or local subscription/group) of the currently
+selected config; switch the filter by hand any time after that, or
+choose **All profiles**. With nothing selected it opens on all
+profiles.
+
 ## Local subscriptions
 
 A local subscription is a named group with no URL, for configs you add

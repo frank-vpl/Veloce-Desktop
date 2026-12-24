@@ -492,6 +492,59 @@ export function normalize(raw: string, name = "") {
   }
   return text;
 }
+/*
+ * Server names are shown exactly as the config carries them: the
+ * Hiddify (x-ray, sing-box) core appends its own " § N" suffix to
+ * make tags unique, and that suffix is stripped, but no number is
+ * ever added back. Two servers with the same name therefore show
+ * the identical original name, on import, refresh, merge and load
+ * alike. The one exception is a trailing " (N)" left by a build
+ * that numbered duplicates: it is removed only when the same
+ * source also holds the plain base name (Name next to Name (2)),
+ * so a genuinely unique config named "Name (2)" keeps its name.
+ * Ids are never touched, so the selection and favorites survive.
+ */
+function normalizeNames(nodes: Server[]): Server[] {
+  const stripped = nodes.map((node) => {
+    const name = String(node.name || "")
+      .replace(/\s*§\s*\d+$/, "")
+      .trim();
+    return name === node.name ? node : { ...node, name };
+  });
+  const present = new Set(stripped.map((n) => n.name));
+  return stripped.map((node) => {
+    const match = node.name.match(/^(.*?)\s*\((\d+)\)$/);
+    if (!match || Number(match[2]) < 2) return node;
+    const base = match[1].trim();
+    return base && present.has(base) ? { ...node, name: base } : node;
+  });
+}
+/*
+ * Stored data from older builds can still carry a trailing core
+ * " § N" suffix (or a duplicate-generated " (N)"): normalize the
+ * names per source on load. Ids, the selection, stars and
+ * settings are left untouched; the normalized names persist with
+ * the next save.
+ */
+export function normalizeStoredNames(data: Store): Store {
+  return {
+    ...data,
+    sources: data.sources.map((x) => ({ ...x, nodes: normalizeNames(x.nodes) })),
+  };
+}
+/*
+ * The source (subscription, local subscription or standalone
+ * profile/group) that owns the selected config, for opening the
+ * server list filtered to it. "" means "all profiles": no
+ * selection, or a stale selection that no source owns anymore.
+ */
+export function selectedSourceId(data: Store): string {
+  if (!data.selected) return "";
+  return (
+    data.sources.find((x) => x.nodes.some((n) => n.id === data.selected))
+      ?.id || ""
+  );
+}
 /** Flatten a parsed config's outbounds/endpoints into server rows. */
 export function unpack(cfg: Obj, sourceId: string): Server[] {
   const out: Obj[] = cfg.outbounds || [],
@@ -576,9 +629,16 @@ export function unpack(cfg: Obj, sourceId: string): Server[] {
 }
 /** Insert or replace one source, keeping stars and selection valid. */
 export function replaceSource(data: Store, source: Source): Store {
+  /*
+   * Normalize names in the incoming source here as well, so a
+   * merge into an existing local subscription (or a pencil edit)
+   * cannot reintroduce a core " § N" suffix or a leftover
+   * duplicate-generated " (N)".
+   */
+  const normalized = { ...source, nodes: normalizeNames(source.nodes) };
   const sources = data.sources.some((x) => x.id === source.id)
-    ? data.sources.map((x) => (x.id === source.id ? source : x))
-    : [...data.sources, source];
+    ? data.sources.map((x) => (x.id === source.id ? normalized : x))
+    : [...data.sources, normalized];
   const list = sources.flatMap((x) => x.nodes);
   if (list.length > 3000) throw Error("Maximum 3,000 servers");
   const ids = new Set(list.map((x) => x.id));

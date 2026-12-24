@@ -30,7 +30,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 配置，并内置 Psiphon 核心与 Tor 核心 **0.4.9.18**（官方 Tor 守护进程，expert bundle）
 用于 Tor 配置。无需单独安装任何核心，发布包内含全部核心。
 
-> **状态：** **0.3.7** 版已在 GitHub Releases 发布。
+> **状态：** **0.3.8** 版已在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
 
 ## 功能
@@ -38,7 +38,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 - **内置 Hiddify (x-ray, sing-box) 核心 v6.2.1 与 Aether 核心 v2.5.0** — 构建时下载并校验 SHA-256
 - **Aether WARP 配置** — 添加配置 → Aether：无需服务器或配置文件即可连接 Cloudflare WARP；Aether 核心会注册免费身份并扫描网关（MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE），可通过铅笔按钮编辑
 - **免费 Psiphon + 链式** — 官方 [Psiphon 隧道核心](https://github.com/psiphon-labs/psiphon-tunnel-core)（GPL-3.0）在内置 Aether 核心中运行；链式仅在 Psiphon 配置中选择（添加配置 → Psiphon，或其铅笔按钮）——任意配置（所有协议）或 Aether 置于 Psiphon 之后或之前，或单独使用 Psiphon，适用于过滤其中一侧的网络，并可选择出口地区；连接时不会询问 Psiphon
-- **订阅与导入** — 订阅链接、分享链接、二维码图片，以及根据内容识别 WireGuard `.conf`、OpenVPN `.ovpn`、`.txt` 链接、sing-box JSON、Clash YAML、Base64 和 SIP008 的文件导入（与扩展名无关）；`Ctrl/Cmd+N`
+- **订阅与导入** — 订阅链接、分享链接、二维码图片，以及根据内容识别 WireGuard `.conf`、OpenVPN `.ovpn`、`.txt` 链接、sing-box JSON、Clash YAML、Base64 和 SIP008 的文件导入（与扩展名无关）；`Ctrl/Cmd+N`；同名服务器只显示其原始名称，不添加任何编号，服务器列表会打开到所选配置所属的订阅
 - **本地订阅** — 在配置（来源）页，按钮只有**新建订阅**：**本地**创建没有 URL 的命名分组（逐个或以列表形式添加配置，添加本地配置时可选择目标分组），**外部链接**则打开预设为 URL 类型的添加配置
 - **VPN 协议** — WireGuard、AmneziaWG、OpenConnect、OpenVPN、IKEv2、SSTP、自定义 sing-box MASQUE（CONNECT-IP，非 Aether WARP）和 Tailscale 在 Hiddify (x-ray, sing-box) 核心内运行（添加配置 → VPN），支持手动表单、铅笔编辑与删除确认，以及 `.ovpn` 导入——无凭据的 `auth-user-pass` 文件可直接导入，Veloce 会在连接时询问用户名和密码（之后可通过铅笔修改）；无额外二进制。Tailscale 状态由应用管理
 - **Tor 配置** — 添加配置 → Tor：仅 Tor、Tor → 服务器、服务器 → Tor，或 Aether (WARP) → Tor，可选出口国家和网桥行（普通、obfs4、snowflake、meek_lite 和 webtunnel，经捆绑的 lyrebird 传输），可通过铅笔编辑。官方 Tor 守护进程（expert bundle，Tor 0.4.9.18）随应用捆绑，由 Hiddify (x-ray, sing-box) 核心的 tor 出站驱动；不提供 Tor 之后的 Aether，连接时不会询问串联方式。网桥为可选项——如果你的网络屏蔽了 Tor，可从 Tor 项目的 Telegram 机器人 [@GetBridgesBot](https://t.me/GetBridgesBot)（或 Tor 表单中的 **在 Telegram 打开 @GetBridgesBot** 按钮） 免费获取网桥行，并粘贴到 Tor 配置中，或在 Tor 配置中从 bridges.torproject.org（BridgeDB）自动获取：选择普通、obfs4 或 WebTunnel，切换 IPv6，然后点**获取网桥**——获取到的行会经过验证、去重后加入配置。BridgeDB 有时会要求验证码，Veloce 绝不会绕过它：这时点**打开 BridgeDB**，在那里完成验证，复制网桥行后用**从剪贴板粘贴网桥**（snowflake/meek_lite 仍需手动粘贴）

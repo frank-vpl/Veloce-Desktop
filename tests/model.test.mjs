@@ -5,6 +5,8 @@ import {
   incoming,
   unpack,
   replaceSource,
+  normalizeStoredNames,
+  selectedSourceId,
   clock,
   flag,
   bytes,
@@ -53,6 +55,119 @@ test("preserve chained outbounds, endpoint and resolver, deduplicate", () => {
   assert.equal(list[0].name, "One");
   for (const v of Object.values(list[0].deps)) assert.equal(v.length, 1);
   assert.throws(() => unpack({ outbounds: [{ type: "direct" }] }, "x"));
+});
+test("duplicate names show the original name only, ids stay stable", () => {
+  const cfg = {
+    outbounds: [
+      { type: "vless", server: "a.example", server_port: 443, tag: "Super Tunnel 1 \u00a7 0", uuid: "u1" },
+      { type: "vless", server: "b.example", server_port: 443, tag: "Super Tunnel 1 \u00a7 1", uuid: "u2" },
+      { type: "vless", server: "c.example", server_port: 443, tag: "Super Tunnel 1", uuid: "u3" },
+      { type: "vless", server: "d.example", server_port: 443, tag: "Other", uuid: "u4" },
+    ],
+  };
+  const list = unpack(cfg, "sub");
+  // No "(2)"/"(3)" and no core suffix: duplicates are identical.
+  assert.deepEqual(list.map((n) => n.name), [
+    "Super Tunnel 1",
+    "Super Tunnel 1",
+    "Super Tunnel 1",
+    "Other",
+  ]);
+  // Refreshing the same subscription reproduces the same ids and
+  // names, so the selection and favorites survive.
+  const again = unpack(cfg, "sub");
+  assert.deepEqual(again.map((n) => n.id), list.map((n) => n.id));
+  assert.deepEqual(again.map((n) => n.name), list.map((n) => n.name));
+});
+test("merge and stored data keep names unnumbered, ids untouched", () => {
+  const node = (id, name) => ({ id, name, raw: { type: "vless" }, endpoint: false, deps: {} });
+  const store = {
+    sources: [
+      {
+        id: "loc",
+        name: "Local",
+        url: "",
+        local: true,
+        updated: 1,
+        nodes: [node("a", "Name"), node("b", "Name (2)")],
+      },
+    ],
+    settings: {},
+    selected: "b",
+    stars: ["a", "b"],
+  };
+  // Merging another "Name" into the local subscription adds no
+  // number, and a leftover duplicate-generated "(2)" next to the
+  // plain base name is stripped; ids, selection and stars stay.
+  const merged = replaceSource(store, {
+    ...store.sources[0],
+    nodes: [...store.sources[0].nodes, node("c", "Name")],
+  });
+  assert.deepEqual(merged.sources[0].nodes.map((n) => n.name), [
+    "Name",
+    "Name",
+    "Name",
+  ]);
+  assert.deepEqual(merged.sources[0].nodes.map((n) => n.id), ["a", "b", "c"]);
+  assert.equal(merged.selected, "b");
+  assert.deepEqual(merged.stars, ["a", "b"]);
+  // Stored names: a trailing core suffix is stripped and a
+  // duplicate-generated "(N)" beside its base name goes too, but a
+  // genuinely unique "Unique (2)" (no plain "Unique" beside it)
+  // keeps its name.
+  const loaded = normalizeStoredNames({
+    ...store,
+    sources: [
+      {
+        ...store.sources[0],
+        nodes: [
+          node("a", "Name \u00a7 2"),
+          node("b", "Name"),
+          node("c", "Name (2)"),
+          node("d", "Name (3)"),
+          node("e", "Unique (2)"),
+        ],
+      },
+      {
+        id: "solo",
+        name: "Solo",
+        url: "",
+        updated: 1,
+        nodes: [node("f", "Solo (2)")],
+      },
+    ],
+  });
+  assert.deepEqual(loaded.sources[0].nodes.map((n) => n.name), [
+    "Name",
+    "Name",
+    "Name",
+    "Name",
+    "Unique (2)",
+  ]);
+  assert.deepEqual(loaded.sources[1].nodes.map((n) => n.name), ["Solo (2)"]);
+  assert.deepEqual(loaded.sources[0].nodes.map((n) => n.id), ["a", "b", "c", "d", "e"]);
+  assert.equal(loaded.selected, "b");
+});
+test("server list opens on the selected config's subscription", () => {
+  const node = (id) => ({ id, name: id, raw: { type: "vless" }, endpoint: false, deps: {} });
+  const store = {
+    sources: [
+      { id: "sub-a", name: "A", url: "https://a.example", updated: 1, nodes: [node("a1")] },
+      { id: "sub-b", name: "B", url: "https://b.example", updated: 1, nodes: [node("b1"), node("b2")] },
+      { id: "loc", name: "Local", url: "", local: true, updated: 1, nodes: [node("l1")] },
+      { id: "manual", name: "Manual", url: "", updated: 1, nodes: [node("m1")] },
+    ],
+    settings: {},
+    selected: "b2",
+    stars: [],
+  };
+  assert.equal(selectedSourceId(store), "sub-b");
+  // A local/manual selection lands on its own group.
+  assert.equal(selectedSourceId({ ...store, selected: "l1" }), "loc");
+  assert.equal(selectedSourceId({ ...store, selected: "m1" }), "manual");
+  // No selection (or a stale one) falls back to all profiles.
+  assert.equal(selectedSourceId({ ...store, selected: "" }), "");
+  assert.equal(selectedSourceId({ ...store, selected: "gone" }), "");
 });
 test("refresh never silently switches to another node", () => {
   const next = replaceSource(
