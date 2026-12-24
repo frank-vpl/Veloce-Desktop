@@ -221,11 +221,18 @@ export function Metric({
   i,
   total,
   history,
+  onClick,
+  title,
+  disabled,
 }: {
   name: string;
   i: number;
   total: number;
   history: number[];
+  /* Latency metric on Home: click re-tests the connected config. */
+  onClick?: () => void;
+  title?: string;
+  disabled?: boolean;
 }) {
   const Icon = [ArrowDown, ArrowUp, Timer][i];
   const color = ["var(--mint)", "var(--accent)", "var(--gold)"][i];
@@ -233,8 +240,14 @@ export function Metric({
     i === 2
       ? [total > 0 ? total : "—", "ms"]
       : bytes(history[history.length - 1]);
+  const Tag = onClick ? "button" : "div";
   return (
-    <div className="metric">
+    <Tag
+      className="metric"
+      {...(onClick
+        ? { onClick, title, "aria-label": title, disabled }
+        : {})}
+    >
       <div>
         <small>
           <Icon size={16} color={color} strokeWidth={2.2} />
@@ -269,6 +282,6 @@ export function Metric({
           ))}
         </div>
       )}
-    </div>
+    </Tag>
   );
 }

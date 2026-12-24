@@ -609,6 +609,13 @@ header.top {
 .metric + .metric {
   border-inline-start: 1px solid var(--border);
 }
+button.metric {
+  text-align: start;
+  width: 100%;
+}
+button.metric:hover:not(:disabled) {
+  background: var(--panel2, rgba(127, 127, 160, 0.08));
+}
 .metric small {
   display: flex;
   align-items: center;

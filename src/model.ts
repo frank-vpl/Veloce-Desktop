@@ -90,6 +90,12 @@ export const defaults: Obj = {
   target: DEFAULT_TEST_URL,
   timeout: 8,
   warm: false,
+  /*
+   * How many servers a delay test measures at the same time
+   * (Settings -> Real Delay, 1-10, default 5, like Android).
+   * This used to be a fixed three parallel probes.
+   */
+  testConcurrency: 5,
   share: false,
   lanPort: 2080,
   lanProtocol: "mixed",
@@ -2298,6 +2304,11 @@ export function normalizeSettings(stored: Obj | undefined): Obj {
   if (!["proxy", "direct", "block"].includes(settings.webrtc)) {
     settings.webrtc = "proxy";
   }
+  // Settings stored before this existed get the default 5.
+  settings.testConcurrency = Math.max(
+    1,
+    Math.min(10, Math.round(Number(settings.testConcurrency)) || 5),
+  );
   return settings;
 }
 /*

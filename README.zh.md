@@ -30,7 +30,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 配置，并内置 Psiphon 核心与 Tor 核心 **0.4.9.18**（官方 Tor 守护进程，expert bundle）
 用于 Tor 配置。无需单独安装任何核心，发布包内含全部核心。
 
-> **状态：** **0.3.13** 版已在 GitHub Releases 发布。
+> **状态：** **0.3.14** 版已在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
 
 ## 功能
@@ -43,7 +43,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 - **VPN 协议** — WireGuard、AmneziaWG、OpenConnect、OpenVPN、IKEv2、SSTP、自定义 sing-box MASQUE（CONNECT-IP，非 Aether WARP）和 Tailscale 在 Hiddify (x-ray, sing-box) 核心内运行（添加配置 → VPN），支持手动表单、铅笔编辑与删除确认，以及 `.ovpn` 导入——无凭据的 `auth-user-pass` 文件可直接导入，Veloce 会在连接时询问用户名和密码（之后可通过铅笔修改）；无额外二进制。Tailscale 状态由应用管理
 - **Tor 配置** — 添加配置 → Tor：仅 Tor、Tor → 服务器、服务器 → Tor，或 Aether (WARP) → Tor，可选出口国家和网桥行（普通、obfs4、snowflake、meek_lite 和 webtunnel，经捆绑的 lyrebird 传输），可通过铅笔编辑。官方 Tor 守护进程（expert bundle，Tor 0.4.9.18）随应用捆绑，由 Hiddify (x-ray, sing-box) 核心的 tor 出站驱动；不提供 Tor 之后的 Aether，连接时不会询问串联方式。网桥为可选项——如果你的网络屏蔽了 Tor，可从 Tor 项目的 Telegram 机器人 [@GetBridgesBot](https://t.me/GetBridgesBot)（或 Tor 表单中的 **在 Telegram 打开 @GetBridgesBot** 按钮） 免费获取网桥行，并粘贴到 Tor 配置中，或在 Tor 配置中从 bridges.torproject.org（BridgeDB）自动获取：选择普通、obfs4 或 WebTunnel，切换 IPv6，然后点**获取网桥**——获取到的行会经过验证、去重后加入配置。BridgeDB 有时会要求验证码，Veloce 绝不会绕过它：这时点**打开 BridgeDB**，在那里完成验证，复制网桥行后用**从剪贴板粘贴网桥**（snowflake/meek_lite 仍需手动粘贴）
 - **手动添加与编辑** — 完整表单，覆盖 27 种 outbound 与 8 种 endpoint，含专用 WireGuard 表单；每个服务器行都有铅笔按钮，可原地编辑任意协议（VLESS、WireGuard 等），并保留选择、收藏和分组，也可在确认后删除该配置
-- **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择；WireGuard、AmneziaWG、OpenConnect、OpenVPN、IKEv2、SSTP、MASQUE、Tailscale 和 Tor 在任何模式下都没有延迟测试（其行上没有测试按钮，全部测试会跳过它们）
+- **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择；WireGuard、AmneziaWG、OpenConnect、OpenVPN、IKEv2、SSTP、MASQUE、Tailscale 和 Tor 在任何模式下都没有延迟测试（其行上没有测试按钮，全部测试会跳过它们）；测试默认同时测量 5 台服务器（设置 → 真实延迟，1–10），概览在连接后显示当前配置的延迟 — 点击延迟指标可重新测试
 - **VPN / 系统代理 / Proxy 服务模式** — VPN（TUN，默认）转发所有流量且需要管理员权限；系统代理设置操作系统代理；Proxy 仅在自定义持久端口（默认 10808）提供本地 SOCKS5/HTTP 入站。设置可经确认重置为默认，不删除服务器或配置
 - **区域路由** — 伊朗、中国、俄罗斯、阿富汗、印度尼西亚、土耳其、巴西和其他；关闭 / 自动 / 自定义，GeoSite 与 GeoIP 独立开关，规则集随包附带
 - **按进程代理** — TUN 模式下按可执行文件名包含/排除

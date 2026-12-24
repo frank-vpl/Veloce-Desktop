@@ -375,7 +375,21 @@ function App() {
         if (seq.current === id) measure((ds) => ({ ...ds, [n.id]: value }));
       }
     };
-    await Promise.all([run(), run(), run()]);
+    /*
+     * Several servers at the same time (Settings -> Real Delay,
+     * 1-10, default 5, like Android): each runner pulls the
+     * next server from the shared queue, so results land as
+     * they finish and Stop cancels the whole batch.
+     */
+    const runners = Math.max(
+      1,
+      Math.min(
+        10,
+        Math.round(Number(s.testConcurrency)) || 5,
+        queue.length,
+      ),
+    );
+    await Promise.all(Array.from({ length: runners }, () => run()));
     if (seq.current === id) {
       testingNow(false);
       record(t("Test complete"));
@@ -688,6 +702,28 @@ function App() {
     [],
   );
   const exitKey = online && d.selected ? connectionSeq + ":" + d.selected : "";
+  /*
+   * Home ping: once a connection is up, measure the connected
+   * config once so the Latency metric on Overview shows its
+   * ping without opening the server list; clicking the metric
+   * re-tests that same config. Only for configs that have a
+   * delay test at all (endpoint/Tor profiles show no ping),
+   * and only once per connection identity, so tab switches
+   * and remounts never re-test by themselves.
+   */
+  const homePingKey = useRef("");
+  useEffect(() => {
+    if (!online || preview || !exitKey || homePingKey.current === exitKey)
+      return;
+    const node = list.find((n) => n.id === d.selected);
+    if (!node || !delayTestable(node)) return;
+    homePingKey.current = exitKey;
+    const timer = window.setTimeout(() => {
+      if (!testing) void test([node]);
+    }, 600);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, exitKey]);
   useEffect(() => {
     if (!online) {
       clearExitLocation();
@@ -1071,6 +1107,17 @@ function App() {
                     name={t("Latency")}
                     history={[]}
                     total={delays[d.selected]}
+                    {...(online &&
+                    current &&
+                    delayTestable(current)
+                      ? {
+                          onClick: () => {
+                            if (!testing) void test([current]);
+                          },
+                          title: t("Tap to test ping again"),
+                          disabled: delays[current.id] === 0,
+                        }
+                      : {})}
                   />
                 </div>
               </section>

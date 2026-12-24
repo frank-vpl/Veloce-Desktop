@@ -4,6 +4,25 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.14] - 2026-12-25
+
+### Added
+
+- **Ping on Overview after connecting**, like Android: when
+  the connected config has a delay test, it is measured once
+  right after the connection comes up and the Latency metric
+  shows the result; clicking the metric re-tests that same
+  config. Endpoint and Tor profiles, which have no delay
+  test, show no ping there, exactly as in the server list.
+
+### Changed
+
+- **Delay tests run 5 servers at once by default** (was a
+  fixed three): Settings → Real Delay → "Servers tested at
+  once" takes 1-10, the same setting as Android, and each
+  parallel runner pulls the next server from the shared
+  queue so results land as they finish.
+
 ## [0.3.13] - 2026-12-25
 
 ### Added

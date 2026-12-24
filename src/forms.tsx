@@ -2972,6 +2972,7 @@ export function Settings({
                   })}
                   {input("target", "Test URL")}
                   {input("timeout", "Timeout (s)", 2, 30)}
+                  {input("testConcurrency", "Servers tested at once · 1–10", 1, 10)}
                   {toggle("warm", "Warm")}
                   {select("log", "Core log level", {
                     error: "Error",
