@@ -1,6 +1,6 @@
 [package]
 name = "veloce"
-version = "0.3.8"
+version = "0.3.9"
 description = "Veloce desktop client powered by Hiddify and Aether cores"
 authors = ["Hossein Pira"]
 license = "GPL-3.0-only"
@@ -45,6 +45,8 @@ windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_System_JobObjects",
+  "Win32_System_Pipes",
+  "Win32_Storage_FileSystem",
 ] }
 
 [features]

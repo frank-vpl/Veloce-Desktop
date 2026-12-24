@@ -46,3 +46,35 @@ deleted and reordered; they are persisted with the other settings.
 Process-name rules apply in TUN (VPN) mode. Direct and block rules
 reveal or drop traffic exactly as configured, so review them before
 relying on them.
+
+## WebRTC route
+
+**Settings → Network → WebRTC route** decides where WebRTC traffic (browser calls, screen
+sharing, peer-to-peer media) goes. It is persisted with the other settings and takes
+effect on reconnect:
+
+| Value | Behavior |
+| --- | --- |
+| Through proxy (default) | WebRTC/STUN goes through the selected server or chain |
+| Direct (bypass) | WebRTC/STUN leaves outside the tunnel; destinations see your real IP |
+| Block | WebRTC/STUN is rejected |
+
+Matching uses the Hiddify (x-ray, sing-box) core's protocol sniffing: UDP flows sniffed as
+`stun` or `dtls` (the protocols ICE and WebRTC media use), plus the well-known STUN/TURN
+ports 3478, 5349, 19302 and 19305 over TCP and UDP for flows the sniffer cannot classify.
+The WebRTC rules are evaluated before custom routing rules, LAN bypass, region routing and
+split tunneling, so the chosen route wins over all of them; the TUN loop guard for the
+bundled Aether/Psiphon/Tor child processes still comes first.
+
+Honest limits:
+
+- The setting applies to traffic that **reaches Veloce**. In VPN (TUN) mode that is all
+  traffic; in Proxy mode only apps pointed at the local SOCKS5/HTTP inbound; in System
+  Proxy mode only apps that honor the OS proxy — a browser or app that ignores the system
+  proxy sends WebRTC outside Veloce and cannot be covered by any of the three values.
+- In **Through proxy** mode the selected server/chain must support UDP. With a TCP-only
+  server or a Tor profile, WebRTC fails instead of leaking outside the tunnel; choose
+  Direct or Block, or a UDP-capable server, if calls must work.
+- DTLS is also used by a few non-WebRTC applications; those flows follow the same route.
+  TURN over TLS on other ports, and WebRTC media to arbitrary peer ports that the sniffer
+  cannot classify as STUN/DTLS, follow the normal routing rules.

@@ -4,7 +4,10 @@
 
 Download a package for your platform from
 [GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases) when a release is
-published, and verify it against `SHA256SUMS.txt`.
+published, and verify it against `SHA256SUMS.txt`. The full step-by-step guide for every
+package — Windows setup (including the **Create desktop shortcut** checkbox) and portable
+ZIP, Linux AppImage/.deb/.rpm/tar.gz, macOS .dmg/.zip and Gatekeeper — is in
+[Installation](Installation.md).
 
 | Platform | Package | Requirements |
 | --- | --- | --- |
@@ -40,7 +43,8 @@ Veloce data, not OS-managed WebView caches.
      at `127.0.0.1:<port>` by hand; the OS proxy and TUN are untouched.
 4. Press the power button. Changing servers while connected reconnects automatically.
    The active status means the local core and controller are ready; use a URL test to check the
-   remote server.
+   remote server. WebRTC/STUN goes through the selected server by default
+   (**Settings → Network → WebRTC route**: Through proxy / Direct (bypass) / Block).
 
 ## Honest limitations
 

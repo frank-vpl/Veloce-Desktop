@@ -178,10 +178,73 @@ fn stop(child: &mut Child) {
     let _ = child.kill();
     let _ = child.wait();
 }
-struct Core(Child);
+/*
+ * The core worker plus, on Windows, the job object that owns its
+ * whole process tree. The Hiddify (x-ray, sing-box) core execs
+ * tor.exe (and tor execs lyrebird.exe for bridges) as grandchildren;
+ * killing only the worker left Tor running after disconnect, so the
+ * next connect spawned a second Tor window. Closing the job handle
+ * terminates every process in the job, and Drop then waits for the
+ * worker itself, so termination is confirmed before a new session
+ * starts. If the supervise/helper process dies first, Windows
+ * closes the job handle and reaps the tree the same way.
+ */
+struct Core {
+    child: CoreChild,
+    #[cfg(windows)]
+    job: Option<crate::aether::Job>,
+}
+enum CoreChild {
+    Std(Child),
+    // Raw process handle from CreateProcessW (hidden-console spawn);
+    // std has no Child::from_raw_handle on Windows.
+    #[cfg(windows)]
+    Raw(Option<isize>),
+}
+impl CoreChild {
+    fn exited(&mut self) -> bool {
+        match self {
+            CoreChild::Std(child) => matches!(child.try_wait(), Ok(Some(_))),
+            #[cfg(windows)]
+            CoreChild::Raw(handle) => match handle {
+                Some(handle) => unsafe {
+                    windows_sys::Win32::System::Threading::WaitForSingleObject(*handle as _, 0) == 0
+                },
+                None => true,
+            },
+        }
+    }
+    fn terminate_and_wait(&mut self) {
+        match self {
+            CoreChild::Std(child) => stop(child),
+            #[cfg(windows)]
+            CoreChild::Raw(handle) => {
+                if let Some(handle) = handle.take() {
+                    unsafe {
+                        windows_sys::Win32::System::Threading::TerminateProcess(handle as _, 1);
+                        windows_sys::Win32::System::Threading::WaitForSingleObject(
+                            handle as _,
+                            0xFFFF_FFFF,
+                        );
+                        windows_sys::Win32::Foundation::CloseHandle(handle as _);
+                    }
+                }
+            }
+        }
+    }
+}
+impl Core {
+    fn exited(&mut self) -> bool {
+        self.child.exited()
+    }
+}
 impl Drop for Core {
     fn drop(&mut self) {
-        stop(&mut self.0)
+        // Close the job first: KILL_ON_JOB_CLOSE terminates the core
+        // and its Tor/lyrebird children together, with no orphans.
+        #[cfg(windows)]
+        drop(self.job.take());
+        self.child.terminate_and_wait();
     }
 }
 fn supervise(port: &str, key: &str) -> Result<()> {
@@ -209,7 +272,7 @@ fn supervise(port: &str, key: &str) -> Result<()> {
         .set_read_timeout(Some(Duration::from_millis(250)))
         .map_err(err)?;
     loop {
-        if core.0.try_wait().map_err(err)?.is_some() {
+        if core.exited() {
             break;
         }
         match stream.read(&mut [0u8]) {
@@ -234,6 +297,7 @@ fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> 
      * executable; point the loader there for the core (and the tor
      * child it spawns). Windows searches the executable directory.
      */
+    #[cfg_attr(windows, allow(unused_variables))]
     let tor_lib = config::tor_dir(&root);
     let mut command = Command::new(env::current_exe().map_err(err)?);
     command.arg("--srun").current_dir(&root);
@@ -261,21 +325,156 @@ fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> 
             None => tor_lib.clone().into_os_string(),
         },
     );
-    let mut core = Core(
-        quiet(&mut command)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(err)?,
-    );
-    core.0
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(config.to_string().as_bytes())
+    #[cfg(windows)]
+    {
+        // Preferred Windows spawn: hidden console + job object, so
+        // Tor/lyrebird inherit a hidden console instead of opening
+        // their own visible one. Fall through to the plain spawn
+        // below if it fails for any reason; Tor still works there,
+        // and the job guard is attached on that path too.
+        if let Ok(core) = spawn_core_windows(&root, &config) {
+            return Ok(core);
+        }
+    }
+    let child = quiet(&mut command)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
         .map_err(err)?;
+    #[cfg(windows)]
+    let job = Some(crate::aether::Job::attach(&child));
+    let mut core = Core {
+        child: CoreChild::Std(child),
+        #[cfg(windows)]
+        job,
+    };
+    if let CoreChild::Std(child) = &mut core.child {
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(config.to_string().as_bytes())
+            .map_err(err)?;
+    }
     Ok(core)
+}
+
+/*
+ * Windows core spawn with a hidden console.
+ *
+ * The plain spawn uses CREATE_NO_WINDOW, so the worker has no
+ * console at all. That is fine for the worker itself, but the
+ * Hiddify (x-ray, sing-box) core then execs the bundled tor.exe, a
+ * console program: with no parent console to inherit, Windows
+ * allocates a fresh, visible console window for Tor (and again for
+ * lyrebird under bridges). Giving the worker its own console that
+ * starts hidden (CREATE_NEW_CONSOLE + STARTF_USESHOWWINDOW/SW_HIDE)
+ * makes Tor and lyrebird inherit that hidden console, so no window
+ * ever appears, while their process names (tor.exe, lyrebird.exe)
+ * and the TUN loop guard stay exactly as they are.
+ *
+ * The worker is created suspended, assigned to a KILL_ON_JOB_CLOSE
+ * job before it can spawn anything, then resumed; closing the job
+ * on disconnect terminates the whole tree with no orphan Tor.
+ */
+#[cfg(windows)]
+fn spawn_core_windows(root: &Path, config: &Value) -> Result<Core> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, SetHandleInformation, HANDLE, HANDLE_FLAG_INHERIT},
+        Security::SECURITY_ATTRIBUTES,
+        Storage::FileSystem::{
+            CreateFileW, FILE_GENERIC_WRITE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        },
+        System::{
+            Pipes::CreatePipe,
+            Threading::{
+                CreateProcessW, ResumeThread, CREATE_NEW_CONSOLE, CREATE_SUSPENDED,
+                PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTF_USESTDHANDLES, STARTUPINFOW,
+            },
+        },
+    };
+    fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
+        text.encode_wide().chain([0]).collect()
+    }
+    let exe = env::current_exe().map_err(err)?;
+    let mut command_line = wide(format!("\"{}\" --srun", exe.display()).as_ref());
+    let application = wide(exe.as_os_str());
+    let directory = wide(root.as_os_str());
+    let inherit = SECURITY_ATTRIBUTES {
+        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: std::ptr::null_mut(),
+        bInheritHandle: 1,
+    };
+    unsafe {
+        let mut read_pipe: HANDLE = std::ptr::null_mut();
+        let mut write_pipe: HANDLE = std::ptr::null_mut();
+        if CreatePipe(&mut read_pipe, &mut write_pipe, &inherit, 0) == 0 {
+            return Err("Core pipe could not be created".into());
+        }
+        // Only the read end is inherited by the worker.
+        SetHandleInformation(write_pipe, HANDLE_FLAG_INHERIT, 0);
+        let nul_name = wide("NUL".as_ref());
+        let nul = CreateFileW(
+            nul_name.as_ptr(),
+            FILE_GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            &inherit,
+            OPEN_EXISTING,
+            0,
+            std::ptr::null_mut(),
+        );
+        if nul.is_null() || nul as isize == -1 {
+            CloseHandle(read_pipe);
+            CloseHandle(write_pipe);
+            return Err("Core output could not be opened".into());
+        }
+        let mut startup: STARTUPINFOW = std::mem::zeroed();
+        startup.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
+        startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+        startup.wShowWindow = 0; // SW_HIDE: the console starts hidden
+        startup.hStdInput = read_pipe;
+        startup.hStdOutput = nul;
+        startup.hStdError = nul;
+        let mut process: PROCESS_INFORMATION = std::mem::zeroed();
+        let created = CreateProcessW(
+            application.as_ptr(),
+            command_line.as_mut_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+            CREATE_NEW_CONSOLE | CREATE_SUSPENDED,
+            std::ptr::null(),
+            directory.as_ptr(),
+            &startup,
+            &mut process,
+        );
+        CloseHandle(read_pipe);
+        CloseHandle(nul);
+        if created == 0 {
+            CloseHandle(write_pipe);
+            return Err("Core could not start".into());
+        }
+        // Into the job before resuming, so Tor can never escape it.
+        let job = crate::aether::Job::attach_handle(process.hProcess as isize);
+        ResumeThread(process.hThread);
+        CloseHandle(process.hThread);
+        let core = Core {
+            child: CoreChild::Raw(Some(process.hProcess as isize)),
+            job: Some(job),
+        };
+        use std::os::windows::io::FromRawHandle;
+        let mut stdin = std::fs::File::from_raw_handle(write_pipe as _);
+        // Dropping the pipe after the write gives the core its EOF,
+        // exactly like dropping ChildStdin on the plain spawn path.
+        // On error the Core drop closes the job and reaps the tree.
+        stdin
+            .write_all(config.to_string().as_bytes())
+            .map_err(err)?;
+        drop(stdin);
+        Ok(core)
+    }
 }
 /*
  * Windows: a socket accepted from a nonblocking listener inherits
@@ -408,7 +607,7 @@ fn helper(port: &str, key: &str) -> Result<()> {
             }
             Some("status") => {
                 let running = match core.as_mut() {
-                    Some(core) => matches!(core.0.try_wait(), Ok(None)),
+                    Some(core) => !core.exited(),
                     None => false,
                 };
                 json!({"ok": true, "running": running})
@@ -580,9 +779,28 @@ impl Drop for Session {
             let _ = control.read(&mut [0]);
         }
         if let Some(mut helper) = self.helper.take() {
-            thread::spawn(move || {
-                let _ = helper.wait();
-            });
+            /*
+             * Confirm termination before returning, so a reconnect
+             * right after disconnect cannot race a still-dying Tor
+             * (same data directory, second window). The supervisor
+             * normally exits as soon as the control socket closes;
+             * killing it closes its job handle, which reaps the
+             * core/Tor/lyrebird tree on Windows.
+             */
+            let deadline = Instant::now() + Duration::from_secs(3);
+            loop {
+                match helper.try_wait() {
+                    Ok(Some(_)) | Err(_) => break,
+                    Ok(None) if Instant::now() < deadline => {
+                        thread::sleep(Duration::from_millis(25));
+                    }
+                    Ok(None) => {
+                        let _ = helper.kill();
+                        let _ = helper.wait();
+                        break;
+                    }
+                }
+            }
         }
     }
 }

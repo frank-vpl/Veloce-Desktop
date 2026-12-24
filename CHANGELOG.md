@@ -4,6 +4,68 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.9] - 2026-12-24
+
+### Fixed
+
+- **Tor no longer opens a black console window on Windows, and no
+  duplicate Tor after reconnect**: the Hiddify (x-ray, sing-box)
+  core worker was spawned with `CREATE_NO_WINDOW`, so when the core
+  exec'd the bundled `tor.exe` (a console program) Windows gave Tor
+  a fresh visible console, and disconnect killed only the worker,
+  leaving Tor orphaned — the next connect spawned a second Tor
+  window. The worker now starts with its own hidden console
+  (`CREATE_NEW_CONSOLE` + `SW_HIDE`) that Tor and lyrebird inherit,
+  and the whole core/Tor/lyrebird tree runs in a
+  `KILL_ON_JOB_CLOSE` job object: disconnect, server switch, probe
+  end, app exit and even a supervisor/helper crash terminate the
+  entire tree, and termination is confirmed before the session is
+  released, so reconnecting cannot race a still-dying Tor. Process
+  names are unchanged, so the TUN loop guard for `tor.exe` /
+  `lyrebird.exe` works exactly as before; macOS and Linux are
+  unaffected. The Windows uninstaller also removes
+  `resources\tor` (and `resources\pt`) now, which older
+  uninstallers left behind.
+
+### Added
+
+- **Desktop shortcut checkbox in the Windows installer**: setup now
+  shows a components page with **Create desktop shortcut** (checked
+  by default, in English and Farsi); the desktop shortcut is created
+  only when it stays checked, the Start Menu shortcut is always
+  created, and uninstall removes both shortcuts.
+- **WebRTC route setting**: **Settings → Network → WebRTC route**
+  with **Through proxy** (the default), **Direct (bypass)** and
+  **Block**, persisted with the other settings and applied on
+  reconnect. The generated Hiddify (x-ray, sing-box) configuration
+  matches WebRTC by the sniffed `stun`/`dtls` protocols plus the
+  STUN/TURN ports 3478, 5349, 19302 and 19305, ahead of custom
+  rules, LAN bypass, region routing and split tunneling: proxy
+  routes it through the selected outbound/chain, direct bypasses
+  the tunnel, block rejects it. It applies in every service mode to
+  traffic that reaches Veloce; in System Proxy mode, apps that
+  ignore the OS proxy are not covered (documented in the setting
+  text, FAQ and Region Routing guide). All six interface languages
+  (fa/ar/zh/ru/de/tr) are translated, with RTL for Persian and
+  Arabic. Existing stored settings without the option migrate to
+  the proxy default.
+- **Installation guide**: new [docs/Installation.md](docs/Installation.md)
+  with detailed install, update and uninstall steps for every
+  package — Windows setup (including the desktop-shortcut checkbox)
+  and portable ZIP, Linux AppImage (`chmod +x`, FUSE note), `.deb`,
+  `.rpm` and `.tar.gz` with commands, and macOS `.dmg`/`.zip` with
+  ad-hoc signing and Gatekeeper steps — linked from all four READMEs
+  (en/fa/zh/ru), the docs index and Getting Started.
+
+### Changed
+
+- **Delay-test URL default matches Android**: the URL test now
+  targets `http://captive.apple.com/hotspot-detect.html` by default,
+  exactly like the Android app. A stored copy of the previous
+  default (`https://www.gstatic.com/generate_204`) is migrated
+  automatically on load (and in the Rust probe); a custom test URL
+  you typed in Settings is kept as-is.
+
 ## [0.3.8] - 2026-12-24
 
 ### Fixed

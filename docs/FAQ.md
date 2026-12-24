@@ -1,7 +1,7 @@
 # FAQ
 
 **Is there a downloadable release?**
-Yes — version 0.3.8 packages are published on
+Yes — version 0.3.9 packages are published on
 [GitHub Releases](https://github.com/frank-vpl/Veloce-Desktop/releases).
 
 **System Proxy or TUN?**
@@ -15,9 +15,17 @@ Routing if you want everything through the server. Also check per-process Exclud
 bypass.
 
 **Which delay test should I use?**
-URL test (default) measures a real request through each server. TCP only connects to the server
+URL test (default, target `http://captive.apple.com/hotspot-detect.html` like the Android
+app, changeable in Settings) measures a real request through each server. TCP only connects to the server
 port. ICMP pings the server. Pick the type in Settings; stopping a batch cancels queued tests.
 WireGuard, AmneziaWG, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode: their rows have no Test button and Test all skips them.
+
+**Can WebRTC leak my real IP?**
+By default, no — **Settings → Network → WebRTC route** is **Through proxy**, so
+WebRTC/STUN traffic that reaches Veloce goes through the selected server. You can switch
+it to **Direct (bypass)** (destinations see your real IP) or **Block** (rejected). In
+System Proxy mode, apps that ignore the OS proxy never reach Veloce and are not covered;
+VPN (TUN) mode covers everything. See [Region Routing](Region-Routing.md#webrtc-route).
 
 **Is there a kill switch?**
 Strict routing applies while TUN is up, but there is no persistent system-wide firewall kill

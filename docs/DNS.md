@@ -13,7 +13,9 @@ DNS settings live under **Settings** and take effect on reconnect.
 
 Also configurable: MTU (default 9000), TUN stack (default `mixed`), multiplexing, TLS
 fragmentation and its delay, and the delay-test URL (default
-`https://www.gstatic.com/generate_204`, must return HTTP 204).
+`http://captive.apple.com/hotspot-detect.html`, the same default as the Android app; a
+stored copy of the previous `https://www.gstatic.com/generate_204` default is migrated
+automatically, while a custom URL you typed is kept).
 
 If sites do not load while the tunnel is up, check DNS, MTU, multiplexing, fragment delay, the
 test URL and per-process selection first. Verify for DNS leaks with your own test before relying

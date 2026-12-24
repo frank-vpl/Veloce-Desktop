@@ -31,7 +31,7 @@ Cloudflare WARP profiles, the Psiphon core, and the bundled Tor core **0.4.9.18*
 Tor daemon, expert bundle) for Tor profiles. No separate core installation is needed; release
 packages include all cores.
 
-> **Status:** version **0.3.8** is published on GitHub Releases. Windows builds are unsigned and
+> **Status:** version **0.3.9** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
@@ -49,6 +49,7 @@ packages include all cores.
 - **Region routing** — Iran, China, Russia, Afghanistan, Indonesia, Turkey, Brazil and Other; Off / Automatic / Custom with independent GeoSite and GeoIP toggles and bundled rule sets
 - **Per-process proxy** — include/exclude by executable name in TUN mode
 - **Custom routing rules** — ordered domain suffix/keyword, IP/CIDR, port/range and process rules → proxy/direct/block, enable/disable per rule, applied before region routing, persisted with full add/edit/delete/reorder UI
+- **WebRTC route** — Settings → Network: **Through proxy** (default, WebRTC/STUN goes through the selected server/chain), **Direct (bypass)** or **Block** (reject), matched on the sniffed STUN/DTLS protocols plus the STUN/TURN ports, before custom/region/split rules; applies to traffic that reaches Veloce, so in System Proxy mode apps that ignore the OS proxy are not covered
 - **LAN/Wi-Fi sharing** — mixed/SOCKS5/HTTP protocol, custom port, bind choice (all interfaces or LAN address only), optional username/password authentication, LAN IP, copy link and QR code, live start/stop and status on a trusted LAN
 - **Exit location** — the Home server card shows the exit flag and city/country (ipwho.is, with freeipapi.com fallback, through the tunnel/proxy; first try 2 seconds after connecting, up to 5 tries, otherwise only the globe icon; once received it stays for that connection — tab switches, the server list and window focus changes never reload it, only disconnect or a server switch resets it)
 - **Encrypted vault** — profiles in an AES-GCM vault, optional Argon2id vault password
@@ -88,7 +89,10 @@ publish run:
 Each release also includes `SHA256SUMS.txt`; source code is available from GitHub's
 tag archives, so no source ZIP asset is published. Windows packages require
 WebView2. Linux packages depend on WebKitGTK 4.1 and GTK 3; the workflow targets Ubuntu 22.04.
-macOS requires macOS 11.0 or newer.
+macOS requires macOS 11.0 or newer. Step-by-step install, update and uninstall instructions
+for every package — including the Windows setup **Create desktop shortcut** checkbox,
+AppImage `chmod +x`/FUSE notes and macOS Gatekeeper — are in
+[docs/Installation.md](docs/Installation.md).
 
 ## Using the application
 
@@ -145,7 +149,7 @@ See [Building](docs/Building.md) and [Testing](docs/Testing.md) for details.
 
 ## Documentation
 
-Full guides live in [docs/](docs/README.md): Getting Started, Profiles, Region Routing, DNS,
+Full guides live in [docs/](docs/README.md): Installation, Getting Started, Profiles, Region Routing, DNS,
 Per-Process Proxy, Building, Testing and FAQ. See also the
 [Privacy Policy](PRIVACY.md), [Security Policy](SECURITY.md),
 [Contributing guide](CONTRIBUTING.md) and [third-party licenses](licenses/README.md).

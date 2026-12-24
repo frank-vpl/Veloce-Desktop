@@ -2918,6 +2918,21 @@ export function Settings({
                   {input("proxyPort", "Proxy port · 1024–65535", 1024, 65535)}
                 </>,
               )}
+              {group(
+                "WebRTC",
+                <>
+                  {select("webrtc", "WebRTC route", {
+                    proxy: "Through proxy",
+                    direct: "Direct (bypass)",
+                    block: "Block",
+                  })}
+                  <p>
+                    {t(
+                      "Proxy (default) sends WebRTC/STUN through the selected server, Direct lets it bypass the tunnel and can reveal your real IP, and Block rejects it. Applies to traffic that reaches Veloce; in System Proxy mode, apps that ignore the system proxy are not covered.",
+                    )}
+                  </p>
+                </>,
+              )}
             </>
           )}
           {tab === "transport" && (

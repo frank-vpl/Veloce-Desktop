@@ -1256,7 +1256,46 @@ pub fn build(
     let mut dr = vec![];
     let mut sets = vec![];
     if !probe {
-        // Custom rules first, ahead of bypass-LAN, region routing
+        /*
+         * WebRTC route (Settings -> Network, default proxy): the
+         * sniff action above already ran, so the core can match the
+         * sniffed STUN/DTLS protocols WebRTC media and ICE use; the
+         * well-known STUN/TURN ports are matched too, for flows the
+         * sniffer cannot classify. These rules sit after the TUN
+         * loop guard and Psiphon chain inbound (inserted at the
+         * front) and before custom rules, LAN bypass, region
+         * routing and split tunneling, so the chosen route wins
+         * over all of them: proxy = the selected outbound/chain
+         * (v-selected), direct = bypass, block = reject. They apply
+         * in every service mode to traffic that reaches the core;
+         * in System Proxy mode, apps that ignore the OS proxy never
+         * reach it and cannot be covered. A selected server without
+         * UDP support (or Tor) cannot carry WebRTC in proxy mode:
+         * it fails instead of leaking outside the tunnel.
+         */
+        let webrtc = match s["webrtc"].as_str() {
+            None | Some("proxy") => "proxy",
+            Some(mode @ ("direct" | "block")) => mode,
+            Some(_) => return Err("Invalid WebRTC route".into()),
+        };
+        let webrtc_action = |rule: &mut V| {
+            if webrtc == "block" {
+                rule["action"] = json!("reject");
+            } else {
+                rule["outbound"] = json!(if webrtc == "direct" {
+                    "v-direct"
+                } else {
+                    "v-selected"
+                });
+            }
+        };
+        let mut by_protocol = json!({"protocol":["stun","dtls"],"network":["udp"]});
+        webrtc_action(&mut by_protocol);
+        rules.push(by_protocol);
+        let mut by_port = json!({"port":[3478,5349,19302,19305],"network":["tcp","udp"]});
+        webrtc_action(&mut by_port);
+        rules.push(by_port);
+        // Custom rules next, ahead of bypass-LAN, region routing
         // and split tunneling; first enabled match wins.
         rules.extend(custom_rules(s)?);
         if s["bypassLan"] == true {
@@ -1361,6 +1400,62 @@ mod tests {
         if let Ok(path) = std::env::var("VELOCE_TEST_EXPORT") {
             std::fs::write(path, cfg.to_string()).unwrap();
         }
+    }
+    #[test]
+    fn webrtc_route_modes_and_default() {
+        // Missing setting (stored before the option existed) and an
+        // explicit proxy both route WebRTC through v-selected.
+        for (setting, outbound, action) in [
+            (None, Some("v-selected"), None),
+            (Some("proxy"), Some("v-selected"), None),
+            (Some("direct"), Some("v-direct"), None),
+            (Some("block"), None, Some("reject")),
+        ] {
+            let mut r = request();
+            if let Some(mode) = setting {
+                r.settings["webrtc"] = json!(mode);
+            }
+            // A custom rule that would match everything must not win
+            // over the WebRTC route.
+            r.settings["customRules"] = json!([{
+                "enabled": true, "action": "direct",
+                "domainSuffixes": "example.com"
+            }]);
+            let cfg = build(&r, Path::new("resources"), 12334, 12335, "secret", false).unwrap();
+            let rules = cfg["route"]["rules"].as_array().unwrap();
+            let by_protocol = rules
+                .iter()
+                .find(|rule| rule["protocol"] == json!(["stun", "dtls"]))
+                .unwrap();
+            let by_port = rules
+                .iter()
+                .find(|rule| rule["port"] == json!([3478, 5349, 19302, 19305]))
+                .unwrap();
+            for rule in [by_protocol, by_port] {
+                assert_eq!(rule["outbound"].as_str(), outbound, "{setting:?}");
+                assert_eq!(rule["action"].as_str(), action, "{setting:?}");
+            }
+            // WebRTC rules precede the custom rule.
+            let webrtc_at = rules
+                .iter()
+                .position(|rule| rule["protocol"] == json!(["stun", "dtls"]))
+                .unwrap();
+            let custom_at = rules
+                .iter()
+                .position(|rule| rule["domain_suffix"] == json!(["example.com"]))
+                .unwrap();
+            assert!(webrtc_at < custom_at);
+            // Delay probes get no WebRTC rules.
+            let probe = build(&r, Path::new("resources"), 2345, 3456, "secret", true).unwrap();
+            assert!(probe["route"]["rules"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|rule| rule["protocol"] != json!(["stun", "dtls"])));
+        }
+        let mut r = request();
+        r.settings["webrtc"] = json!("sideways");
+        assert!(build(&r, Path::new("resources"), 12334, 12335, "secret", false).is_err());
     }
     #[test]
     fn wireguard_dns_becomes_tunnel_resolver_and_is_stripped() {

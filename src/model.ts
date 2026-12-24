@@ -36,6 +36,16 @@ export type Store = {
   selected: string;
   stars: string[];
 };
+/*
+ * Default delay-test (URL test) target, identical to the Android
+ * app. It answers HTTP 200 with a tiny "Success" page; the probe
+ * accepts any success status. The previous default
+ * (https://www.gstatic.com/generate_204) is migrated on load when
+ * it is still stored verbatim; a custom URL the user typed is kept.
+ */
+export const DEFAULT_TEST_URL =
+  "http://captive.apple.com/hotspot-detect.html";
+export const LEGACY_TEST_URL = "https://www.gstatic.com/generate_204";
 export const defaults: Obj = {
   /*
    * Service mode: "tun" is VPN (default), "system" sets the OS
@@ -71,7 +81,13 @@ export const defaults: Obj = {
   fragmentDelay: 500,
   log: "warn",
   test: "url",
-  target: "https://www.gstatic.com/generate_204",
+  /*
+   * WebRTC route: "proxy" (default) sends WebRTC/STUN through the
+   * selected server/chain, "direct" bypasses the tunnel, "block"
+   * rejects it. Persisted with the other settings.
+   */
+  webrtc: "proxy",
+  target: DEFAULT_TEST_URL,
   timeout: 8,
   warm: false,
   share: false,
@@ -2267,6 +2283,23 @@ export function clearExitLocation(key?: string): void {
   notifyExit();
 }
 
+/*
+ * Merge stored settings over the defaults, migrating the old
+ * default delay-test URL to the current one. Only the exact legacy
+ * default is replaced; any custom test URL is preserved.
+ */
+export function normalizeSettings(stored: Obj | undefined): Obj {
+  const settings = { ...defaults, ...(stored || {}) };
+  if (!settings.target || settings.target === LEGACY_TEST_URL) {
+    settings.target = DEFAULT_TEST_URL;
+  }
+  // Settings stored before the WebRTC route existed (or with an
+  // unknown value) fall back to the proxy default.
+  if (!["proxy", "direct", "block"].includes(settings.webrtc)) {
+    settings.webrtc = "proxy";
+  }
+  return settings;
+}
 /*
  * Reset every setting to its default. Servers, profiles, favorites
  * and the vault password are not settings and are kept; the

@@ -1030,12 +1030,16 @@ pub fn watchdog(args: &[String]) -> bool {
  * closes it and terminates Aether with it.
  */
 #[cfg(windows)]
-struct Job(isize);
+pub(crate) struct Job(isize);
 
 #[cfg(windows)]
 impl Job {
-    fn attach(child: &Child) -> Self {
+    pub(crate) fn attach(child: &Child) -> Self {
         use std::os::windows::io::AsRawHandle;
+        Self::attach_handle(child.as_raw_handle() as isize)
+    }
+
+    pub(crate) fn attach_handle(handle: isize) -> Self {
         use windows_sys::Win32::System::JobObjects::{
             AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
             SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -1054,7 +1058,7 @@ impl Job {
                 &info as *const _ as *const core::ffi::c_void,
                 std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
             );
-            AssignProcessToJobObject(job, child.as_raw_handle() as _);
+            AssignProcessToJobObject(job, handle as _);
             Self(job as isize)
         }
     }

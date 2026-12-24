@@ -619,7 +619,19 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
             Ok(ms(start))
         }
         _ => {
-            let url = checked_url(s["target"].as_str().unwrap_or(""), true)?;
+            /*
+             * Same default delay-test URL as Android. The frontend
+             * migrates a stored legacy default on load; map it (and
+             * an empty value) here too so a probe never falls back
+             * to the old target. A custom URL is used as typed.
+             */
+            let target = match s["target"].as_str().unwrap_or("").trim() {
+                "" | "https://www.gstatic.com/generate_204" => {
+                    "http://captive.apple.com/hotspot-detect.html"
+                }
+                custom => custom,
+            };
+            let url = checked_url(target, true)?;
             let session = Session::start(&req, true, base, &AtomicBool::new(false))?;
             let client = reqwest::blocking::Client::builder()
                 .no_proxy()

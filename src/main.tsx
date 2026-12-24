@@ -56,6 +56,7 @@ import "./style.css";
 import { translate } from "./i18n";
 import {
   defaults,
+  normalizeSettings,
   resetSettings,
   ensureExitLocation,
   clearExitLocation,
@@ -508,7 +509,7 @@ function App() {
       const result = preview
         ? ({
             data: fixture(),
-            version: "0.3.8",
+            version: "0.3.9",
             platform: "Desktop",
             arch: "x64",
             core: true,
@@ -521,7 +522,7 @@ function App() {
       const store: Store = result.data
         ? normalizeStoredNames({
             ...result.data,
-            settings: { ...defaults, ...result.data.settings },
+            settings: normalizeSettings(result.data.settings),
           })
         : blank();
       previous.current = store;

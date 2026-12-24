@@ -824,6 +824,8 @@ import {
   exitSnapshot,
   resetSettings,
   defaults,
+  normalizeSettings,
+  DEFAULT_TEST_URL,
   proxyPortError,
 } from "../src/model.ts";
 test("SSTP, MASQUE and Tailscale manual validation", () => {
@@ -987,6 +989,44 @@ test("proxy mode defaults and reset keeps language only", () => {
   assert.equal(reset.proxyPort, defaults.proxyPort);
   assert.deepEqual(reset.customRules, []);
   assert.equal(reset.share, false);
+});
+
+test("delay-test URL default matches Android and migrates legacy", () => {
+  assert.equal(
+    DEFAULT_TEST_URL,
+    "http://captive.apple.com/hotspot-detect.html",
+  );
+  assert.equal(defaults.target, DEFAULT_TEST_URL);
+  // Stored old default migrates; custom URL and other settings stay.
+  const migrated = normalizeSettings({
+    target: "https://www.gstatic.com/generate_204",
+    mode: "proxy",
+  });
+  assert.equal(migrated.target, DEFAULT_TEST_URL);
+  assert.equal(migrated.mode, "proxy");
+  assert.equal(
+    normalizeSettings({ target: "https://example.org/ping" }).target,
+    "https://example.org/ping",
+  );
+  assert.equal(normalizeSettings(undefined).target, DEFAULT_TEST_URL);
+  assert.equal(normalizeSettings({}).target, DEFAULT_TEST_URL);
+  assert.equal(
+    resetSettings({ lang: "fa" }).target,
+    DEFAULT_TEST_URL,
+  );
+});
+
+test("WebRTC route defaults to proxy and persists", () => {
+  assert.equal(defaults.webrtc, "proxy");
+  // Stored settings from before the option existed get the default.
+  assert.equal(normalizeSettings({}).webrtc, "proxy");
+  assert.equal(normalizeSettings(undefined).webrtc, "proxy");
+  assert.equal(normalizeSettings({ webrtc: "bogus" }).webrtc, "proxy");
+  // A chosen value survives load and is not reset by other keys.
+  for (const mode of ["proxy", "direct", "block"]) {
+    assert.equal(normalizeSettings({ webrtc: mode }).webrtc, mode);
+  }
+  assert.equal(resetSettings({ lang: "fa" }).webrtc, "proxy");
 });
 
 test("automatic Tor bridges: url, validation, dedupe merge", () => {
