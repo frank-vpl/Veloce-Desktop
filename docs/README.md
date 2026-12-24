@@ -20,9 +20,9 @@ VPN client powered by the embedded sing-box (Hiddify) and Aether cores. Start wi
 
 | Guide | What it covers |
 | --- | --- |
-| [Getting Started](Getting-Started.md) | Install, import a subscription or link, first connection, System Proxy vs TUN |
+| [Getting Started](Getting-Started.md) | Install, import a subscription or link, first connection, VPN vs System Proxy vs Proxy |
 | [Profiles and subscriptions](Profiles.md) | Every import format, protocol coverage, manual servers |
-| [Region Routing](Region-Routing.md) | Iran, China, Russia, Afghanistan, Indonesia, Turkey, Brazil and Other; Off / Automatic / Custom, GeoSite and GeoIP |
+| [Region Routing](Region-Routing.md) | Iran, China, Russia, Afghanistan, Indonesia, Turkey, Brazil and Other; Off / Automatic / Custom, GeoSite and GeoIP; custom routing rules |
 | [DNS](DNS.md) | Resolver, bootstrap DNS, FakeDNS, direct DNS and IP strategy |
 | [Per-Process Proxy](Per-Process-Proxy.md) | All / Exclude / Only modes by executable name in TUN mode |
 | [FAQ](FAQ.md) | Common problems and quick answers |

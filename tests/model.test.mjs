@@ -684,3 +684,129 @@ test("Psiphon modes, validation and stable identity", async () => {
   assert.deepEqual(nativePsiphon(JSON.stringify(raw)), { outbounds: [raw] });
   assert.equal(nativePsiphon('{"type":"vless"}'), null);
 });
+
+import {
+  profileError,
+  torError,
+  torRaw,
+  torSettings,
+  nativeTor,
+  readRules,
+  blankRule,
+  ruleError,
+  coreRule,
+  lanError,
+  lanLink,
+  parseIpWho,
+  parseFreeIpApi,
+  exitRetryDelays,
+  resetSettings,
+  defaults,
+  proxyPortError,
+} from "../src/model.ts";
+test("SSTP, MASQUE and Tailscale manual validation", () => {
+  assert.equal(
+    profileError({ type: "sstp-client", server: "s.example.com", server_port: 443, auth_methods: ["mschapv2"] }),
+    "",
+  );
+  assert.equal(profileError({ type: "sstp-client" }), "Missing server");
+  assert.match(
+    profileError({ type: "sstp-client", server: "s.example.com", auth_methods: ["bogus"] }),
+    /SSTP/,
+  );
+  assert.equal(
+    profileError({ type: "masque-client", server: "m.example.com", version: 3, path: "/.well-known/masque/ip", address: ["10.0.0.2/32"] }),
+    "",
+  );
+  assert.match(profileError({ type: "masque-client", server: "m.example.com", version: 9 }), /MASQUE/);
+  assert.match(profileError({ type: "masque-client", server: "m.example.com", path: "x" }), /MASQUE/);
+  assert.equal(
+    profileError({ type: "tailscale", auth_key: "tskey-x", hostname: "veloce", advertise_routes: ["192.168.1.0/24"] }),
+    "",
+  );
+  assert.match(profileError({ type: "tailscale", control_url: "ftp://x" }), /Tailscale/);
+  assert.match(profileError({ type: "tailscale", advertise_routes: ["999.0.0.0/24"] }), /Tailscale/);
+});
+test("Tor modes, validation and stable identity", () => {
+  const server = { type: "trojan", tag: "T", server: "t.example.com", server_port: 443 };
+  for (const mode of ["alone", "server-after", "tor-after", "tor-aether"]) {
+    const settings = { ...torSettings({}), mode, server, exitCountry: "de" };
+    assert.equal(torError(settings), "", mode);
+    const raw = torRaw("My Tor", settings, "tor-1");
+    assert.equal(raw.tor.exitCountry, "DE");
+    const nodes = unpack({ outbounds: [raw] }, "src");
+    assert.equal(nodes[0].raw.type, "tor");
+    // Renaming keeps identity via tor_id.
+    const renamed = unpack({ outbounds: [torRaw("Other", settings, "tor-1")] }, "src");
+    assert.equal(renamed[0].id, nodes[0].id);
+  }
+  assert.match(torError({ ...torSettings({}), mode: "server-after" }), /other hop/);
+  assert.match(torError({ ...torSettings({}), exitCountry: "DEU" }), /exit country/);
+  assert.match(torError({ ...torSettings({}), bridges: "not a bridge" }), /bridge/);
+  assert.equal(
+    torError({ ...torSettings({}), bridges: "203.0.113.1:443 ABCDEF0123456789ABCDEF0123456789ABCDEF01" }),
+    "",
+  );
+  const native = nativeTor(JSON.stringify(torRaw("Tor", torSettings({}), "x")));
+  assert.equal(native.outbounds[0].type, "tor");
+  assert.equal(nativeTor('{"type":"tor","tag":"plain"}'), null);
+});
+test("custom routing rules validate and build core rules", () => {
+  const rule = {
+    ...blankRule("1"),
+    action: "direct",
+    domainSuffixes: ".example.com, bank.example",
+    ipCidrs: "203.0.113.0/24, 198.51.100.7",
+    ports: "443, 8000:9000",
+    processNames: "firefox.exe",
+    network: "tcp",
+  };
+  assert.equal(ruleError(rule), "");
+  const core = coreRule(rule);
+  assert.deepEqual(core.domain_suffix, ["example.com", "bank.example"]);
+  assert.deepEqual(core.ip_cidr, ["203.0.113.0/24", "198.51.100.7/32"]);
+  assert.deepEqual(core.port, [443]);
+  assert.deepEqual(core.port_range, ["8000:9000"]);
+  assert.deepEqual(core.process_name, ["firefox.exe"]);
+  assert.equal(core.outbound, "v-direct");
+  assert.equal(coreRule({ ...rule, action: "block" }).action, "reject");
+  assert.equal(coreRule({ ...rule, action: "proxy" }).outbound, "v-selected");
+  assert.match(ruleError(blankRule("2")), /at least one condition/);
+  assert.match(ruleError({ ...rule, ipCidrs: "999.0.0.0/24" }), /CIDR/);
+  assert.match(ruleError({ ...rule, ports: "9000:8000" }), /port/);
+  assert.equal(readRules([rule, { action: "bogus" }])[1].action, "proxy");
+  assert.deepEqual(readRules("nope"), []);
+});
+test("LAN sharing validation and links", () => {
+  const base = { ...defaults, share: true, lanPort: 2080, password: "12345678" };
+  assert.equal(lanError(base), "");
+  assert.equal(lanLink(base, "192.168.1.5"), "socks5://veloce:12345678@192.168.1.5:2080");
+  assert.equal(
+    lanLink({ ...base, lanProtocol: "http", lanAuth: false }, "192.168.1.5"),
+    "http://192.168.1.5:2080",
+  );
+  assert.match(lanError({ ...base, lanProtocol: "udp" }), /protocol/);
+  assert.match(lanError({ ...base, lanPort: 80 }), /1024/);
+  assert.match(lanError({ ...base, password: "short" }), /password/);
+  assert.equal(lanError({ ...base, lanAuth: false, password: "" }), "");
+});
+test("exit location parsing and retry schedule", () => {
+  assert.deepEqual(exitRetryDelays, [2000, 2000, 2000, 2000, 2000]);
+  const who = parseIpWho({ success: true, ip: "203.0.113.7", country: "Germany", country_code: "de", city: "Frankfurt", region: "Hesse" });
+  assert.equal(who.countryCode, "DE");
+  assert.equal(parseIpWho({ success: false, country_code: "DE" }), null);
+  const free = parseFreeIpApi({ ipAddress: "198.51.100.3", countryName: "Netherlands", countryCode: "NL", cityName: "Amsterdam", regionName: "North Holland" });
+  assert.equal(free.countryCode, "NL");
+  assert.equal(parseFreeIpApi({ countryCode: "" }), null);
+});
+test("proxy mode defaults and reset keeps language only", () => {
+  assert.equal(defaults.mode, "tun");
+  assert.equal(proxyPortError(defaults), "");
+  assert.match(proxyPortError({ proxyPort: 80 }), /Proxy port/);
+  const reset = resetSettings({ ...defaults, lang: "fa", mode: "proxy", proxyPort: 9999, customRules: [{ id: "1" }], share: true });
+  assert.equal(reset.lang, "fa");
+  assert.equal(reset.mode, "tun");
+  assert.equal(reset.proxyPort, defaults.proxyPort);
+  assert.deepEqual(reset.customRules, []);
+  assert.equal(reset.share, false);
+});

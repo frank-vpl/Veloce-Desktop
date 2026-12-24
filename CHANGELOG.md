@@ -4,6 +4,49 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.3] - 2026-12-24
+
+### Added
+
+- **SSTP, MASQUE and Tailscale in Add profile → VPN**, with manual
+  forms, pencil edit and delete confirmation, like WireGuard,
+  OpenConnect, OpenVPN and IKEv2. All run inside the sing-box
+  (Hiddify) core (`with_sstp`, `with_masque`, `with_tailscale`); the
+  MASQUE form is a custom sing-box MASQUE (CONNECT-IP) server, not
+  Aether WARP, and Tailscale state is app-managed. None of the seven
+  VPN endpoint protocols has a delay test in any mode.
+- **Tor profiles** (Add profile → Tor): Tor alone, Tor → server,
+  server → Tor, or Aether (WARP) → Tor, with exit country and plain
+  bridge lines, pencil edit/delete, and no connect-time questions.
+  The official Tor daemon (0.4.9.18, expert bundle) is bundled and
+  driven by the core's tor outbound, with lyrebird for
+  obfs4/snowflake/meek_lite/webtunnel bridges; Aether-after-Tor is
+  not offered.
+- **Proxy service mode**: VPN (TUN, now the default) / System Proxy /
+  Proxy. Proxy only serves a local SOCKS5/HTTP mixed inbound on a
+  custom, persisted, validated port (default 10808). Settings can be
+  **reset to default** with a confirmation, without deleting servers,
+  profiles or favorites (the interface language is kept).
+- **Custom routing rules**: ordered domain suffix/keyword, IP/CIDR,
+  port/range and process rules → proxy/direct/block, per-rule
+  enable/disable, applied before region routing, persisted, with
+  full add/edit/delete/reorder UI.
+- **LAN/Wi-Fi sharing customization**: mixed/SOCKS5/HTTP protocol,
+  custom port, bind choice (all interfaces or LAN address only),
+  optional username/password authentication, LAN IP, copy link, QR
+  code, live start/stop and status. Sharing is an app-owned forwarder
+  in front of the mixed inbound, so it cannot loop through the TUN.
+- **Exit location on the Home server card**: exit flag (circled) and
+  city/country from ipwho.is with freeipapi.com fallback, queried
+  through the tunnel/proxy — first try 2 seconds after connecting,
+  up to 5 tries total, otherwise only the globe icon. Disconnect and
+  server switches clear stale results.
+- Import keeps detecting Clash YAML (and WireGuard `.conf`, OpenVPN
+  `.ovpn`, share links, sing-box JSON, Base64, SIP008) from file
+  contents; this is now documented on every surface alongside the
+  new features. All new strings are translated in fa/ar/zh/ru/de/tr
+  with RTL for fa/ar.
+
 ## [0.3.2] - 2026-12-23
 
 ### Changed

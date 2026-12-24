@@ -29,7 +29,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 [Aether 核心](https://github.com/CluvexStudio/Aether) **v2.5.0** 用于 Cloudflare WARP
 配置。无需单独安装 sing-box (Hiddify) 或 Aether，发布包内含两个核心。
 
-> **状态：** **0.3.2** 版已在 GitHub Releases 发布。
+> **状态：** **0.3.3** 版已在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
 
 ## 功能
@@ -39,13 +39,16 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 - **免费 Psiphon + 链式** — 官方 [Psiphon 隧道核心](https://github.com/psiphon-labs/psiphon-tunnel-core)（GPL-3.0）在内置 Aether 核心中运行；链式仅在 Psiphon 配置中选择（添加配置 → Psiphon，或其铅笔按钮）——任意配置（所有协议）或 Aether 置于 Psiphon 之后或之前，或单独使用 Psiphon，适用于过滤其中一侧的网络，并可选择出口地区；连接时不会询问 Psiphon
 - **订阅与导入** — 订阅链接、分享链接、二维码图片，以及根据内容识别 WireGuard `.conf`、OpenVPN `.ovpn`、`.txt` 链接、sing-box JSON、Clash YAML、Base64 和 SIP008 的文件导入（与扩展名无关）；`Ctrl/Cmd+N`
 - **本地订阅** — 在配置（来源）页，按钮只有**新建订阅**：**本地**创建没有 URL 的命名分组（逐个或以列表形式添加配置，添加本地配置时可选择目标分组），**外部链接**则打开预设为 URL 类型的添加配置
-- **VPN 协议** — WireGuard、OpenConnect、OpenVPN 和 IKEv2 在 sing-box (Hiddify) 核心内运行（添加配置 → VPN），支持手动表单和 `.ovpn` 导入——无凭据的 `auth-user-pass` 文件可直接导入，Veloce 会在连接时询问用户名和密码（之后可通过铅笔按钮修改）；无额外二进制
-- **手动添加与编辑** — 完整表单，覆盖 15 种 outbound 与 7 种 endpoint，含专用 WireGuard 表单；每个服务器行都有铅笔按钮，可原地编辑任意协议（VLESS、WireGuard 等），并保留选择、收藏和分组，也可在确认后删除该配置
-- **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择；WireGuard、OpenConnect、OpenVPN 和 IKEv2 在任何模式下都没有延迟测试（其行上没有测试按钮，全部测试会跳过它们）
-- **系统代理或 TUN 模式** — TUN 需要管理员权限
+- **VPN 协议** — WireGuard、OpenConnect、OpenVPN、IKEv2、SSTP、自定义 sing-box MASQUE（CONNECT-IP，非 Aether WARP）和 Tailscale 在 sing-box (Hiddify) 核心内运行（添加配置 → VPN），支持手动表单、铅笔编辑与删除确认，以及 `.ovpn` 导入——无凭据的 `auth-user-pass` 文件可直接导入，Veloce 会在连接时询问用户名和密码（之后可通过铅笔修改）；无额外二进制。Tailscale 状态由应用管理
+- **Tor 配置** — 添加配置 → Tor：仅 Tor、Tor → 服务器、服务器 → Tor，或 Aether (WARP) → Tor，可选出口国家和网桥行（普通、obfs4、snowflake、meek_lite 和 webtunnel，经捆绑的 lyrebird 传输），可通过铅笔编辑。官方 Tor 守护进程（expert bundle，Tor 0.4.9.18）随应用捆绑，由 sing-box (Hiddify) 核心的 tor 出站驱动；不提供 Tor 之后的 Aether，连接时不会询问串联方式
+- **手动添加与编辑** — 完整表单，覆盖 16 种 outbound 与 7 种 endpoint，含专用 WireGuard 表单；每个服务器行都有铅笔按钮，可原地编辑任意协议（VLESS、WireGuard 等），并保留选择、收藏和分组，也可在确认后删除该配置
+- **三种延迟测试** — URL 测试（默认）、TCP 与 ICMP，可在设置中选择；WireGuard、OpenConnect、OpenVPN、IKEv2、SSTP、MASQUE 和 Tailscale 在任何模式下都没有延迟测试（其行上没有测试按钮，全部测试会跳过它们）
+- **VPN / 系统代理 / Proxy 服务模式** — VPN（TUN，默认）转发所有流量且需要管理员权限；系统代理设置操作系统代理；Proxy 仅在自定义持久端口（默认 10808）提供本地 SOCKS5/HTTP 入站。设置可经确认重置为默认，不删除服务器或配置
 - **区域路由** — 伊朗、中国、俄罗斯、阿富汗、印度尼西亚、土耳其、巴西和其他；关闭 / 自动 / 自定义，GeoSite 与 GeoIP 独立开关，规则集随包附带
 - **按进程代理** — TUN 模式下按可执行文件名包含/排除
-- **局域网共享** — 可选的带密码本地代理共享，仅限可信局域网
+- **自定义路由规则** — 有序的域名/IP/CIDR/端口/进程规则 → 代理/直连/阻止，可逐条启停，在区域路由之前生效，支持添加/编辑/删除/排序
+- **局域网/Wi-Fi 共享** — mixed/SOCKS5/HTTP 协议、自定义端口、绑定选择、可选用户名/密码认证、局域网 IP、复制链接与二维码、实时启停与状态
+- **出口位置** — 主页服务器卡显示出口旗帜与城市/国家（经隧道/代理查询 ipwho.is，失败时用 freeipapi.com；连接后 2 秒首次尝试，最多 5 次，否则仅显示地球图标）
 - **加密保险库** — AES-GCM，可选 Argon2id 保险库密码
 - **7 种界面语言** — 英语、波斯语、阿拉伯语、中文、俄语、德语、土耳其语；波斯语与阿拉伯语为 RTL
 - **托盘、开机自启与更新检查**
@@ -57,6 +60,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 | Outbound | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | Endpoint | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | Psiphon | Psiphon (free, exit-country select, proxy chaining) |
+| Tor | Tor (bundled daemon, exit country, obfs4/snowflake/webtunnel bridges, server/Aether chaining) |
 | 传输 | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | 安全 | TLS · REALITY · uTLS 指纹 |
 | 内置核心 | sing-box (Hiddify) v6.2.1（代理）· Aether v2.5.0（Cloudflare WARP） · Psiphon Core v2.0.44 |

@@ -20,9 +20,15 @@ shared library for the target platform, verifies the published archive digest, a
 the expected files; release packages ship that library and run it in a dedicated worker process.
 The sing-box (Hiddify) core is GPL-3.0 and is itself based on
 [sing-box](https://github.com/sagernet/sing-box). WireGuard, OpenConnect,
-OpenVPN and IKEv2 are endpoints inside this same core — Veloce bundles no
-separate OpenConnect/OpenVPN/strongSwan binary, so no extra component or
-license is added for them.
+OpenVPN, IKEv2, SSTP, MASQUE and Tailscale are endpoints inside this
+same core — Veloce bundles no separate OpenConnect/OpenVPN/
+strongSwan binary. Tor profiles drive the official Tor daemon from
+the Tor Project expert bundle (Tor Browser 16.0.4, Tor 0.4.9.18),
+pinned and SHA-256-verified in `scripts/core.py` and bundled with
+its libraries, geoip data and the lyrebird pluggable transport
+(obfs4/snowflake/meek_lite/webtunnel); its license notices ship in
+`resources/tor/docs/` (macOS: `tor-arm64/docs`, `tor-x86_64/docs`).
+Aether-after-Tor is not offered.
 
 ### The WARP core: Aether
 
@@ -57,7 +63,8 @@ archive is not bundled.
 | --- | --- | --- | --- | --- | --- |
 | Psiphon tunnel core | via Aether v2.5.0 archive | GPL-3.0 | [psiphon-labs/psiphon-tunnel-core](https://github.com/psiphon-labs/psiphon-tunnel-core) | Free Psiphon core (driven by Aether) | notices in package `resources/aether-licenses/` |
 | Aether Core | v2.5.0 | AGPL-3.0 | [CluvexStudio/Aether](https://github.com/CluvexStudio/Aether/tree/v2.5.0) | Cloudflare WARP core (separate process) | [Aether.txt](Aether.txt) |
-| sing-box (Hiddify) Core | v6.2.1 | GPL-3.0 | [hiddify/hiddify-core](https://github.com/hiddify/hiddify-core/tree/v6.2.1) | Proxy + VPN endpoint core (WireGuard/OpenConnect/OpenVPN/IKEv2) | [Hiddify-Core.txt](Hiddify-Core.txt) |
+| sing-box (Hiddify) Core | v6.2.1 | GPL-3.0 | [hiddify/hiddify-core](https://github.com/hiddify/hiddify-core/tree/v6.2.1) | Proxy + VPN endpoint core (WireGuard/OpenConnect/OpenVPN/IKEv2/SSTP/MASQUE/Tailscale, Tor outbound) | [Hiddify-Core.txt](Hiddify-Core.txt) |
+| Tor + lyrebird | Tor 0.4.9.18 (expert bundle 16.0.4) | BSD-3-Clause (Tor), GPL-3.0 (lyrebird) | [torproject.org](https://www.torproject.org/download/tor/) | Tor daemon + pluggable transports for Tor profiles | `resources/tor/docs/tor.txt`, `lyrebird.txt` in the installed app |
 | sing-box | via sing-box (Hiddify) Core | GPL-3.0 | [SagerNet/sing-box](https://github.com/sagernet/sing-box) | Core engine | [GPL-3.0-sing-box.txt](GPL-3.0-sing-box.txt) |
 | Region rule sets | bundled `.srs` | GPL-3.0 | [hiddify/hiddify-geo](https://github.com/hiddify/hiddify-geo/tree/rule-set) | GeoIP/GeoSite region routing | [GPL-3.0-Iran-sing-box-rules.txt](GPL-3.0-Iran-sing-box-rules.txt) |
 | Tauri | 2 | MIT / Apache-2.0 | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) | Desktop shell | — |

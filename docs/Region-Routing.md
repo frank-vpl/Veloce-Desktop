@@ -32,3 +32,17 @@ bypass. Use the actual region and service name when reviewing connection setting
 
 Direct routes reveal your local network address to their destinations — that is the point of
 region routing, but keep it in mind.
+
+## Custom routing rules
+
+Under **Routing → Custom routing rules** you can add your own ordered
+rules. Each rule matches on domain suffixes, domain keywords, IP/CIDR
+ranges, ports or port ranges (`8000:9000`) and process names, with an
+optional TCP/UDP restriction, and decides **proxy**, **direct** or
+**block**. Rules are checked top to bottom — the first enabled rule
+that matches wins — and they apply **before** region routing, LAN
+bypass and split tunneling. Rules can be enabled/disabled, edited,
+deleted and reordered; they are persisted with the other settings.
+Process-name rules apply in TUN (VPN) mode. Direct and block rules
+reveal or drop traffic exactly as configured, so review them before
+relying on them.

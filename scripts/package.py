@@ -58,6 +58,17 @@ def core(dst, system):
     )
     copy(resource / psiphon, dst / psiphon)
     (dst / psiphon).chmod(0o755)
+    # Bundled Tor daemon (expert bundle) with libraries, geoip data
+    # and the lyrebird pluggable transport.
+    files(resource / "tor", dst / "tor")
+    for binary in [
+        dst / "tor/tor",
+        dst / "tor/tor.exe",
+        dst / "tor/pluggable_transports/lyrebird",
+        dst / "tor/pluggable_transports/lyrebird.exe",
+    ]:
+        if binary.is_file():
+            binary.chmod(0o755)
 
 
 def windows(stage):

@@ -7,6 +7,10 @@ src-tauri/resources/libcronet.dll
 src-tauri/resources/aether
 src-tauri/resources/aether.exe
 src-tauri/resources/aether-licenses/
+src-tauri/resources/pt/
+src-tauri/resources/tor/
+src-tauri/resources/tor-arm64/
+src-tauri/resources/tor-x86_64/
 !src-tauri/resources/.gitkeep
 out
 *.log

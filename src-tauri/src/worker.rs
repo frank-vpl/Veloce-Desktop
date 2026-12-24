@@ -219,9 +219,38 @@ fn supervise(port: &str, key: &str) -> Result<()> {
 fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> Result<Core> {
     let root = root()?;
     let config = config::build(req, &root, port, api, secret, probe)?;
+    // The bundled Tor daemon loads its libraries from beside the
+    // executable; point the loader there for the core (and the tor
+    // child it spawns). Windows searches the executable directory.
+    let tor_lib = config::tor_dir(&root);
+    let mut command = Command::new(env::current_exe().map_err(err)?);
+    command.arg("--srun").current_dir(&root);
+    #[cfg(target_os = "linux")]
+    command.env(
+        "LD_LIBRARY_PATH",
+        match env::var_os("LD_LIBRARY_PATH") {
+            Some(existing) => {
+                let mut paths = vec![tor_lib.clone()];
+                paths.extend(env::split_paths(&existing));
+                env::join_paths(paths).unwrap_or_default()
+            }
+            None => tor_lib.clone().into_os_string(),
+        },
+    );
+    #[cfg(target_os = "macos")]
+    command.env(
+        "DYLD_LIBRARY_PATH",
+        match env::var_os("DYLD_LIBRARY_PATH") {
+            Some(existing) => {
+                let mut paths = vec![tor_lib.clone()];
+                paths.extend(env::split_paths(&existing));
+                env::join_paths(paths).unwrap_or_default()
+            }
+            None => tor_lib.clone().into_os_string(),
+        },
+    );
     let mut core = Core(
-        quiet(Command::new(env::current_exe().map_err(err)?).arg("--srun"))
-            .current_dir(root)
+        quiet(&mut command)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -548,14 +577,31 @@ impl Session {
         let mut owned = req.clone();
         let req = &mut owned;
         let tun = !probe && req.settings["mode"] == "tun";
+        // Proxy service mode serves the mixed inbound on its own
+        // custom port and never touches the OS system proxy or TUN.
+        let proxy_mode = !probe && req.settings["mode"] == "proxy";
+        req.data_dir = Some(base.to_string_lossy().into_owned());
+        let _ = std::fs::create_dir_all(base.join("tor"));
+        let _ = std::fs::create_dir_all(base.join("tailscale"));
         let port_socket = if probe {
             bind()?
         } else {
             TcpListener::bind((
                 "127.0.0.1",
-                config::number(&req.settings, "port", 1024, 65535)? as u16,
+                config::number(
+                    &req.settings,
+                    if proxy_mode { "proxyPort" } else { "port" },
+                    1024,
+                    65535,
+                )? as u16,
             ))
-            .map_err(|_| "Mixed port already in use")?
+            .map_err(|_| {
+                if proxy_mode {
+                    "Proxy port already in use"
+                } else {
+                    "Mixed port already in use"
+                }
+            })?
         };
         let api = bind()?.local_addr().map_err(err)?.port();
         let port = port_socket.local_addr().map_err(err)?.port();
@@ -566,7 +612,11 @@ impl Session {
         // before a potentially minutes-long gateway scan.
         {
             let mut check = req.clone();
-            if crate::aether::is_aether(&check.node) || crate::aether::is_psiphon(&check.node) {
+            if crate::aether::is_aether(&check.node)
+                || crate::aether::is_psiphon(&check.node)
+                || (config::is_tor_profile(&check.node)
+                    && config::tor_mode(&check.node) == "tor-aether")
+            {
                 check.aether_port = Some(1);
                 check.chain_port = Some(2);
             }
@@ -591,7 +641,16 @@ impl Session {
             req.aether_port = Some(bind()?.local_addr().map_err(err)?.port());
             req.chain_port = Some(bind()?.local_addr().map_err(err)?.port());
         }
-        let aether = if crate::aether::is_aether(&req.node) {
+        let tor_aether =
+            config::is_tor_profile(&req.node) && config::tor_mode(&req.node) == "tor-aether";
+        let aether = if tor_aether {
+            // Aether (WARP) before Tor: same child process, with the
+            // Aether settings embedded in the Tor profile.
+            let synthetic = json!({"raw": {"type": "aether", "tag": "Aether", "aether": req.node["raw"]["tor"]["aether"]}});
+            let started = crate::aether::start(&root, base, &synthetic, probe, cancel)?;
+            req.aether_port = Some(started.port);
+            Some(started)
+        } else if crate::aether::is_aether(&req.node) {
             let started = crate::aether::start(&root, base, &req.node, probe, cancel)?;
             req.aether_port = Some(started.port);
             Some(started)
@@ -679,8 +738,10 @@ impl Session {
             api,
             secret,
             started: Instant::now(),
-            hold: req.settings["hold"] == true && !tun,
-            proxy: !tun && !probe,
+            hold: req.settings["hold"] == true && !tun && !proxy_mode,
+            // Only System Proxy mode changes the OS proxy; VPN (TUN)
+            // and Proxy (local mixed inbound only) do not.
+            proxy: !tun && !proxy_mode && !probe,
             aether,
         };
         while session.started.elapsed() < Duration::from_secs(15) {

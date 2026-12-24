@@ -1429,3 +1429,36 @@ dialog .line select {
   align-items: center;
   gap: 7px;
 }
+.ruleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ruleRow .truncate {
+  flex: 1;
+  min-width: 0;
+}
+.ruleRow small {
+  display: block;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chosen .flag {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
+  place-items: center;
+  background: #ffffff14;
+  border: 1px solid #ffffff2b;
+}
+.chosen .flag img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}

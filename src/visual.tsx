@@ -115,8 +115,23 @@ export const Earth = memo(function Earth({
     </svg>
   );
 });
-export function Flag({ name }: { name: string }) {
-  const country = flag(name);
+export function Flag({
+  name,
+  country: exitCountry,
+  globeOnly = false,
+}: {
+  name: string;
+  // Exit-location country code (Home card while connected): wins
+  // over the flag guessed from the server name. globeOnly shows
+  // just the globe until the exit location is known.
+  country?: string;
+  globeOnly?: boolean;
+}) {
+  const country = globeOnly
+    ? ""
+    : exitCountry && /^[a-z]{2}$/i.test(exitCountry)
+      ? exitCountry.toLowerCase()
+      : flag(name);
   return (
     <span className="flag">
       {/^[a-z]{2}$/.test(country) ? (

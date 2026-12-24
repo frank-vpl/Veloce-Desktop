@@ -18,9 +18,9 @@ Desktop accepts:
   SIP008. A QR image is decoded locally too
 - **Text** — the same formats pasted; content sniffing decides
 - **Local** — create a local subscription (below)
-- **VPN** — manual WireGuard, OpenConnect, OpenVPN and IKEv2 forms, plus
-  OpenVPN `.ovpn` file/paste import (below)
-- **Manual form** — full inputs for 15 outbound and 7 endpoint types,
+- **VPN** — manual WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE
+  and Tailscale forms, plus OpenVPN `.ovpn` file/paste import (below)
+- **Manual form** — full inputs for 16 outbound and 7 endpoint types,
   including a dedicated WireGuard form; its Protocol list has a **VPN**
   section with WireGuard first (then OpenConnect, OpenVPN, IKEv2,
   Tailscale, SSTP and MASQUE), like Add profile → VPN
@@ -28,6 +28,8 @@ Desktop accepts:
   link or config file (see below)
 - **Psiphon** — Add profile → Psiphon: free Psiphon alone or chained with a
   server or Aether (see below)
+- **Tor** — Add profile → Tor: Tor alone, Tor → server, server → Tor, or
+  Aether (WARP) → Tor, with exit country and bridge lines (see below)
 
 There is no separate WireGuard import button: the File tab (and pasted text)
 auto-detects every format above. WireGuard `.conf`, OpenVPN `.ovpn` and SIP008
@@ -51,9 +53,9 @@ yet, the dialog offers to create one on the spot. Local subscriptions are
 never refreshed from the network, and profiles saved before this feature
 keep working unchanged as standalone profiles.
 
-## WireGuard, OpenConnect, OpenVPN and IKEv2
+## WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale
 
-All four run inside the bundled sing-box (Hiddify) core as endpoints, on
+All seven run inside the bundled sing-box (Hiddify) core as endpoints, on
 Windows, Linux and macOS alike — there is no extra binary or subprocess, so
 TUN mode needs no process loop guard for them; the core dials their servers
 on the physical interface like any endpoint. Add profile → VPN offers:
@@ -82,15 +84,58 @@ on the physical interface like any endpoint. Add profile → VPN offers:
 - **IKEv2** — server, port, transport (UDP, UDP encapsulation, TCP),
   username/password (EAP-MSCHAPv2), pre-shared key, local/remote ID and
   inline CA/client certificate and key.
+- **SSTP** — server, port (default 443), HTTP Host header, username,
+  password, outer EAP identity, PPP auth methods, MPPE, MTU and TLS
+  options (server name, CA/client certificate and key as inline PEM).
+- **MASQUE** — a custom sing-box MASQUE (CONNECT-IP) server of your own,
+  not Aether WARP: server, port (default 443), username, password, URI
+  template path, HTTP version (1/2/3) with optional fallback disable,
+  tunnel addresses, advertised routes, MTU and TLS options.
+- **Tailscale** — joins a tailnet with an auth key (or the state saved
+  from an earlier login): control URL (for Headscale), hostname,
+  ephemeral, accept routes, exit node (with LAN access), advertised
+  routes/exit node. State is app-managed under the Veloce data
+  directory; an imported `state_directory` is never honored.
 
 Credentials and certificates live in the encrypted profile vault with the
 rest of the profile and are never logged. Connecting, cancelling (tap the
 power button again), disconnecting and status work like every other
-profile. None of WireGuard, OpenConnect, OpenVPN or IKEv2 has a delay
-test in any mode (URL, TCP or ICMP) — they are endpoints in the core,
-not urltest outbounds, and testing them does not work — so their
-server rows have no Test button, **Test all** skips them, and the
-probe refuses them (including a Psiphon profile chained with one).
+profile. None of WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE or
+Tailscale has a delay test in any mode (URL, TCP or ICMP) — they are
+endpoints in the core, not urltest outbounds, and testing them does
+not work — so their server rows have no Test button, **Test all**
+skips them, and the probe refuses them (including a Psiphon/Tor
+profile chained with one).
+
+## Tor
+
+Add profile → Tor creates a Tor profile. The official Tor daemon
+(Tor 0.4.9.18 from the Tor Project expert bundle, pinned and
+SHA-256-verified at build time) is bundled with Veloce and driven
+by the sing-box (Hiddify) core's `tor` outbound; its data directory
+is app-managed under the Veloce data directory. In TUN mode the
+tor/lyrebird processes are routed direct so they cannot loop into
+the tunnel they feed. Modes (traffic order, exit last):
+
+- **Tor alone** — free Tor with no server or config file; the first
+  connection can take a while while Tor bootstraps.
+- **Server after Tor** — Tor → your selected server (any protocol,
+  picked from your profiles or pasted as a link/config). Use it when
+  the server itself is filtered; Tor carries TCP, so UDP-based
+  servers (WireGuard, Hysteria, TUIC, IKEv2) may not work here.
+- **Tor after server** — your selected server → Tor. Use it when Tor
+  itself is filtered.
+- **Tor after Aether** — Aether (WARP) → Tor, so the exit is Tor's.
+
+An exit country can be requested (Automatic lets Tor choose), and
+bridge lines can be pasted one per line: plain bridges plus
+**obfs4, snowflake, meek_lite and webtunnel** pluggable transports,
+which run through the bundled lyrebird binary (also from the
+expert bundle, on Windows, Linux and macOS alike). Honest
+limitation: **Aether-after-Tor is not offered** (the Aether child
+process cannot dial its gateway through Tor in this build). Chaining is chosen only in the Tor profile
+(Add profile → Tor, or its pencil); connecting never asks about it,
+and the pencil edits or deletes (with confirmation) the profile.
 
 ## Editing servers
 

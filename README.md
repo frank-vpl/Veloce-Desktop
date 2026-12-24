@@ -30,7 +30,7 @@ plus the bundled [Aether core](https://github.com/CluvexStudio/Aether) **v2.5.0*
 Cloudflare WARP profiles. No separate sing-box (Hiddify) or Aether installation is needed; release
 packages include both cores.
 
-> **Status:** version **0.3.2** is published on GitHub Releases. Windows builds are unsigned and
+> **Status:** version **0.3.3** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
@@ -40,13 +40,16 @@ packages include both cores.
 - **Aether WARP profiles** — Add profile → Aether: connect through Cloudflare WARP with no server or config file; the bundled [Aether core](https://github.com/CluvexStudio/Aether) v2.5.0 (AGPL-3.0) registers a free identity and scans for a gateway (MASQUE / WireGuard / Gool / Gool classic / MASQUE-in-MASQUE), editable any time from the pencil on its server row
 - **Subscriptions & import** — subscription URL, share links, QR image, and File import that detects WireGuard `.conf`, OpenVPN `.ovpn`, `.txt` links, sing-box JSON, Clash YAML, Base64 and SIP008 from the contents, whatever the extension; `Ctrl/Cmd+N` opens import
 - **Local subscriptions** — on the Profiles (sources) page the button is **New subscription**: **Local** creates a named group with no URL (add configs into it one by one or as a list, and choose the destination when adding a local config), while **External link** opens Add profile preset to the URL type
-- **VPN protocols** — WireGuard, OpenConnect, OpenVPN and IKEv2 run inside the sing-box (Hiddify) core (Add profile → VPN), with manual forms and `.ovpn` import — an `auth-user-pass` file without credentials imports as-is and Veloce asks for the username/password when you connect (editable later from the pencil); no extra binary
-- **Manual servers & editing** — full form covering 15 outbound and 7 endpoint types, including a dedicated WireGuard form (Manual protocol list has a VPN section with WireGuard first, like Add profile → VPN); every server row has a pencil that edits any protocol (VLESS, WireGuard, …) in place, keeping its selection, favorite and group, and can delete that config after a confirmation
-- **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings; WireGuard, OpenConnect, OpenVPN and IKEv2 have no delay test in any mode (no Test button on their rows, and Test all skips them)
-- **System Proxy or TUN mode** — WinINET on Windows, GNOME-compatible GSettings on Linux, active network service on macOS; TUN needs administrator permission
+- **VPN protocols** — WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, custom sing-box MASQUE (CONNECT-IP, not Aether WARP) and Tailscale run inside the sing-box (Hiddify) core (Add profile → VPN), with manual forms, pencil edit and delete confirmation, plus `.ovpn` import — an `auth-user-pass` file without credentials imports as-is and Veloce asks for the username/password when you connect (editable later from the pencil); no extra binary. Tailscale state is app-managed
+- **Tor profiles** — Add profile → Tor: Tor alone, Tor → server, server → Tor, or Aether (WARP) → Tor, with exit country and bridge lines (plain, obfs4, snowflake, meek_lite and webtunnel via the bundled lyrebird transport), editable from the pencil. The official Tor daemon (expert bundle, Tor 0.4.9.18) is bundled and driven by the sing-box (Hiddify) core's tor outbound; Aether-after-Tor is not offered, and connecting never asks about chaining
+- **Manual servers & editing** — full form covering 16 outbound and 7 endpoint types, including a dedicated WireGuard form (Manual protocol list has a VPN section with WireGuard first, like Add profile → VPN); every server row has a pencil that edits any protocol (VLESS, WireGuard, …) in place, keeping its selection, favorite and group, and can delete that config after a confirmation
+- **Three delay tests** — URL test (real request through each server, default), TCP and ICMP, selectable in Settings; WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale have no delay test in any mode (no Test button on their rows, and Test all skips them)
+- **VPN / System Proxy / Proxy service modes** — VPN (TUN, the default) routes all traffic and needs administrator permission; System Proxy sets the OS proxy (WinINET on Windows, GNOME-compatible GSettings on Linux, active network service on macOS); Proxy only serves a local SOCKS5/HTTP mixed inbound on a custom, persisted port (default 10808) for apps you point at it by hand. Settings can be reset to defaults (with confirmation) without deleting servers or profiles
 - **Region routing** — Iran, China, Russia, Afghanistan, Indonesia, Turkey, Brazil and Other; Off / Automatic / Custom with independent GeoSite and GeoIP toggles and bundled rule sets
 - **Per-process proxy** — include/exclude by executable name in TUN mode
-- **LAN sharing** — optional password-protected local proxy sharing on a trusted LAN
+- **Custom routing rules** — ordered domain suffix/keyword, IP/CIDR, port/range and process rules → proxy/direct/block, enable/disable per rule, applied before region routing, persisted with full add/edit/delete/reorder UI
+- **LAN/Wi-Fi sharing** — mixed/SOCKS5/HTTP protocol, custom port, bind choice (all interfaces or LAN address only), optional username/password authentication, LAN IP, copy link and QR code, live start/stop and status on a trusted LAN
+- **Exit location** — the Home server card shows the exit flag and city/country (ipwho.is, with freeipapi.com fallback, through the tunnel/proxy; first try 2 seconds after connecting, up to 5 tries, otherwise only the globe icon)
 - **Encrypted vault** — profiles in an AES-GCM vault, optional Argon2id vault password
 - **7 interface languages** — English, Persian, Arabic, Chinese, Russian, German, Turkish; RTL for Persian and Arabic
 - **Tray, autostart, update check** — system tray icon, optional start on login, manual/automatic update check against GitHub releases
@@ -59,6 +62,7 @@ packages include both cores.
 | Proxy outbounds | VLESS · VMess · Trojan · Shadowsocks · Hysteria · Hysteria2 · TUIC · AnyTLS · ShadowTLS · SOCKS · HTTP · SSH · Snell · Naive · Tailcat |
 | VPN endpoints | WireGuard · Tailscale · OpenConnect · OpenVPN · IKEv2 · SSTP · MASQUE |
 | Psiphon | Psiphon (free, exit-country select, proxy chaining) |
+| Tor | Tor (bundled daemon, exit country, obfs4/snowflake/webtunnel bridges, server/Aether chaining) |
 | Bundled cores | sing-box (Hiddify) Core v6.2.1 (proxy) · Aether v2.5.0 (Cloudflare WARP) · Psiphon Core v2.0.44 (GPL-3.0) |
 | Transports | TCP · WebSocket · HTTP · HTTPUpgrade · gRPC · QUIC |
 | Security | TLS · REALITY · uTLS fingerprinting |
@@ -88,8 +92,8 @@ macOS requires macOS 11.0 or newer.
 
 1. Add your own trusted subscription or import links, a local text file, QR image or sing-box JSON.
 2. Select a server. Run URL, TCP or ICMP tests from Servers; URL tests use separate temporary sing-box (Hiddify) processes.
-3. Choose **System Proxy** or **TUN Mode** before connecting, then press the power button. Changing servers reconnects.
-4. Configure region routing, LAN bypass, per-process include/exclude and LAN sharing under **Routing**.
+3. Choose **VPN**, **System Proxy** or **Proxy** before connecting, then press the power button. Changing servers reconnects.
+4. Configure region routing, custom routing rules, LAN bypass, per-process include/exclude and LAN/Wi-Fi sharing under **Routing**.
    DNS, FakeDNS, MTU, stack, multiplexing, TLS fragmentation, startup, appearance and update checks are under **Settings**.
    Network edits take effect on reconnect.
 
@@ -133,7 +137,7 @@ See [Building](docs/Building.md) and [Testing](docs/Testing.md) for details.
 | Desktop shell | Tauri 2 |
 | Backend | Rust 2021 (rust-version 1.88) |
 | Interface | React 19, TypeScript, Vite 7 |
-| Cores | sing-box (Hiddify) Core v6.2.1 (separate worker process) · Aether v2.5.0 (Cloudflare WARP, child process) · Psiphon Core v2.0.44 |
+| Cores | sing-box (Hiddify) Core v6.2.1 (separate worker process) · Tor 0.4.9.18 + lyrebird (bundled expert bundle, child of the core) · Aether v2.5.0 (Cloudflare WARP, child process) · Psiphon Core v2.0.44 |
 | Storage | AES-GCM vault, optional Argon2id password |
 | Packaging | NSIS (Windows), DEB/RPM/AppImage/tar.gz (Linux), universal DMG/ZIP (macOS) |
 

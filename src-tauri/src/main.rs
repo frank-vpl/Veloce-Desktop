@@ -1,6 +1,7 @@
 #![cfg_attr(all(not(debug_assertions), windows), windows_subsystem = "windows")]
 mod aether;
 mod config;
+mod lan;
 mod proxy;
 mod vault;
 mod worker;
@@ -123,6 +124,7 @@ async fn update() -> Result<Value> {
  }).await
 }
 fn stop(app: &App) -> Result<()> {
+    lan::stop();
     let mut lock = app.session.lock().map_err(err)?;
     let result = Proxy::restore(&app.vault.base);
     *lock = None;
@@ -164,6 +166,17 @@ async fn connect(state: State<'_, Shared>, request: Request) -> Result<()> {
         let session = Session::start(&request, false, &app.vault.base, &app.cancel)?;
         if session.proxy {
             Proxy::start(&app.vault.base, session.port)?;
+        }
+        if request.settings["share"] == true {
+            // LAN sharing starts with the connection; a bind
+            // failure fails the connect clearly instead of silently
+            // claiming sharing is on.
+            if let Err(e) = lan::Policy::parse(&request.settings)
+                .and_then(|policy| lan::start(policy, session.port))
+            {
+                let _ = Proxy::restore(&app.vault.base);
+                return Err(e);
+            }
         }
         *lock = Some(session);
         Ok(())
@@ -219,6 +232,107 @@ async fn aether_keys(
 fn aether_cancel(state: State<'_, Shared>) {
     state.inner().op_cancel.store(true, Ordering::SeqCst);
 }
+
+#[tauri::command]
+async fn lan_start(state: State<'_, Shared>, settings: Value) -> Result<Value> {
+    let app = state.inner().clone();
+    blocking(move || {
+        let lock = app.session.lock().map_err(err)?;
+        let session = lock
+            .as_ref()
+            .filter(|session| session.alive())
+            .ok_or("Connect first to start LAN sharing")?;
+        lan::start(lan::Policy::parse(&settings)?, session.port)
+    })
+    .await
+}
+#[tauri::command]
+fn lan_stop() -> Value {
+    lan::stop();
+    lan::status()
+}
+#[tauri::command]
+fn lan_status() -> Value {
+    lan::status()
+}
+// Exit location of the live connection, queried through the core's
+// mixed inbound (the app's own traffic stays outside the TUN):
+// ipwho.is first, freeipapi.com as fallback. The frontend retries
+// (first try 2s after connect, up to 5 tries) and shows only the
+// globe icon when nothing answers.
+fn parse_ipwho(j: &Value) -> Option<Value> {
+    if j["success"] != true {
+        return None;
+    }
+    let code = j["country_code"].as_str()?.trim().to_uppercase();
+    if code.len() != 2 || !code.bytes().all(|b| b.is_ascii_uppercase()) {
+        return None;
+    }
+    Some(json!({
+        "ip": j["ip"].as_str().unwrap_or(""),
+        "country": j["country"].as_str().unwrap_or(""),
+        "countryCode": code,
+        "city": j["city"].as_str().unwrap_or(""),
+        "region": j["region"].as_str().unwrap_or(""),
+    }))
+}
+fn parse_freeipapi(j: &Value) -> Option<Value> {
+    let code = j["countryCode"].as_str()?.trim().to_uppercase();
+    if code.len() != 2 || !code.bytes().all(|b| b.is_ascii_uppercase()) {
+        return None;
+    }
+    Some(json!({
+        "ip": j["ipAddress"].as_str().unwrap_or(""),
+        "country": j["countryName"].as_str().unwrap_or(""),
+        "countryCode": code,
+        "city": j["cityName"].as_str().unwrap_or(""),
+        "region": j["regionName"].as_str().unwrap_or(""),
+    }))
+}
+fn fetch_exit(port: u16) -> Option<Value> {
+    let client = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{port}")).ok()?)
+        .timeout(Duration::from_secs(8))
+        .build()
+        .ok()?;
+    for (url, parse) in [
+        (
+            "https://ipwho.is/",
+            parse_ipwho as fn(&Value) -> Option<Value>,
+        ),
+        (
+            "https://freeipapi.com/api/json",
+            parse_freeipapi as fn(&Value) -> Option<Value>,
+        ),
+    ] {
+        if let Ok(response) = client.get(url).send() {
+            if response.status().is_success() {
+                if let Ok(body) = response.json::<Value>() {
+                    if let Some(found) = parse(&body) {
+                        return Some(found);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+#[tauri::command]
+async fn exit_location(state: State<'_, Shared>) -> Result<Value> {
+    let app = state.inner().clone();
+    blocking(move || {
+        let port = {
+            let lock = app.session.lock().map_err(err)?;
+            match lock.as_ref().filter(|session| session.alive()) {
+                Some(session) => session.port,
+                None => return Ok(Value::Null),
+            }
+        };
+        Ok(fetch_exit(port).unwrap_or(Value::Null))
+    })
+    .await
+}
 #[tauri::command]
 async fn stats(state: State<'_, Shared>) -> Result<Value> {
     let app = state.inner().clone();
@@ -243,7 +357,13 @@ async fn stats(state: State<'_, Shared>) -> Result<Value> {
 }
 fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
     let s = &req.settings;
-    let timeout = Duration::from_secs(config::number(s, "timeout", 2, 30)?);
+    // Tor bootstrap on first use can take well over the delay-test
+    // timeout; give Tor probes up to 90 seconds.
+    let timeout = Duration::from_secs(if req.node["raw"]["type"] == "tor" {
+        config::number(s, "timeout", 2, 30)?.max(90)
+    } else {
+        config::number(s, "timeout", 2, 30)?
+    });
     let raw = &req.node["raw"];
     let host = raw["server"]
         .as_str()
@@ -254,37 +374,44 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
         .or_else(|| raw["peers"][0]["port"].as_u64())
         .unwrap_or(0);
     let ms = |t: Instant| t.elapsed().as_millis().max(1) as u64;
-    // WireGuard, OpenConnect, OpenVPN and IKEv2 are endpoints in
-    // the sing-box (Hiddify) core, not urltest outbounds, and their
-    // delay test does not work in any mode (URL, TCP or ICMP), so
-    // no delay test is offered for them at all; the frontend hides
-    // the Test button and Test all skips their rows, and this guard
-    // keeps the probe honest for any other caller, including a
-    // Psiphon profile chained with one of them.
+    // WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
+    // Tailscale are endpoints in the sing-box (Hiddify) core, not
+    // urltest outbounds, and their delay test does not work in any
+    // mode (URL, TCP or ICMP), so no delay test is offered for
+    // them at all; the frontend hides the Test button and Test all
+    // skips their rows, and this guard keeps the probe honest for
+    // any other caller, including a Psiphon/Tor profile chained
+    // with one of them.
     let no_delay = |kind: &Value| {
         matches!(
             kind.as_str(),
-            Some("wireguard" | "openconnect" | "openvpn-client" | "ikev2-client")
+            Some(
+                "wireguard"
+                    | "openconnect"
+                    | "openvpn-client"
+                    | "ikev2-client"
+                    | "sstp-client"
+                    | "masque-client"
+                    | "tailscale"
+            )
         )
     };
     if no_delay(&raw["type"])
         || no_delay(&raw["psiphon"]["server"]["type"])
         || no_delay(&raw["psiphon"]["vless"]["type"])
+        || no_delay(&raw["tor"]["server"]["type"])
     {
         return Err("Delay test is not supported for this VPN protocol".into());
     }
-    // Aether has no fixed server to ping, and SSTP/MASQUE speak
-    // UDP or TLS handshakes a plain TCP/ICMP ping cannot measure:
-    // their delay test is always a real URL request through the
-    // tunnel, whatever test type is selected in Settings.
-    let test_kind = if aether::is_aether(&req.node)
-        || aether::is_psiphon(&req.node)
-        || matches!(raw["type"].as_str(), Some("sstp-client" | "masque-client"))
-    {
-        "url"
-    } else {
-        s["test"].as_str().unwrap_or("url")
-    };
+    // Aether, Psiphon and Tor have no fixed server to ping: their
+    // delay test is always a real URL request through the tunnel,
+    // whatever test type is selected in Settings.
+    let test_kind =
+        if aether::is_aether(&req.node) || aether::is_psiphon(&req.node) || raw["type"] == "tor" {
+            "url"
+        } else {
+            s["test"].as_str().unwrap_or("url")
+        };
     match test_kind {
         "tcp" | "icmp" => {
             let addr = (host, port as u16)
@@ -475,6 +602,10 @@ fn main() {
             aether_keys,
             aether_cancel,
             stats,
+            lan_start,
+            lan_stop,
+            lan_status,
+            exit_location,
             probe,
             update,
             import_profiles
@@ -489,6 +620,18 @@ fn main() {
             worker::shutdown_helper();
         }
     });
+}
+#[test]
+fn exit_location_parsers() {
+    let who = parse_ipwho(&json!({"success":true,"ip":"203.0.113.7","country":"Germany","country_code":"de","city":"Frankfurt","region":"Hesse"})).unwrap();
+    assert_eq!(who["countryCode"], "DE");
+    assert_eq!(who["city"], "Frankfurt");
+    assert!(parse_ipwho(&json!({"success":false,"country_code":"DE"})).is_none());
+    assert!(parse_ipwho(&json!({"success":true,"country_code":"DEU"})).is_none());
+    let free = parse_freeipapi(&json!({"ipAddress":"198.51.100.3","countryName":"Netherlands","countryCode":"NL","cityName":"Amsterdam","regionName":"North Holland"})).unwrap();
+    assert_eq!(free["countryCode"], "NL");
+    assert_eq!(free["country"], "Netherlands");
+    assert!(parse_freeipapi(&json!({"countryCode":""})).is_none());
 }
 #[test]
 fn rejects_bad_urls_and_paths() {

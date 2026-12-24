@@ -68,6 +68,8 @@ with zipfile.ZipFile(root / "Veloce-windows-portable.zip") as archive:
         "resources/libcronet.dll",
         "resources/aether.exe",
         "resources/pt/psiphon-tunnel-core.exe",
+        "resources/tor/tor.exe",
+        "resources/tor/pluggable_transports/lyrebird.exe",
     ]:
         with archive.open(name) as f:
             pe(f)
@@ -95,6 +97,8 @@ with tarfile.open(root / "Veloce-linux.tar.gz") as archive:
         "Veloce/usr/bin/veloce",
         "Veloce/usr/lib/veloce/resources/aether",
         "Veloce/usr/lib/veloce/resources/pt/psiphon-tunnel-core",
+        "Veloce/usr/lib/veloce/resources/tor/tor",
+        "Veloce/usr/lib/veloce/resources/tor/pluggable_transports/lyrebird",
     ]:
         verify(archive.getmember(name).mode & 0o111, name)
     f = archive.extractfile("Veloce/usr/lib/veloce/resources/hiddify-core.so")

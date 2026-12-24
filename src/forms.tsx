@@ -51,6 +51,17 @@ import {
   chainable,
   psiphonRegions,
   type PsiphonSettings,
+  torError,
+  torRaw,
+  torSettings,
+  nativeTor,
+  type TorSettings,
+  readRules,
+  blankRule,
+  ruleError,
+  type CustomRule,
+  lanError,
+  lanLink,
 } from "./model";
 import protocolData from "./protocols.json";
 import extra from "./fields.json";
@@ -317,7 +328,11 @@ function Manual({
           set("");
         }
       };
-      if (!prefix && key === "tls" && type === "openconnect")
+      if (
+        !prefix &&
+        key === "tls" &&
+        ["openconnect", "sstp-client", "masque-client"].includes(type)
+      )
         return (
           <details key={k}>
             <summary>TLS</summary>
@@ -969,6 +984,140 @@ function PsiphonForm({
     </>
   );
 }
+
+// Tor profile form: Tor alone, Tor before/after a chosen server,
+// or Aether (WARP) before Tor. The bundled Tor daemon is driven
+// by the core tor outbound; Aether-after-Tor is not offered (the
+// Aether child cannot dial through Tor). obfs4, snowflake,
+// meek_lite and webtunnel bridges run through bundled lyrebird.
+function TorForm({
+  value,
+  set,
+  servers,
+  t,
+}: {
+  value: TorSettings;
+  set: (v: TorSettings) => void;
+  servers: Server[];
+  t: T;
+}) {
+  const modes: Record<string, string> = {
+    alone: "Tor alone",
+    "server-after": "Server after Tor",
+    "tor-after": "Tor after server",
+    "tor-aether": "Tor after Aether",
+  };
+  const hints: Record<string, string> = {
+    alone: "Free Tor with no server or config file. The first connection can take a while.",
+    "server-after":
+      "Traffic goes through Tor first, then your selected server. Use this when the server itself is filtered. Tor carries TCP, so UDP-based servers (WireGuard, Hysteria, TUIC, IKEv2) may not work in this mode.",
+    "tor-after":
+      "Traffic goes through your selected server first, then Tor. Use this when Tor itself is filtered.",
+    "tor-aether":
+      "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's. Aether after Tor is not offered.",
+  };
+  const serverMode = ["server-after", "tor-after"].includes(value.mode);
+  const picked = servers.findIndex(
+    (n) =>
+      value.server && JSON.stringify(n.raw) === JSON.stringify(value.server),
+  );
+  return (
+    <>
+      <p>
+        {t(
+          "Tor runs through the bundled Tor daemon. Chain it with any of your servers or with Aether when one of them is filtered.",
+        )}
+      </p>
+      <Label title={t("Chain mode")}>
+        <select
+          value={value.mode}
+          onChange={(e) => set({ ...value, mode: e.target.value })}
+        >
+          {Object.entries(modes).map(([k, label]) => (
+            <option key={k} value={k}>
+              {t(label)}
+            </option>
+          ))}
+        </select>
+      </Label>
+      <p>{t(hints[value.mode])}</p>
+      <PsiphonRegionSelect
+        t={t}
+        value={value.exitCountry}
+        set={(exitCountry) => set({ ...value, exitCountry })}
+      />
+      <Label
+        title={t("Bridges (optional)")}
+        desc={t(
+          "One bridge line per line. Plain, obfs4, snowflake, meek_lite and webtunnel bridges work through the bundled lyrebird transport.",
+        )}
+      >
+        <textarea
+          dir="ltr"
+          rows={3}
+          placeholder="203.0.113.1:443 0123456789ABCDEF0123456789ABCDEF01234567"
+          value={value.bridges}
+          onChange={(e) => set({ ...value, bridges: e.target.value })}
+        />
+      </Label>
+      {serverMode && (
+        <>
+          <Label title={t("Server")}>
+            <select
+              value={picked >= 0 ? String(picked) : ""}
+              onChange={(e) => {
+                const node = servers[Number(e.target.value)];
+                if (node) set({ ...value, server: node.raw, serverLink: "" });
+              }}
+            >
+              <option value="">{t("Paste a link or config below")}</option>
+              {servers.map((n, i) => (
+                <option key={n.id + i} value={i}>
+                  {n.name} · {protocol(n.raw.type)}
+                </option>
+              ))}
+            </select>
+          </Label>
+          <textarea
+            dir="ltr"
+            rows={4}
+            placeholder={t("Paste a server link or config (any protocol)")}
+            value={value.serverLink}
+            onChange={(e) =>
+              set({ ...value, serverLink: e.target.value, server: null })
+            }
+          />
+          {value.server && !value.serverLink && (
+            <p>
+              {t("Selected server")}: {value.server.tag || ""} ·{" "}
+              {protocol(value.server.type)}
+            </p>
+          )}
+        </>
+      )}
+      {value.mode === "tor-aether" && (
+        <Label title={t("Aether protocol")}>
+          <select
+            dir="ltr"
+            value={value.aether.protocol}
+            onChange={(e) =>
+              set({
+                ...value,
+                aether: { ...value.aether, protocol: e.target.value },
+              })
+            }
+          >
+            <option value="masque">MASQUE</option>
+            <option value="wg">WireGuard</option>
+            <option value="gool">Gool</option>
+            <option value="gool-classic">Gool classic</option>
+            <option value="mim">MASQUE-in-MASQUE</option>
+          </select>
+        </Label>
+      )}
+    </>
+  );
+}
 export async function receive(
   text: string,
   url: boolean,
@@ -1000,6 +1149,8 @@ export async function receive(
     if (aether) return unpack(aether, id);
     const psiphon = nativePsiphon(decoded);
     if (psiphon) return unpack(psiphon, id);
+    const tor = nativeTor(decoded);
+    if (tor) return unpack(tor, id);
   }
   const data = await invoke<Obj>("import_profiles", {
     text: url ? text : normalize(text, name),
@@ -1061,8 +1212,18 @@ export function Import({
           source.nodes[0].raw.type === "psiphon"
         ? source.nodes[0]
         : undefined;
+  const editingTor =
+    node?.raw.type === "tor" && node.raw.tor
+      ? node
+      : source &&
+          !source.url &&
+          source.nodes.length === 1 &&
+          source.nodes[0].raw.type === "tor" &&
+          source.nodes[0].raw.tor
+        ? source.nodes[0]
+        : undefined;
   const editingNode =
-    node && !editingAether && !editingPsiphon ? node : undefined;
+    node && !editingAether && !editingPsiphon && !editingTor ? node : undefined;
   // Adding starts with no type chosen: only the type select box is
   // shown until the user picks one. Editing keeps the existing
   // type, and a deep link already knows it is a URL.
@@ -1071,7 +1232,9 @@ export function Import({
       ? "aether"
       : editingPsiphon
         ? "psiphon"
-        : editingNode
+        : editingTor
+          ? "tor"
+          : editingNode
           ? "manual"
           : source
             ? source.url
@@ -1086,7 +1249,7 @@ export function Import({
   );
   const [url, setURL] = useState(source?.url || link || "");
   const [text, setText] = useState(
-    source && !source.url && !editingAether && !editingPsiphon
+    source && !source.url && !editingAether && !editingPsiphon && !editingTor
       ? JSON.stringify(
           {
             outbounds: source.nodes
@@ -1108,6 +1271,18 @@ export function Import({
       : {
           mode: "alone",
           region: "",
+          serverLink: "",
+          server: null,
+          aether: aetherDefaults,
+        },
+  );
+  const [tor, setTor] = useState<TorSettings>(() =>
+    editingTor
+      ? torSettings(editingTor.raw)
+      : {
+          mode: "alone",
+          exitCountry: "",
+          bridges: "",
           serverLink: "",
           server: null,
           aether: aetherDefaults,
@@ -1205,6 +1380,44 @@ export function Import({
       if (a?.http && !allow) throw Error(t("Allow HTTP for this subscription"));
       const existing = locals.find((x) => x.id === dest);
       const id = source?.id || existing?.id || crypto.randomUUID();
+      if (tab === "tor") {
+        let settings = tor;
+        if (
+          ["server-after", "tor-after"].includes(settings.mode) &&
+          !chainable(settings.server?.type)
+        ) {
+          if (!settings.serverLink.trim())
+            throw Error(t("Choose the other hop for this Tor chain"));
+          const parsed = await receive(settings.serverLink, false, allow, id);
+          const server = parsed.find((n) => chainable(n.raw.type));
+          if (!server)
+            throw Error(t("Choose the other hop for this Tor chain"));
+          settings = { ...settings, server: server.raw };
+          setTor(settings);
+        }
+        const problem = torError(settings);
+        if (problem) throw Error(problem);
+        const raw = torRaw(
+          name.trim() || editingTor?.name || "Tor",
+          settings,
+          editingTor?.raw.tor_id || crypto.randomUUID(),
+        );
+        const nodes = unpack({ outbounds: [raw] }, id);
+        if (editingTor && source) {
+          submit(
+            {
+              ...source,
+              name: source.nodes.length === 1 ? raw.tag : source.name,
+              nodes: source.nodes.map((n) =>
+                n.id === editingTor.id ? { ...nodes[0], id: editingTor.id } : n,
+              ),
+              updated: Date.now(),
+            },
+            true,
+          );
+        } else submit(destination(nodes, raw.tag, id), !!existing);
+        return;
+      }
       if (tab === "psiphon") {
         let settings = psiphon;
         if (
@@ -1434,7 +1647,7 @@ export function Import({
     ? false
     : tab === "local"
       ? !!name.trim()
-      : tab === "aether" || tab === "psiphon"
+      : tab === "aether" || tab === "psiphon" || tab === "tor"
         ? true
         : tab === "file"
           ? files.length > 0 || !!text.trim()
@@ -1472,6 +1685,7 @@ export function Import({
               local: "Local",
               vpn: "VPN",
               psiphon: "Psiphon",
+              tor: "Tor",
               aether: "Aether",
               manual: "Manual",
             }).map(([k, label]) => (
@@ -1496,6 +1710,8 @@ export function Import({
                   "A local subscription is a named group with no URL. Add configs into it one by one or as a list; it is never refreshed from the network.",
                 )}
               </p>
+            ) : tab === "tor" ? (
+              <TorForm t={t} value={tor} set={setTor} servers={servers} />
             ) : tab === "psiphon" ? (
               <PsiphonForm
                 t={t}
@@ -1532,7 +1748,7 @@ export function Import({
               <>
                 <p>
                   {t(
-                    "WireGuard, OpenConnect, OpenVPN and IKEv2 run inside the sing-box (Hiddify) core. Fill the form, or import an OpenVPN .ovpn file below.",
+                    "WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale run inside the sing-box (Hiddify) core. Fill the form, or import an OpenVPN .ovpn file below.",
                   )}
                 </p>
                 <Manual
@@ -1544,6 +1760,9 @@ export function Import({
                     "openconnect",
                     "openvpn-client",
                     "ikev2-client",
+                    "sstp-client",
+                    "masque-client",
+                    "tailscale",
                   ]}
                 />
                 <label className="drop">
@@ -1861,6 +2080,359 @@ export function Share({
     </Modal>
   );
 }
+
+// Custom routing rules editor (Routing page): ordered rules, first
+// enabled match wins, applied before region routing.
+function RulesEditor({
+  s,
+  set,
+  t,
+}: {
+  s: Obj;
+  set: (k: string, v: any) => void;
+  t: T;
+}) {
+  const rules = readRules(s.customRules);
+  const [draft, setDraft] = useState<CustomRule | null>(null);
+  const [error, setError] = useState("");
+  const save = (next: CustomRule[]) => set("customRules", next);
+  const field = (
+    k: keyof CustomRule,
+    label: string,
+    placeholder: string,
+  ) => (
+    <Label title={t(label)}>
+      <input
+        dir="ltr"
+        placeholder={placeholder}
+        value={String(draft?.[k] || "")}
+        onChange={(e) => draft && setDraft({ ...draft, [k]: e.target.value })}
+      />
+    </Label>
+  );
+  return (
+    <>
+      <p>
+        {t(
+          "Rules are checked top to bottom; the first enabled rule that matches decides. They apply before region routing.",
+        )}
+      </p>
+      {rules.map((rule, i) => (
+        <div className="ruleRow" key={rule.id}>
+          <Switch
+            value={rule.enabled}
+            set={(v) =>
+              save(rules.map((r) => (r.id === rule.id ? { ...r, enabled: v } : r)))
+            }
+          />
+          <span className="truncate">
+            {rule.name || t("Routing rule")} · {t(rule.action)}
+            <small dir="ltr">
+              {[
+                rule.domainSuffixes,
+                rule.domainKeywords,
+                rule.ipCidrs,
+                rule.ports,
+                rule.processNames,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+          </span>
+          <button
+            className="icon"
+            title={t("Move up")}
+            disabled={i === 0}
+            onClick={() => {
+              const next = [...rules];
+              [next[i - 1], next[i]] = [next[i], next[i - 1]];
+              save(next);
+            }}
+          >
+            ↑
+          </button>
+          <button
+            className="icon"
+            title={t("Move down")}
+            disabled={i === rules.length - 1}
+            onClick={() => {
+              const next = [...rules];
+              [next[i + 1], next[i]] = [next[i], next[i + 1]];
+              save(next);
+            }}
+          >
+            ↓
+          </button>
+          <button
+            className="subtle"
+            onClick={() => {
+              setDraft({ ...rule });
+              setError("");
+            }}
+          >
+            {t("Edit")}
+          </button>
+          <button
+            className="icon"
+            title={t("Delete rule")}
+            onClick={() => save(rules.filter((r) => r.id !== rule.id))}
+          >
+            <Trash2 size={16} />
+          </button>
+        </div>
+      ))}
+      {!rules.length && <p>{t("No custom routing rules yet.")}</p>}
+      {draft ? (
+        <>
+          <Label title={t("Rule name")}>
+            <input
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </Label>
+          <Label title={t("Action")}>
+            <select
+              value={draft.action}
+              onChange={(e) => setDraft({ ...draft, action: e.target.value })}
+            >
+              <option value="proxy">{t("proxy")}</option>
+              <option value="direct">{t("direct")}</option>
+              <option value="block">{t("block")}</option>
+            </select>
+          </Label>
+          {field("domainSuffixes", "Domain suffixes", "example.com, bank.example")}
+          {field("domainKeywords", "Domain keywords", "ads, tracker")}
+          {field("ipCidrs", "IP / CIDR", "203.0.113.0/24, 198.51.100.7")}
+          {field("ports", "Ports", "443, 8000:9000")}
+          {field(
+            "processNames",
+            "Process names",
+            "firefox.exe, chrome.exe",
+          )}
+          <Label title={t("Network")}>
+            <select
+              value={draft.network}
+              onChange={(e) => setDraft({ ...draft, network: e.target.value })}
+            >
+              <option value="">{t("TCP and UDP")}</option>
+              <option value="tcp">TCP</option>
+              <option value="udp">UDP</option>
+            </select>
+          </Label>
+          <p>{t("Process names apply in TUN mode.")}</p>
+          {error && <p className="error">{error}</p>}
+          <footer>
+            <button onClick={() => setDraft(null)}>{t("Cancel")}</button>
+            <button
+              className="primary"
+              onClick={() => {
+                const problem = ruleError(draft);
+                if (problem) return setError(t(problem));
+                save(
+                  rules.some((r) => r.id === draft.id)
+                    ? rules.map((r) => (r.id === draft.id ? draft : r))
+                    : [...rules, draft],
+                );
+                setDraft(null);
+              }}
+            >
+              {t("Save rule")}
+            </button>
+          </footer>
+        </>
+      ) : (
+        <button
+          className="subtle"
+          onClick={() => {
+            setDraft(blankRule(crypto.randomUUID()));
+            setError("");
+          }}
+        >
+          <Plus size={16} /> {t("Add rule")}
+        </button>
+      )}
+    </>
+  );
+}
+
+// LAN/Wi-Fi sharing controls: protocol, bind, port, optional auth,
+// LAN IP, copy link and QR, live start/stop while connected.
+function LanSharing({
+  s,
+  set,
+  t,
+  info,
+  online,
+  note,
+}: {
+  s: Obj;
+  set: (k: string, v: any) => void;
+  t: T;
+  info: Obj;
+  online: boolean;
+  note: (x: string) => void;
+}) {
+  const [status, setStatus] = useState<Obj>({});
+  const [qr, setQr] = useState("");
+  const lanIp = status.lan || info.lan || "";
+  const link = lanIp ? lanLink(s, lanIp) : "";
+  const problem = lanError(s);
+  useEffect(() => {
+    if (!preview)
+      invoke<Obj>("lan_status").then(setStatus).catch(() => {});
+  }, [online]);
+  useEffect(() => {
+    if (link)
+      import("qrcode")
+        .then((q) => q.toDataURL(link, { width: 220, margin: 2 }))
+        .then(setQr)
+        .catch(() => setQr(""));
+    else setQr("");
+  }, [link]);
+  async function apply(next: Obj) {
+    if (preview || !online) return;
+    try {
+      if (next.share) {
+        const bad = lanError(next);
+        if (bad) throw Error(t(bad));
+        setStatus(await invoke<Obj>("lan_start", { settings: next }));
+        note(t("LAN sharing started"));
+      } else {
+        setStatus(await invoke<Obj>("lan_stop"));
+        note(t("LAN sharing stopped"));
+      }
+    } catch (e) {
+      note(t(String(e).replace(/^Error:\s*/, "")));
+      if (next.share) set("share", false);
+    }
+  }
+  const input = (
+    k: string,
+    title: string,
+    opts: { min?: number; max?: number; secret?: boolean } = {},
+  ) => (
+    <Label title={t(title)}>
+      <input
+        dir="ltr"
+        type={opts.secret ? "password" : opts.min ? "number" : "text"}
+        value={s[k]}
+        min={opts.min}
+        max={opts.max}
+        onChange={(e) =>
+          set(k, opts.min ? Number(e.target.value) : e.target.value)
+        }
+        onBlur={() => {
+          if (opts.min)
+            set(k, Math.max(opts.min, Math.min(opts.max!, Number(s[k]) || opts.min)));
+        }}
+      />
+    </Label>
+  );
+  const select = (k: string, title: string, options: Record<string, string>) => (
+    <Label title={t(title)}>
+      <select value={s[k]} onChange={(e) => set(k, e.target.value)}>
+        {Object.entries(options).map(([k2, v]) => (
+          <option value={k2} key={k2}>
+            {t(v)}
+          </option>
+        ))}
+      </select>
+    </Label>
+  );
+  return (
+    <>
+      <Label title={t("Share proxy on LAN")}>
+        <Switch
+          value={s.share}
+          set={(v) => {
+            set("share", v);
+            void apply({ ...s, share: v });
+          }}
+        />
+      </Label>
+      <p>
+        {t("Status")}:{" "}
+        {t(
+          status.active
+            ? "LAN sharing active"
+            : s.share
+              ? "Starts on connect"
+              : "LAN sharing stopped",
+        )}
+        {lanIp ? (
+          <>
+            {" · "}
+            <span dir="ltr">{lanIp}</span>
+          </>
+        ) : (
+          <> · {t("No private IPv4 address")}</>
+        )}
+      </p>
+      {s.share && (
+        <>
+          {select("lanProtocol", "LAN protocol", {
+            mixed: "Mixed (SOCKS5 + HTTP)",
+            socks: "SOCKS5 only",
+            http: "HTTP only",
+          })}
+          {select("lanBind", "Bind address", {
+            all: "All interfaces",
+            lan: "LAN address only",
+          })}
+          {input("lanPort", "LAN port · 1024–65535", { min: 1024, max: 65535 })}
+          <Label title={t("Require authentication")}>
+            <Switch value={s.lanAuth} set={(v) => set("lanAuth", v)} />
+          </Label>
+          {s.lanAuth && (
+            <>
+              {input("lanUsername", "LAN username")}
+              {input("password", "Password · 8–128 characters", {
+                secret: true,
+              })}
+            </>
+          )}
+          {problem && <p className="error">{t(problem)}</p>}
+          {link && (
+            <>
+              <p dir="ltr">{link}</p>
+              {qr && <img className="qr" src={qr} alt="QR" />}
+              <div className="aetherTools">
+                <button
+                  className="subtle"
+                  onClick={async () => {
+                    try {
+                      if (preview) await navigator.clipboard.writeText(link);
+                      else await writeText(link);
+                      note(t("Copied"));
+                    } catch (e) {
+                      note(String(e));
+                    }
+                  }}
+                >
+                  <Copy size={16} /> {t("Copy link")}
+                </button>
+                {online && (
+                  <button
+                    className="subtle"
+                    onClick={() => void apply(s)}
+                  >
+                    {t("Apply LAN sharing")}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          <p>
+            {t(
+              "Use only on a trusted LAN. Connections to this local proxy are not encrypted by Veloce. Reconnect after changing networks.",
+            )}
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
 export function Settings({
   s,
   set,
@@ -1870,6 +2442,8 @@ export function Settings({
   protect,
   updates,
   note,
+  online,
+  resetAll,
 }: {
   s: Obj;
   set: (k: string, v: any) => void;
@@ -1879,10 +2453,13 @@ export function Settings({
   protect: (pass: string) => void;
   updates: () => void;
   note: (s: string) => void;
+  online: boolean;
+  resetAll: () => void;
 }) {
   const [tab, go] = useState("general"),
     [pass, key] = useState(""),
-    [auto, on] = useState(false);
+    [auto, on] = useState(false),
+    [confirmReset, askReset] = useState(false);
   useEffect(() => {
     if (!preview)
       isEnabled()
@@ -2008,30 +2585,19 @@ export function Settings({
             </>,
           )}
           {group(
+            "Custom routing rules",
+            <RulesEditor s={s} set={set} t={t} />,
+          )}
+          {group(
             "LAN sharing",
-            <>
-              {toggle("share", "Share proxy on LAN")}
-              {s.share && (
-                <>
-                  {input("lanPort", "LAN port · 1024–65535", 1024, 65535)}
-                  {input(
-                    "password",
-                    "Password · 12–128 characters",
-                    undefined,
-                    undefined,
-                    true,
-                  )}
-                  <p dir="ltr">
-                    veloce @ {info.lan || "—"}:{s.lanPort}
-                  </p>
-                  <p>
-                    {t(
-                      "Use only on a trusted LAN. Connections to this local proxy are not encrypted by Veloce. Reconnect after changing networks.",
-                    )}
-                  </p>
-                </>
-              )}
-            </>,
+            <LanSharing
+              s={s}
+              set={set}
+              t={t}
+              info={info}
+              online={online}
+              note={note}
+            />,
           )}
         </>
       ) : (
@@ -2090,6 +2656,56 @@ export function Settings({
                   )}
                 </>,
               )}
+              {group(
+                "Service mode",
+                <>
+                  {select("mode", "Service mode", {
+                    tun: "VPN (TUN)",
+                    system: "System Proxy",
+                    proxy: "Proxy",
+                  })}
+                  <p>
+                    {t(
+                      "VPN routes all traffic through the tunnel. Proxy only serves a local SOCKS5/HTTP inbound on the proxy port, for apps you point at it by hand.",
+                    )}
+                  </p>
+                  {s.mode === "proxy" &&
+                    input("proxyPort", "Proxy port · 1024–65535", 1024, 65535)}
+                  {s.mode === "proxy" && (
+                    <p dir="ltr">SOCKS5 / HTTP · 127.0.0.1:{s.proxyPort}</p>
+                  )}
+                </>,
+              )}
+              {group(
+                "Reset to default",
+                confirmReset ? (
+                  <>
+                    <p className="error">
+                      {t(
+                        "Reset all settings to their defaults? Servers, profiles and favorites are kept; the interface language is kept too.",
+                      )}
+                    </p>
+                    <footer>
+                      <button onClick={() => askReset(false)}>
+                        {t("Cancel")}
+                      </button>
+                      <button
+                        className="danger"
+                        onClick={() => {
+                          askReset(false);
+                          resetAll();
+                        }}
+                      >
+                        {t("Reset to default")}
+                      </button>
+                    </footer>
+                  </>
+                ) : (
+                  <button className="subtle" onClick={() => askReset(true)}>
+                    {t("Reset to default")}
+                  </button>
+                ),
+              )}
             </>
           )}
           {tab === "network" && (
@@ -2124,6 +2740,7 @@ export function Settings({
                   })}
                   {input("mtu", "VPN MTU · 1280–9000", 1280, 9000)}
                   {input("port", "Mixed port", 1024, 65535)}
+                  {input("proxyPort", "Proxy port · 1024–65535", 1024, 65535)}
                 </>,
               )}
             </>
@@ -2262,6 +2879,16 @@ export function Settings({
                   >
                     <span>
                       {info.aether ? <Check size={16} /> : t("Missing core")}
+                    </span>
+                  </Label>
+                  <Label
+                    title="Tor Core 0.4.9.18"
+                    desc={t(
+                      "Bundled Tor daemon (expert bundle) driven by the sing-box (Hiddify) core, with lyrebird for obfs4/snowflake/webtunnel bridges. Aether after Tor is not offered.",
+                    )}
+                  >
+                    <span>
+                      {info.core ? <Check size={16} /> : t("Missing core")}
                     </span>
                   </Label>
                   <button className="primary" onClick={updates}>

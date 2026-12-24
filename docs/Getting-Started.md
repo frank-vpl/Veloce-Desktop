@@ -21,21 +21,23 @@ Veloce data, not OS-managed WebView caches.
 1. Press `Ctrl/Cmd+N` and add your own trusted subscription, import share links or a file
    (WireGuard `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64 and SIP008 are
    detected from the contents), create a local subscription, or add a WireGuard/OpenConnect/
-   OpenVPN/IKEv2 profile manually in the VPN tab. See [Profiles](Profiles.md).
+   OpenVPN/IKEv2/SSTP/MASQUE/Tailscale profile manually in the VPN tab, or a Tor profile. See [Profiles](Profiles.md).
 2. Select a server. Optionally run a delay test from **Servers** — URL test (default, real request
    through the server), TCP or ICMP; the type is selectable in **Settings**. WireGuard,
-   OpenConnect, OpenVPN and IKEv2 have no delay test in any mode: their rows have no Test
-   button and Test all skips them.
+   OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and Tailscale have no delay test in any mode:
+   their rows have no Test button and Test all skips them.
 3. Choose the mode **before** connecting:
-   - **System Proxy** (default) — sets WinINET (Windows), GNOME-compatible GSettings (Linux) or the
+   - **VPN** (TUN, default) — captures traffic through a virtual interface and needs
+     administrator permission (UAC, polkit or macOS authorization), asked once per app
+     session: disconnecting or switching servers does not prompt again. Linux requires
+     `/dev/net/tun` and `pkexec`. Approve only a build in a trusted directory.
+   - **System Proxy** — sets WinINET (Windows), GNOME-compatible GSettings (Linux) or the
      active macOS network service. Programs that ignore system proxy settings are not covered.
      Disable existing PAC scripts first. A snapshot enables restoration on normal shutdown and
      next startup.
-   - **TUN Mode** — captures traffic through a virtual interface and needs administrator
-     permission (UAC, polkit or macOS authorization), asked once per app session:
-     disconnecting or switching servers does not prompt again. Linux requires
-     `/dev/net/tun` and `pkexec`.
-     Approve only a build in a trusted directory.
+   - **Proxy** — only serves a local SOCKS5/HTTP mixed inbound on the custom proxy port
+     (Settings → Service mode, default 10808, persisted and validated), for apps you point
+     at `127.0.0.1:<port>` by hand; the OS proxy and TUN are untouched.
 4. Press the power button. Changing servers while connected reconnects automatically.
    The active status means the local core and controller are ready; use a URL test to check the
    remote server.
@@ -48,4 +50,9 @@ Veloce data, not OS-managed WebView caches.
 - Direct routes reveal your local network address to their destinations.
 - Verify routing, leak behavior and DNS before relying on this build.
 
-Network edits in Settings/Routing take effect on reconnect.
+Network edits in Settings/Routing take effect on reconnect, except LAN/Wi-Fi sharing,
+which can start/stop and be re-applied live while connected. Settings → Reset to default
+(with confirmation) resets every setting without deleting servers, profiles or favorites
+(the interface language is kept). While connected, the Home server card shows the exit
+flag and city/country from ipwho.is (freeipapi.com fallback) through the tunnel/proxy:
+first try 2 seconds after connecting, up to 5 tries, otherwise only the globe icon.

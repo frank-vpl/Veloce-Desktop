@@ -50,6 +50,10 @@ import "./style.css";
 import { translate } from "./i18n";
 import {
   defaults,
+  resetSettings,
+  exitRetryDelays,
+  exitLabel,
+  type ExitLocation,
   replaceSource,
   protocol,
   openvpnCredentialTarget,
@@ -80,21 +84,26 @@ const pages = [
   "Settings",
 ];
 const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
-// WireGuard, OpenConnect, OpenVPN and IKEv2 are endpoints in the
-// sing-box (Hiddify) core, not urltest outbounds, and their delay
-// test does not work in any mode (URL, TCP or ICMP): their rows
-// offer no Test button and Test all skips them, including a
-// Psiphon profile chained with one of them.
+// WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
+// Tailscale are endpoints in the sing-box (Hiddify) core, not
+// urltest outbounds, and their delay test does not work in any
+// mode (URL, TCP or ICMP): their rows offer no Test button and
+// Test all skips them, including a Psiphon/Tor profile chained
+// with one of them.
 const noDelayTest = [
   "wireguard",
   "openconnect",
   "openvpn-client",
   "ikev2-client",
+  "sstp-client",
+  "masque-client",
+  "tailscale",
 ];
 const delayTestable = (n: Server) =>
   !noDelayTest.includes(n.raw.type) &&
   !noDelayTest.includes(n.raw.psiphon?.server?.type) &&
-  !noDelayTest.includes(n.raw.psiphon?.vless?.type);
+  !noDelayTest.includes(n.raw.psiphon?.vless?.type) &&
+  !noDelayTest.includes(n.raw.tor?.server?.type);
 const blank = (): Store => ({
   sources: [],
   settings: {
@@ -141,7 +150,8 @@ function App() {
     [delays, measure] = useState<Record<string, number>>({}),
     [refreshing, updating] = useState(false),
     [connecting, connectingType] = useState(""),
-    [cancelling, cancellingNow] = useState(false);
+    [cancelling, cancellingNow] = useState(false),
+    [exit, setExit] = useState<ExitLocation | null>(null);
   const [filter, search] = useState(""),
     [stars, star] = useState(false),
     [sorted, sort] = useState(false),
@@ -441,7 +451,7 @@ function App() {
       const result = preview
         ? ({
             data: fixture(),
-            version: "0.3.2",
+            version: "0.3.3",
             platform: "Desktop",
             arch: "x64",
             core: true,
@@ -576,6 +586,36 @@ function App() {
       clearInterval(id);
     };
   }, [online, busy]);
+  // Exit location on the Home server card: first try 2 seconds
+  // after connecting, up to 5 tries total (ipwho.is, then
+  // freeipapi.com fallback, through the tunnel/proxy). Disconnect
+  // or a server switch cancels stale results; when nothing
+  // answers, only the globe icon shows.
+  useEffect(() => {
+    setExit(null);
+    if (!online || preview) return;
+    let valid = true;
+    let timer = 0;
+    const attempt = (index: number) => {
+      timer = window.setTimeout(async () => {
+        if (!valid) return;
+        try {
+          const found = await invoke<ExitLocation | null>("exit_location");
+          if (!valid) return;
+          if (found?.countryCode) {
+            setExit(found);
+            return;
+          }
+        } catch {}
+        if (valid && index + 1 < exitRetryDelays.length) attempt(index + 1);
+      }, exitRetryDelays[index]);
+    };
+    attempt(0);
+    return () => {
+      valid = false;
+      window.clearTimeout(timer);
+    };
+  }, [online, d.selected, s.mode, s.proxyPort, s.port]);
   useEffect(() => {
     document.documentElement.dir = rtl ? "rtl" : "ltr";
     document.documentElement.lang = s.lang;
@@ -628,21 +668,24 @@ function App() {
   );
   const mode = (
     <div className="mode">
-      {["system", "tun"].map((m, i) => {
-        const Icon = i ? Shield : Monitor;
-        return (
-          <button
-            key={m}
-            disabled={busy}
-            className={m === s.mode ? "selected" : ""}
-            aria-pressed={m === s.mode}
-            onClick={() => settings("mode", m)}
-          >
-            <Icon size={16} />
-            {t(i ? "TUN Mode" : "System Proxy")}
-          </button>
-        );
-      })}
+      {(
+        [
+          ["tun", "VPN", Shield],
+          ["system", "System Proxy", Monitor],
+          ["proxy", "Proxy", Wifi],
+        ] as const
+      ).map(([m, label, Icon]) => (
+        <button
+          key={m}
+          disabled={busy}
+          className={m === s.mode ? "selected" : ""}
+          aria-pressed={m === s.mode}
+          onClick={() => settings("mode", m)}
+        >
+          <Icon size={16} />
+          {t(label)}
+        </button>
+      ))}
     </div>
   );
   const add = (
@@ -873,9 +916,22 @@ function App() {
                     >
                       {current ? (
                         <>
-                          <Flag name={current.name} />
+                          <Flag
+                            name={current.name}
+                            country={
+                              online && exit ? exit.countryCode : undefined
+                            }
+                            globeOnly={online && !exit}
+                          />
                           <span className="truncate" dir="auto">
                             {clean(current.name)}
+                            {online && exit && (
+                              <small dir="auto">
+                                {" "}
+                                · {exitLabel(exit)}
+                                {exit.ip ? " · " + exit.ip : ""}
+                              </small>
+                            )}
                           </span>
                         </>
                       ) : (
@@ -947,6 +1003,11 @@ function App() {
               {s.mode === "tun" && !online && (
                 <small className="hint">
                   {t("VPN requires administrator permission.")}
+                </small>
+              )}
+              {s.mode === "proxy" && (
+                <small className="hint" dir="ltr">
+                  SOCKS5 / HTTP · 127.0.0.1:{s.proxyPort}
                 </small>
               )}
               <header className="sectionTitle">
@@ -1120,6 +1181,13 @@ function App() {
               protect={(newPass) => save(d, newPass)}
               updates={updates}
               note={note}
+              online={online}
+              resetAll={() => {
+                if (online) return note(t("Please disconnect first"));
+                save({ ...d, settings: resetSettings(s) });
+                note(t("Settings reset to default"));
+                record(t("Settings reset to default"));
+              }}
             />
           )}
           {page === 4 && (
@@ -1194,7 +1262,9 @@ function App() {
           node={editNode}
           locals={d.sources.filter((x) => x.local)}
           servers={d.sources.flatMap((x) =>
-            x.nodes.filter((n) => !["aether", "psiphon"].includes(n.raw.type)),
+            x.nodes.filter(
+              (n) => !["aether", "psiphon", "tor"].includes(n.raw.type),
+            ),
           )}
           target={target}
           link={link}

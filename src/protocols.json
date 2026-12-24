@@ -765,11 +765,26 @@
   "server_port": [
    "integer"
   ],
+  "host": [
+   "string"
+  ],
   "username": [
    "string"
   ],
   "password": [
    "string"
+  ],
+  "identity": [
+   "string"
+  ],
+  "auth_methods": [
+   "array"
+  ],
+  "mppe": [
+   "boolean"
+  ],
+  "mtu": [
+   "integer"
   ],
   "tls": [
    "object"
@@ -791,8 +806,44 @@
   "password": [
    "string"
   ],
+  "path": [
+   "string"
+  ],
+  "version": [
+   "integer",
+   "",
+   "1",
+   "2",
+   "3"
+  ],
+  "disable_version_fallback": [
+   "boolean"
+  ],
+  "address": [
+   "array"
+  ],
+  "advertise_routes": [
+   "array"
+  ],
+  "mtu": [
+   "integer"
+  ],
   "tls": [
    "object"
+  ]
+ },
+ "tor": {
+  "tag": [
+   "string"
+  ],
+  "torrc": [
+   "object"
+  ],
+  "extra_args": [
+   "array"
+  ],
+  "detour": [
+   "string"
   ]
  }
 }

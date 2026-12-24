@@ -26,7 +26,11 @@ export type Store = {
   stars: string[];
 };
 export const defaults: Obj = {
-  mode: "system",
+  // Service mode: "tun" is VPN (default), "system" sets the OS
+  // system proxy, "proxy" only serves a local SOCKS5/HTTP mixed
+  // inbound on proxyPort for apps pointed at it by hand.
+  mode: "tun",
+  proxyPort: 10808,
   lang: "en",
   accent: "iris",
   motion: true,
@@ -59,7 +63,12 @@ export const defaults: Obj = {
   warm: false,
   share: false,
   lanPort: 2080,
+  lanProtocol: "mixed",
+  lanBind: "all",
+  lanAuth: true,
+  lanUsername: "veloce",
   password: "",
+  customRules: [],
   refresh: false,
   auto: false,
   updates: false,
@@ -101,6 +110,10 @@ export const supported = [
   // drives the official Psiphon tunnel core (psiphon-labs/
   // psiphon-tunnel-core, GPL-3.0) and serves loopback SOCKS5.
   "psiphon",
+  // Tor runs as a sing-box `tor` outbound driving the bundled
+  // Tor daemon; a Tor profile carries
+  // its chain settings under `tor` like Aether/Psiphon profiles.
+  "tor",
   ...endpoints,
 ];
 export const protocols: Record<string, string> = {
@@ -119,6 +132,7 @@ export const protocols: Record<string, string> = {
   "sstp-client": "SSTP",
   "masque-client": "MASQUE",
   tailscale: "Tailscale",
+  tor: "Tor",
 };
 export const protocol = (type: string) =>
   protocols[type] || type.replace("-client", "").toUpperCase();
@@ -482,7 +496,9 @@ export function unpack(cfg: Obj, sourceId: string): Server[] {
         ? raw.aether_id || name
         : raw.type === "psiphon"
           ? raw.psiphon_id || name
-          : name,
+          : raw.type === "tor"
+            ? raw.tor_id || name
+            : name,
       raw.peers?.[0]?.address,
     ]);
     let hash = 2166136261;
@@ -1238,6 +1254,33 @@ export function wireguardManual(f: WireGuardFields): {
     },
   };
 }
+
+// IP or CIDR check shared by the VPN form validation and the
+// custom routing rules (a bare IP is a /32 or /128 host route).
+export function isCidr(value: string): boolean {
+  const [ip, prefix, ...rest] = value.trim().split("/");
+  if (rest.length || !ip) return false;
+  const v6 = ip.includes(":");
+  const ipOk = v6
+    ? /^[0-9a-f:.]+$/i.test(ip) && !ip.includes(":::")
+    : ip.split(".").length === 4 &&
+      ip
+        .split(".")
+        .every((x) => /^\d+$/.test(x) && Number(x) <= 255);
+  if (!ipOk) return false;
+  if (prefix === undefined) return true;
+  return /^\d+$/.test(prefix) && Number(prefix) <= (v6 ? 128 : 32);
+}
+export const cidrOf = (value: string) => {
+  const v = value.trim();
+  return v.includes("/") ? v : v + (v.includes(":") ? "/128" : "/32");
+};
+export const csvList = (value: string) =>
+  String(value || "")
+    .split(/[,\n]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
 // Required-field check for manually created/edited profiles, so a
 // missing server or key is reported in the form instead of as a
 // core startup failure at connect time. Returns a message key.
@@ -1255,11 +1298,91 @@ export function profileError(raw: Obj): string {
     return "";
   }
   if (
-    ["openconnect", "openvpn-client", "ikev2-client"].includes(raw.type) &&
+    [
+      "openconnect",
+      "openvpn-client",
+      "ikev2-client",
+      "sstp-client",
+      "masque-client",
+    ].includes(raw.type) &&
     !String(raw.server || "").trim() &&
     !(Array.isArray(raw.servers) && raw.servers.length)
   )
     return "Missing server";
+  if (
+    ["sstp-client", "masque-client"].includes(raw.type) &&
+    /\s/.test(String(raw.server || ""))
+  )
+    return "Missing server";
+  if (raw.type === "sstp-client") {
+    const methods = Array.isArray(raw.auth_methods)
+      ? raw.auth_methods
+      : raw.auth_methods
+        ? [raw.auth_methods]
+        : [];
+    if (
+      methods.some(
+        (m: any) =>
+          ![
+            "mschapv2",
+            "mschap",
+            "chap",
+            "pap",
+            "eap-mschapv2",
+            "eap-md5",
+            "eap-tls",
+            "peap",
+          ].includes(String(m).toLowerCase()),
+      )
+    )
+      return "Invalid SSTP authentication method";
+    if (
+      raw.mtu !== undefined &&
+      (!Number.isInteger(raw.mtu) || raw.mtu < 576 || raw.mtu > 9000)
+    )
+      return "Invalid MTU";
+  }
+  if (raw.type === "masque-client") {
+    if (
+      raw.version !== undefined &&
+      ![1, 2, 3].includes(Number(raw.version))
+    )
+      return "Invalid MASQUE HTTP version";
+    if (raw.path && !String(raw.path).trim().startsWith("/"))
+      return "Invalid MASQUE path";
+    for (const key of ["address", "advertise_routes"]) {
+      const list = Array.isArray(raw[key]) ? raw[key] : raw[key] ? [raw[key]] : [];
+      if (list.some((v: any) => !isCidr(String(v))))
+        return "Invalid MASQUE address or route";
+    }
+    if (
+      raw.mtu !== undefined &&
+      (!Number.isInteger(raw.mtu) || raw.mtu < 576 || raw.mtu > 9000)
+    )
+      return "Invalid MTU";
+  }
+  if (raw.type === "tailscale") {
+    if (raw.auth_key && /\s/.test(String(raw.auth_key)))
+      return "Invalid Tailscale auth key";
+    const control = String(raw.control_url || "").trim();
+    if (
+      control &&
+      (!/^https?:\/\//.test(control) || /\s/.test(control))
+    )
+      return "Invalid Tailscale control URL";
+    if (
+      (raw.hostname && /\s/.test(String(raw.hostname))) ||
+      (raw.exit_node && /\s/.test(String(raw.exit_node)))
+    )
+      return "Invalid Tailscale hostname or exit node";
+    const routes = Array.isArray(raw.advertise_routes)
+      ? raw.advertise_routes
+      : raw.advertise_routes
+        ? [raw.advertise_routes]
+        : [];
+    if (routes.some((v: any) => !isCidr(String(v))))
+      return "Invalid Tailscale advertised route";
+  }
   if (
     raw.type === "openvpn-client" &&
     raw.mode !== "static_key" &&
@@ -1363,7 +1486,7 @@ export const psiphonMode = (mode: unknown): string =>
   (psiphonModes.includes(String(mode)) ? String(mode) : "alone");
 export const chainable = (type: unknown): boolean =>
   supported.includes(String(type)) &&
-  !["aether", "psiphon"].includes(String(type));
+  !["aether", "psiphon", "tor"].includes(String(type));
 export function psiphonError(p: PsiphonSettings): string {
   if (!psiphonModes.includes(psiphonMode(p.mode)))
     return "Invalid Psiphon mode";
@@ -1444,4 +1567,311 @@ export function nativePsiphon(raw: string): Obj | null {
   )
     return null;
   return { outbounds: entries };
+}
+
+// ---- Tor (bundled Tor daemon via the sing-box tor outbound) ----
+// The desktop core library execs a tor binary despite the
+// with_embedded_tor tag, so Veloce bundles the official Tor
+// daemon (expert bundle) plus lyrebird for pluggable transports.
+// Modes (traffic
+// order, exit last):
+//   alone        -> Tor
+//   server-after -> Tor -> chosen sing-box server (any protocol)
+//   tor-after    -> chosen sing-box server -> Tor
+//   tor-aether   -> Aether (WARP) -> Tor
+// Aether-after-Tor is not offered: the Aether child process cannot
+// dial its gateway through Tor in this build. Bridge lines may be
+// plain, obfs4, snowflake, meek_lite or webtunnel; the pluggable
+// transports run through the bundled lyrebird binary.
+export interface TorSettings {
+  mode: string;
+  exitCountry: string; // "" = Tor chooses; else ISO country
+  bridges: string; // bridge lines, one per line (optional)
+  serverLink: string;
+  server: Obj | null;
+  aether: AetherSettings;
+}
+export const torModes = ["alone", "server-after", "tor-after", "tor-aether"];
+export const torMode = (mode: unknown): string =>
+  torModes.includes(String(mode)) ? String(mode) : "alone";
+export function torError(t: TorSettings): string {
+  if (!torModes.includes(torMode(t.mode))) return "Invalid Tor mode";
+  const country = t.exitCountry.trim().toUpperCase();
+  if (country && !/^[A-Z]{2}$/.test(country))
+    return "Invalid Tor exit country";
+  if (
+    ["server-after", "tor-after"].includes(torMode(t.mode)) &&
+    !chainable(t.server?.type)
+  )
+    return "Choose the other hop for this Tor chain";
+  if (torMode(t.mode) === "tor-aether") {
+    const problem = aetherError(t.aether);
+    if (problem) return problem;
+  }
+  for (const line of t.bridges.split(/\r?\n/)) {
+    const bridge = line.trim();
+    if (!bridge) continue;
+    // A bridge line is "[transport] address:port [fingerprint]
+    // [options]"; reject control characters and lines with no
+    // address:port so a paste mistake fails here, not in Tor.
+    if (
+      /[\u0000-\u001f]/.test(bridge) ||
+      !/\S+:\d{1,5}(\s|$)/.test(bridge)
+    )
+      return "Invalid Tor bridge line";
+  }
+  return "";
+}
+export function torSettings(raw: Obj): TorSettings {
+  const t = raw?.tor || {};
+  return {
+    mode: torMode(t.mode),
+    exitCountry: String(t.exitCountry || "").toUpperCase(),
+    bridges: String(t.bridges || ""),
+    serverLink: String(t.serverLink || ""),
+    server: t.server && typeof t.server === "object" ? t.server : null,
+    aether: aetherSettings({ aether: t.aether || {} }),
+  };
+}
+export function torRaw(name: string, settings: TorSettings, id = ""): Obj {
+  return {
+    type: "tor",
+    tag:
+      name
+        .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+        .trim()
+        .slice(0, 60) || "Tor",
+    ...(id ? { tor_id: id } : {}),
+    tor: {
+      mode: torMode(settings.mode),
+      exitCountry: settings.exitCountry.trim().toUpperCase(),
+      bridges: settings.bridges,
+      serverLink: settings.serverLink.trim(),
+      server: settings.server,
+      aether: settings.aether,
+    },
+  };
+}
+export function nativeTor(raw: string): Obj | null {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw.trim());
+  } catch {
+    return null;
+  }
+  const entries = Array.isArray(parsed)
+    ? parsed
+    : parsed?.type === "tor"
+      ? [parsed]
+      : Array.isArray(parsed?.outbounds) && !(parsed.endpoints?.length > 0)
+        ? parsed.outbounds
+        : null;
+  if (
+    !entries?.length ||
+    !entries.every(
+      (e: Obj) =>
+        e?.type === "tor" &&
+        e.tor &&
+        typeof e.tor === "object" &&
+        !torError(torSettings(e)),
+    )
+  )
+    return null;
+  return { outbounds: entries };
+}
+
+// ---- Custom routing rules ----
+// User rules are evaluated top to bottom; the first enabled rule
+// that matches decides proxy, direct or block. They are applied
+// before the region routing and split-tunneling rules.
+export interface CustomRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  action: string; // proxy | direct | block
+  domainSuffixes: string;
+  domainKeywords: string;
+  ipCidrs: string;
+  ports: string; // ports or ranges a:b, comma-separated
+  processNames: string;
+  network: string; // "" | tcp | udp
+}
+export const blankRule = (id: string): CustomRule => ({
+  id,
+  name: "",
+  enabled: true,
+  action: "proxy",
+  domainSuffixes: "",
+  domainKeywords: "",
+  ipCidrs: "",
+  ports: "",
+  processNames: "",
+  network: "",
+});
+export function readRules(value: any): CustomRule[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((r) => r && typeof r === "object")
+    .slice(0, 200)
+    .map((r: Obj, i: number) => ({
+      ...blankRule(String(r.id || "rule-" + i)),
+      name: String(r.name || ""),
+      enabled: r.enabled !== false,
+      action: ["proxy", "direct", "block"].includes(r.action)
+        ? r.action
+        : "proxy",
+      domainSuffixes: String(r.domainSuffixes || ""),
+      domainKeywords: String(r.domainKeywords || ""),
+      ipCidrs: String(r.ipCidrs || ""),
+      ports: String(r.ports || ""),
+      processNames: String(r.processNames || ""),
+      network: ["tcp", "udp"].includes(r.network) ? r.network : "",
+    }));
+}
+export function ruleError(rule: CustomRule): string {
+  if (!["proxy", "direct", "block"].includes(rule.action))
+    return "Invalid routing rule action";
+  if (!["", "tcp", "udp"].includes(rule.network))
+    return "Invalid routing rule network";
+  const conditions = [
+    rule.domainSuffixes,
+    rule.domainKeywords,
+    rule.ipCidrs,
+    rule.ports,
+    rule.processNames,
+  ];
+  if (!conditions.some((v) => v.trim()))
+    return "Add at least one condition to the rule";
+  for (const domain of [
+    ...csvList(rule.domainSuffixes),
+    ...csvList(rule.domainKeywords),
+  ])
+    if (/\s/.test(domain) || domain.includes("://"))
+      return "Invalid domain in routing rule";
+  for (const cidr of csvList(rule.ipCidrs))
+    if (!isCidr(cidr)) return "Invalid IP or CIDR in routing rule";
+  for (const port of csvList(rule.ports)) {
+    const parts = port.split(/[:-]/).map((x) => x.trim());
+    const ok =
+      parts.length >= 1 &&
+      parts.length <= 2 &&
+      parts.every((x) => /^\d+$/.test(x) && Number(x) >= 1 && Number(x) <= 65535) &&
+      (parts.length === 1 || Number(parts[0]) <= Number(parts[1]));
+    if (!ok) return "Invalid port in routing rule";
+  }
+  return "";
+}
+// One rule in sing-box route-rule form (the Rust builder mirrors
+// this and re-validates; kept here so the shape is unit-tested).
+export function coreRule(rule: CustomRule): Obj {
+  const out: Obj = {};
+  const suffixes = csvList(rule.domainSuffixes).map((v) =>
+    v.replace(/^\./, "").toLowerCase(),
+  );
+  if (suffixes.length) out.domain_suffix = suffixes;
+  const keywords = csvList(rule.domainKeywords).map((v) => v.toLowerCase());
+  if (keywords.length) out.domain_keyword = keywords;
+  const cidrs = csvList(rule.ipCidrs).map(cidrOf);
+  if (cidrs.length) out.ip_cidr = cidrs;
+  const ports: number[] = [],
+    ranges: string[] = [];
+  for (const port of csvList(rule.ports)) {
+    const parts = port.split(/[:-]/).map((x) => x.trim());
+    if (parts.length === 2) ranges.push(parts[0] + ":" + parts[1]);
+    else ports.push(Number(parts[0]));
+  }
+  if (ports.length) out.port = ports;
+  if (ranges.length) out.port_range = ranges;
+  const processes = csvList(rule.processNames);
+  if (processes.length) out.process_name = processes;
+  if (rule.network) out.network = [rule.network];
+  if (rule.action === "block") out.action = "reject";
+  else out.outbound = rule.action === "direct" ? "v-direct" : "v-selected";
+  return out;
+}
+
+// ---- LAN/Wi-Fi sharing ----
+export function lanError(s: Obj): string {
+  if (!["mixed", "socks", "http"].includes(s.lanProtocol))
+    return "Invalid LAN protocol";
+  if (!["lan", "all"].includes(s.lanBind)) return "Invalid LAN bind address";
+  const port = Number(s.lanPort);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    return "LAN port must be 1024–65535";
+  if (s.lanAuth) {
+    const user = String(s.lanUsername || "").trim();
+    if (!user || /[\s:]/.test(user)) return "Invalid LAN username";
+    const pass = String(s.password || "");
+    if (pass.length < 8 || pass.length > 128)
+      return "LAN password must contain 8–128 characters";
+  }
+  return "";
+}
+// socks5:// or http:// link for the QR code and copy button. The
+// mixed protocol serves both, so its link uses socks5.
+export function lanLink(s: Obj, lanIp: string): string {
+  const scheme = s.lanProtocol === "http" ? "http" : "socks5";
+  const auth =
+    s.lanAuth && String(s.lanUsername || "").trim()
+      ? encodeURIComponent(String(s.lanUsername).trim()) +
+        ":" +
+        encodeURIComponent(String(s.password || "")) +
+        "@"
+      : "";
+  return `${scheme}://${auth}${lanIp}:${Number(s.lanPort)}`;
+}
+
+// ---- Exit location (Home server card) ----
+// Queried through the tunnel/proxy mixed inbound: ipwho.is first,
+// freeipapi.com as fallback. First try 2 seconds after connecting,
+// up to 5 tries total; if none answers, only the globe icon shows.
+export interface ExitLocation {
+  ip: string;
+  country: string;
+  countryCode: string;
+  city: string;
+  region: string;
+}
+export const exitLabel = (x: ExitLocation) =>
+  [x.city, x.country].filter(Boolean).join(", ");
+export function parseIpWho(j: Obj): ExitLocation | null {
+  if (!j || j.success !== true) return null;
+  const code = String(j.country_code || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return null;
+  return {
+    ip: String(j.ip || ""),
+    country: String(j.country || ""),
+    countryCode: code,
+    city: String(j.city || ""),
+    region: String(j.region || ""),
+  };
+}
+export function parseFreeIpApi(j: Obj): ExitLocation | null {
+  if (!j) return null;
+  const code = String(j.countryCode || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return null;
+  return {
+    ip: String(j.ipAddress || ""),
+    country: String(j.countryName || ""),
+    countryCode: code,
+    city: String(j.cityName || ""),
+    region: String(j.regionName || ""),
+  };
+}
+// Retry schedule: attempt delays (ms) from connect. 2s first, then
+// every 2s, 5 tries total.
+export const exitRetryDelays = [2000, 2000, 2000, 2000, 2000];
+
+// Reset every setting to its default. Servers, profiles, favorites
+// and the vault password are not settings and are kept; the
+// interface language is kept so the UI does not switch language
+// under the user.
+export function resetSettings(current: Obj): Obj {
+  return { ...defaults, lang: current.lang || defaults.lang };
+}
+export function proxyPortError(s: Obj): string {
+  const port = Number(s.proxyPort);
+  return Number.isInteger(port) && port >= 1024 && port <= 65535
+    ? ""
+    : "Proxy port must be 1024–65535";
 }

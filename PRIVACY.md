@@ -24,6 +24,7 @@ computer. The app only talks to the servers **you** configure, plus the update c
 - A local event log of user operations. It does not record packets and does not forward raw core
   logs.
 - A system-proxy snapshot, so your previous proxy settings can be restored.
+- App-managed Tor and Tailscale state directories under the data directory.
 - OS-managed WebView caches, outside Veloce's data folder.
 
 ## Network traffic the app itself makes
@@ -34,8 +35,13 @@ computer. The app only talks to the servers **you** configure, plus the update c
 - Optional update check against the `frank-vpl/Veloce-Desktop` GitHub release tag (off by
   default; manual check in Settings). It opens the official release page; it does not
   auto-install.
-- LAN sharing, only if you enable it: a password-protected local proxy on your trusted LAN.
-  Connections to it are not encrypted by Veloce.
+- LAN/Wi-Fi sharing, only if you enable it: a local proxy (mixed/SOCKS5/HTTP, optional
+  username/password) on your trusted LAN. Connections to it are not encrypted by Veloce.
+- Exit location while connected: the app asks ipwho.is (falling back to freeipapi.com)
+  through the tunnel/proxy which country/city your exit IP is in, to show the flag on the
+  Home card. Those services see the exit IP, like any site you visit through the tunnel.
+- Tor, Psiphon and Aether profiles contact their respective networks when you connect
+  with them; Tailscale contacts your coordination server.
 
 ## Caveats
 
