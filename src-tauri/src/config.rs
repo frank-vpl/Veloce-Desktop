@@ -1387,7 +1387,10 @@ mod tests {
             assert_eq!(endpoint["tag"], "v-selected");
             if kind == "tailscale" {
                 // Imported state paths are replaced app-managed.
-                let dir = endpoint["state_directory"].as_str().unwrap();
+                let dir = endpoint["state_directory"]
+                    .as_str()
+                    .unwrap()
+                    .replace('\\', "/");
                 assert!(dir.starts_with("/data/tailscale/"), "{dir}");
             } else {
                 assert_eq!(endpoint["tls"]["enabled"], true);
@@ -1424,6 +1427,7 @@ mod tests {
             assert!(tor["data_directory"]
                 .as_str()
                 .unwrap()
+                .replace('\\', "/")
                 .starts_with("/data/tor/"));
             assert_eq!(tor["torrc"]["ExitNodes"], "{DE}");
             assert_eq!(tor["extra_args"][0], "--UseBridges");
