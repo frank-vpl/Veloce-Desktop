@@ -1,13 +1,15 @@
-//! LAN/Wi-Fi sharing: an app-owned TCP forwarder in front of the
-//! core's mixed (SOCKS5 + HTTP) inbound, so sharing can offer a
-//! protocol choice (mixed/socks/http), a bind address (LAN only or
-//! all interfaces), a custom port and optional username/password
-//! authentication, and can start/stop live while connected. With
-//! auth on, SOCKS5 clients must pass the username/password
-//! handshake and HTTP clients must send Proxy-Authorization; both
-//! are checked here and the connection is then relayed to the core
-//! without credentials. The forwarder only ever dials the loopback
-//! mixed inbound, so TUN mode cannot loop it back into itself.
+/*!
+ * LAN/Wi-Fi sharing: an app-owned TCP forwarder in front of the
+ * core's mixed (SOCKS5 + HTTP) inbound, so sharing can offer a
+ * protocol choice (mixed/socks/http), a bind address (LAN only or
+ * all interfaces), a custom port and optional username/password
+ * authentication, and can start/stop live while connected. With
+ * auth on, SOCKS5 clients must pass the username/password
+ * handshake and HTTP clients must send Proxy-Authorization; both
+ * are checked here and the connection is then relayed to the core
+ * without credentials. The forwarder only ever dials the loopback
+ * mixed inbound, so TUN mode cannot loop it back into itself.
+ */
 use crate::{config, Result};
 use serde_json::{json, Value};
 use std::{

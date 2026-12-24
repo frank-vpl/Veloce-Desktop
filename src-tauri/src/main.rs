@@ -1,11 +1,13 @@
 #![cfg_attr(all(not(debug_assertions), windows), windows_subsystem = "windows")]
-//! Veloce Desktop backend: Tauri commands and application lifecycle.
-//!
-//! The thin command layer the webview talks to. It owns the shared app
-//! state (vault, live session, cancellation flags), validates URLs and
-//! imports, and delegates the real work: config building to config.rs,
-//! the tunnel to worker.rs, bundled Aether/Psiphon to aether.rs, the
-//! system proxy to proxy.rs and LAN sharing to lan.rs.
+/*!
+ * Veloce Desktop backend: Tauri commands and application lifecycle.
+ *
+ * The thin command layer the webview talks to. It owns the shared app
+ * state (vault, live session, cancellation flags), validates URLs and
+ * imports, and delegates the real work: config building to config.rs,
+ * the tunnel to worker.rs, bundled Aether/Psiphon to aether.rs, the
+ * system proxy to proxy.rs and LAN sharing to lan.rs.
+ */
 mod aether;
 mod config;
 mod lan;

@@ -1,9 +1,11 @@
-//! Hiddify core worker: library loading and tunnel lifecycle.
-//!
-//! Loads the bundled sing-box (Hiddify) shared library in a child
-//! process (a fresh worker owns the Go runtime), speaks to it over a
-//! private framed channel, and owns the elevated TUN helper. Session
-//! start/stop, delay probes and traffic stats all go through here.
+/*!
+ * Hiddify core worker: library loading and tunnel lifecycle.
+ *
+ * Loads the bundled sing-box (Hiddify) shared library in a child
+ * process (a fresh worker owns the Go runtime), speaks to it over a
+ * private framed channel, and owns the elevated TUN helper. Session
+ * start/stop, delay probes and traffic stats all go through here.
+ */
 use crate::{
     config::{self, Request},
     err, Result,

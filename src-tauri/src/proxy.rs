@@ -1,9 +1,11 @@
-//! Operating-system proxy control (Windows registry, GNOME, macOS).
-//!
-//! Snapshot before changing any setting. In particular preserve PAC
-//! and per-scheme settings: the previous values are written to a
-//! restore file first, so a crash or a later launch can always put
-//! the system proxy back exactly as it was found.
+/*!
+ * Operating-system proxy control (Windows registry, GNOME, macOS).
+ *
+ * Snapshot before changing any setting. In particular preserve PAC
+ * and per-scheme settings: the previous values are written to a
+ * restore file first, so a crash or a later launch can always put
+ * the system proxy back exactly as it was found.
+ */
 use crate::{err, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;

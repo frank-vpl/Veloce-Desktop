@@ -1,13 +1,15 @@
-//! Bundled Aether core (CluvexStudio/Aether v2.5.0, AGPL-3.0): a
-//! Cloudflare WARP client that registers a free identity, scans for a
-//! reachable gateway and serves SOCKS5 on loopback.
-//!
-//! Aether always runs as a child of the main (unelevated) process —
-//! never inside the elevated TUN helper. In TUN mode sing-box routes
-//! the `aether`/`aether.exe` process itself direct (see config.rs), so
-//! its gateway traffic cannot loop back into the tunnel it feeds. In
-//! system-proxy mode it is started before the proxy is set and with a
-//! cleaned proxy environment, for the same reason.
+/*!
+ * Bundled Aether core (CluvexStudio/Aether v2.5.0, AGPL-3.0): a
+ * Cloudflare WARP client that registers a free identity, scans for a
+ * reachable gateway and serves SOCKS5 on loopback.
+ *
+ * Aether always runs as a child of the main (unelevated) process —
+ * never inside the elevated TUN helper. In TUN mode sing-box routes
+ * the `aether`/`aether.exe` process itself direct (see config.rs), so
+ * its gateway traffic cannot loop back into the tunnel it feeds. In
+ * system-proxy mode it is started before the proxy is set and with a
+ * cleaned proxy environment, for the same reason.
+ */
 use crate::{err, Result};
 use serde_json::Value;
 use std::{

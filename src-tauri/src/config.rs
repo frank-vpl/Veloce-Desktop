@@ -1,10 +1,12 @@
-//! Core configuration building and validation.
-//!
-//! Turns the frontend's selected node plus settings into the sing-box
-//! (Hiddify) configuration the worker runs: routing, DNS, TUN and
-//! system-proxy inbounds, and the chained Aether/Psiphon/Tor outbounds.
-//! Everything arriving from the webview is re-validated here; the
-//! frontend's own checks are only for fast feedback.
+/*!
+ * Core configuration building and validation.
+ *
+ * Turns the frontend's selected node plus settings into the sing-box
+ * (Hiddify) configuration the worker runs: routing, DNS, TUN and
+ * system-proxy inbounds, and the chained Aether/Psiphon/Tor outbounds.
+ * Everything arriving from the webview is re-validated here; the
+ * frontend's own checks are only for fast feedback.
+ */
 use crate::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as V};

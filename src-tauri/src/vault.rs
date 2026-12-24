@@ -1,9 +1,11 @@
-//! Encrypted vault for profiles and secrets at rest.
-//!
-//! The whole store (servers, sources, settings) is one AES-256-GCM
-//! blob, keyed either by a device key kept beside it or, when the
-//! user sets a password, by an Argon2-derived key. Writes are atomic
-//! so a crash mid-save cannot corrupt the only copy.
+/*!
+ * Encrypted vault for profiles and secrets at rest.
+ *
+ * The whole store (servers, sources, settings) is one AES-256-GCM
+ * blob, keyed either by a device key kept beside it or, when the
+ * user sets a password, by an Argon2-derived key. Writes are atomic
+ * so a crash mid-save cannot corrupt the only copy.
+ */
 use crate::{err, Result};
 use aes_gcm::{
     aead::{Aead, KeyInit},
