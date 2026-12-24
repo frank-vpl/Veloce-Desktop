@@ -88,8 +88,8 @@ def windows(stage):
     copy(rel / "veloce.exe", stage / "Veloce.exe")
     # GUI-subsystem Tor launcher: the core execs this instead of
     # tor.exe so no Tor console window appears (see
-    # src-tauri/src/bin/veloce-tor.rs). It must sit beside tor.exe.
-    copy(rel / "veloce-tor.exe", stage / "resources/tor/veloce-tor.exe")
+    # src-tauri/tor-launcher/src/main.rs). It must sit beside tor.exe.
+    copy(src / "tor-launcher/target/release/veloce-tor.exe", stage / "resources/tor/veloce-tor.exe")
     if (rel / "WebView2Loader.dll").exists():
         copy(rel / "WebView2Loader.dll", stage / "WebView2Loader.dll")
     core(stage / "resources", "win")

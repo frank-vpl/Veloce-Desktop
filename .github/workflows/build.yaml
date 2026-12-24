@@ -96,8 +96,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          cargo build --locked --manifest-path src-tauri/Cargo.toml --bin veloce-tor
-          Copy-Item src-tauri/target/debug/veloce-tor.exe src-tauri/resources/tor/veloce-tor.exe
+          cargo build --locked --manifest-path src-tauri/tor-launcher/Cargo.toml
+          Copy-Item src-tauri/tor-launcher/target/debug/veloce-tor.exe src-tauri/resources/tor/veloce-tor.exe
       - name: Rust checks
         working-directory: src-tauri
         run: |
@@ -119,6 +119,9 @@ jobs:
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npm run tauri build -- --target universal-apple-darwin --bundles app
+      - name: Build the Windows Tor launcher (release)
+        if: runner.os == 'Windows'
+        run: cargo build --release --locked --manifest-path src-tauri/tor-launcher/Cargo.toml
       - name: Package native artifacts
         run: python scripts/package.py ${{ matrix.package }}
       - uses: actions/upload-artifact@v4

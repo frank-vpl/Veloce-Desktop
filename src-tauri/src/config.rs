@@ -294,7 +294,7 @@ pub fn tor_executable(root: &Path) -> std::path::PathBuf {
      * (it is the GUI Veloce.exe), so exec'ing the console tor.exe
      * directly made Windows open a visible Tor console window.
      * The launcher starts the real tor.exe beside itself with
-     * CREATE_NO_WINDOW; see src/bin/veloce-tor.rs.
+     * CREATE_NO_WINDOW; see tor-launcher/src/main.rs.
      */
     tor_dir(root).join(if cfg!(windows) {
         "veloce-tor.exe"
