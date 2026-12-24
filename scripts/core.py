@@ -41,12 +41,14 @@ ASSETS = {
 
 
 def obtain(asset, dest):
+    """Download the pinned hiddify-core archive for one platform asset."""
     url = f"https://github.com/hiddify/hiddify-core/releases/download/{VERSION}/hiddify-lib-{asset}.tar.gz"
     with urllib.request.urlopen(url, timeout=180) as src, dest.open("wb") as out:
         shutil.copyfileobj(src, out)
 
 
 def install(root, system):
+    """Download, checksum-verify and install the sing-box (Hiddify) core."""
     asset, digest, names = ASSETS[system]
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as t:
@@ -109,6 +111,7 @@ AETHER_NOTICES = [
 
 
 def obtain_aether(archive, dest):
+    """Download one pinned Aether release archive."""
     url = (
         "https://github.com/CluvexStudio/Aether/releases/download/"
         f"{AETHER_VERSION}/{archive}"
@@ -118,6 +121,7 @@ def obtain_aether(archive, dest):
 
 
 def extract_member(archive_path, member):
+    """Read one member out of a .zip or .tar.gz archive as bytes."""
     if archive_path.suffix == ".zip":
         with zipfile.ZipFile(archive_path) as archive:
             return archive.read(member)
@@ -127,6 +131,7 @@ def extract_member(archive_path, member):
 
 
 def install_aether(root, system):
+    """Verify and install Aether plus the Psiphon core it drives."""
     assets = AETHER_ASSETS[system]
     root.mkdir(parents=True, exist_ok=True)
     notices = root / "aether-licenses"
@@ -246,6 +251,7 @@ TOR_MEMBERS = [
 
 
 def install_tor(root, system):
+    """Verify and install the bundled Tor daemon and lyrebird helper."""
     assets = TOR_ASSETS[system]
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as t:

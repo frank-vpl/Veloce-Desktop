@@ -1,6 +1,11 @@
-// Compiled only by the explicit UI preview build. No endpoint here is routable.
+/*
+ * Compiled only by the explicit UI preview build. No endpoint here is
+ * routable: the fixture below is sample data for screenshots and layout
+ * work, never a real subscription.
+ */
 import { defaults, unpack, type Store } from "./model";
 export const preview = import.meta.env.MODE === "preview";
+/** Sample store used only by the UI preview build. */
 export function fixture(): Store {
   const nodes = unpack(
     {

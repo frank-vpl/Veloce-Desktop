@@ -54,15 +54,18 @@ fn text(a: &Value, key: &str, default: &str) -> String {
     a[key].as_str().unwrap_or(default).trim().to_owned()
 }
 
+/// Whether a stored node is a bundled-Aether profile.
 pub fn is_aether(node: &Value) -> bool {
     node["raw"]["type"] == "aether"
 }
 
 impl Settings {
-    // Parse + strictly validate the profile settings. Nothing reaches
-    // the command line unless it matches the upstream CLI's own value
-    // sets (aether/src/cli.rs at v2.5.0); arguments are passed as an
-    // argv array, never through a shell.
+    /*
+     * Parse + strictly validate the profile settings. Nothing reaches
+     * the command line unless it matches the upstream CLI's own value
+     * sets (aether/src/cli.rs at v2.5.0); arguments are passed as an
+     * argv array, never through a shell.
+     */
     pub fn parse(node: &Value) -> Result<Self> {
         let a = &node["raw"]["aether"];
         if !a.is_object() {
@@ -169,13 +172,15 @@ impl Settings {
         Ok(())
     }
 
-    // Upstream flag mapping (verified against cli.rs at v2.5.0):
-    // --protocol takes masque|wg|gool|mim only; classic gool is the
-    // separate --gool-classic flag. --ech needs a value (auto|base64).
-    // A manual peer is --peer for masque/wg, --gool-peer for modern
-    // gool, and the pair flags --wiw-peers/--mim-peers (outer[,inner])
-    // for the nested modes. Protocol, scan and IP are always passed so
-    // Aether never drops into its interactive prompts.
+    /*
+     * Upstream flag mapping (verified against cli.rs at v2.5.0):
+     * --protocol takes masque|wg|gool|mim only; classic gool is the
+     * separate --gool-classic flag. --ech needs a value (auto|base64).
+     * A manual peer is --peer for masque/wg, --gool-peer for modern
+     * gool, and the pair flags --wiw-peers/--mim-peers (outer[,inner])
+     * for the nested modes. Protocol, scan and IP are always passed so
+     * Aether never drops into its interactive prompts.
+     */
     pub fn args(&self, port: u16, config: &Path) -> Vec<String> {
         let mut args = vec![
             "--bind".into(),
@@ -253,6 +258,7 @@ fn peer(value: &str) -> Result<()> {
     Ok(())
 }
 
+/// Locate the bundled Aether executable beside the app resources.
 pub fn binary(root: &Path) -> Result<PathBuf> {
     let path = root.join(BIN);
     if path.is_file() {
@@ -361,12 +367,14 @@ fn stop_child(child: &mut Child) {
     let _ = child.wait();
 }
 
-// Identity/state lives in the vault data directory (<base>/aether/),
-// never beside the executable or in the resources folder: the WARP
-// identity files Aether writes there must survive updates and stay
-// private. Delay-test probes get an ephemeral copy so a probe can run
-// beside a live Aether session (and beside other probes) without two
-// processes writing the same identity files.
+/*
+ * Identity/state lives in the vault data directory (<base>/aether/),
+ * never beside the executable or in the resources folder: the WARP
+ * identity files Aether writes there must survive updates and stay
+ * private. Delay-test probes get an ephemeral copy so a probe can run
+ * beside a live Aether session (and beside other probes) without two
+ * processes writing the same identity files.
+ */
 fn state_dir(base: &Path, probe: bool) -> Result<(PathBuf, Option<PathBuf>)> {
     let dir = base.join("aether");
     std::fs::create_dir_all(&dir).map_err(err)?;
@@ -402,9 +410,11 @@ fn state_dir(base: &Path, probe: bool) -> Result<(PathBuf, Option<PathBuf>)> {
     Ok((copy.clone(), Some(copy)))
 }
 
-// A clean environment for every Aether run: no inherited system-proxy
-// variables (our own proxy may already be set when probing) and no
-// AETHER_* overrides that could silently change the profile's settings.
+/*
+ * A clean environment for every Aether run: no inherited system-proxy
+ * variables (our own proxy may already be set when probing) and no
+ * AETHER_* overrides that could silently change the profile's settings.
+ */
 fn prepare(cmd: &mut Command) {
     for (key, _) in env::vars_os() {
         let name = key.to_string_lossy().to_uppercase();
@@ -439,6 +449,7 @@ fn prepare(cmd: &mut Command) {
 
 pub const CANCELLED: &str = "Connection cancelled";
 
+/// Start Aether (scan, register if needed) and wait for its SOCKS5 port.
 pub fn start(
     root: &Path,
     base: &Path,
@@ -461,10 +472,12 @@ fn free_port() -> Result<u16> {
         .port())
 }
 
-// Spawn the bundled Aether binary with the given arguments and wait
-// until the SOCKS5 listener on `port` answers a greeting, which for
-// every mode (WARP, Psiphon, chained) only happens once the tunnel
-// is validated end to end.
+/*
+ * Spawn the bundled Aether binary with the given arguments and wait
+ * until the SOCKS5 listener on `port` answers a greeting, which for
+ * every mode (WARP, Psiphon, chained) only happens once the tunnel
+ * is validated end to end.
+ */
 fn spawn_and_wait(
     root: &Path,
     dir: &Path,
@@ -537,25 +550,29 @@ fn spawn_and_wait(
     }
 }
 
-// ---- Psiphon (official psiphon-tunnel-core, driven by Aether) ----
-// The Aether archive bundles the official Psiphon tunnel core
-// (github.com/psiphon-labs/psiphon-tunnel-core, GPL-3.0) under pt/;
-// scripts/core.py installs it beside the Aether binary and Aether
-// runs it as its pluggable transport. Modes mirror the profile form:
-// alone, server-after (any sing-box server dialed through Psiphon),
-// after-server (Psiphon dialed through that server via --upstream),
-// aether-after (WARP
-// dialed through Psiphon, --psiphon-reverse) and after-aether
-// (Psiphon carried inside WARP, --psiphon).
+/*
+ * ---- Psiphon (official psiphon-tunnel-core, driven by Aether) ----
+ * The Aether archive bundles the official Psiphon tunnel core
+ * (github.com/psiphon-labs/psiphon-tunnel-core, GPL-3.0) under pt/;
+ * scripts/core.py installs it beside the Aether binary and Aether
+ * runs it as its pluggable transport. Modes mirror the profile form:
+ * alone, server-after (any sing-box server dialed through Psiphon),
+ * after-server (Psiphon dialed through that server via --upstream),
+ * aether-after (WARP
+ * dialed through Psiphon, --psiphon-reverse) and after-aether
+ * (Psiphon carried inside WARP, --psiphon).
+ */
 #[cfg(windows)]
 pub const PSIPHON_BIN: &str = "psiphon-tunnel-core.exe";
 #[cfg(not(windows))]
 pub const PSIPHON_BIN: &str = "psiphon-tunnel-core";
 
+/// Whether a stored node is a Psiphon profile.
 pub fn is_psiphon(node: &Value) -> bool {
     node["raw"]["type"] == "psiphon"
 }
 
+/// The chain mode of a Psiphon profile, defaulting to standalone.
 pub fn psiphon_mode(node: &Value) -> String {
     // Early builds saved VLESS-specific mode names; normalize them.
     match node["raw"]["psiphon"]["mode"].as_str().unwrap_or("alone") {
@@ -565,9 +582,11 @@ pub fn psiphon_mode(node: &Value) -> String {
     }
 }
 
-// The sing-box server chained with Psiphon (any protocol except
-// Aether/Psiphon themselves), from the profile. Early builds stored
-// it under "vless".
+/*
+ * The sing-box server chained with Psiphon (any protocol except
+ * Aether/Psiphon themselves), from the profile. Early builds stored
+ * it under "vless".
+ */
 pub fn psiphon_server(node: &Value) -> Value {
     let p = &node["raw"]["psiphon"];
     if p["server"].is_object() {
@@ -629,10 +648,12 @@ fn psiphon_binary(root: &Path) -> Result<PathBuf> {
     }
 }
 
-// Start a Psiphon profile. `upstream` is the loopback chain-inbound
-// port sing-box serves the embedded server outbound on (after-server
-// only; sing-box must already be running then). The returned port is
-// the SOCKS5 listener sing-box should dial.
+/*
+ * Start a Psiphon profile. `upstream` is the loopback chain-inbound
+ * port sing-box serves the embedded server outbound on (after-server
+ * only; sing-box must already be running then). The returned port is
+ * the SOCKS5 listener sing-box should dial.
+ */
 pub fn start_psiphon(
     root: &Path,
     base: &Path,
@@ -720,12 +741,14 @@ pub fn start_psiphon(
     spawn_and_wait(root, &dir, probe_dir, args, port, cancel, "Psiphon")
 }
 
-// Endpoint scan, like PattNG's Aether editor: run the core with the
-// profile's own settings and no manual peer, let it scan for and
-// validate a gateway (SOCKS5 only opens once traffic flows), read the
-// endpoint it selected from its log, then stop it. The caller fills
-// the manual-peer field with the result, so later connections skip
-// the scan. Cancellable through the same flag as a connection.
+/*
+ * Endpoint scan, like PattNG's Aether editor: run the core with the
+ * profile's own settings and no manual peer, let it scan for and
+ * validate a gateway (SOCKS5 only opens once traffic flows), read the
+ * endpoint it selected from its log, then stop it. The caller fills
+ * the manual-peer field with the result, so later connections skip
+ * the scan. Cancellable through the same flag as a connection.
+ */
 pub fn scan(root: &Path, base: &Path, node: &Value, cancel: &AtomicBool) -> Result<String> {
     let settings = Settings::parse(node)?;
     let mut scanned = node.clone();
@@ -746,10 +769,12 @@ fn endpoint_token(text: &str) -> Option<String> {
     Some(token.to_owned())
 }
 
-// The endpoint lines the bundled core logs per protocol (upstream
-// modes/{masque,wireguard,gool,mim}.rs at v2.5.0). The last matching
-// line wins: with an exit-location rule the core can name an endpoint,
-// reject its exit and scan again.
+/*
+ * The endpoint lines the bundled core logs per protocol (upstream
+ * modes/{masque,wireguard,gool,mim}.rs at v2.5.0). The last matching
+ * line wins: with an exit-location rule the core can name an endpoint,
+ * reject its exit and scan again.
+ */
 fn scanned_endpoint(protocol: &str, lines: &[String]) -> Option<String> {
     let mut found = None;
     for line in lines {
@@ -823,12 +848,14 @@ fn key_files(kind: &str) -> Option<&'static [&'static str]> {
     })
 }
 
-// Generate/renew WARP keys, like PattNG's WARP keys page: the core's
-// --register run registers fresh identities and exits without a scan
-// or tunnel. It never replaces an existing identity file, so the run
-// happens in a scratch directory and the new files are moved over the
-// old ones only once registration has fully succeeded — a failed or
-// cancelled run leaves the keys in use untouched.
+/*
+ * Generate/renew WARP keys, like PattNG's WARP keys page: the core's
+ * --register run registers fresh identities and exits without a scan
+ * or tunnel. It never replaces an existing identity file, so the run
+ * happens in a scratch directory and the new files are moved over the
+ * old ones only once registration has fully succeeded — a failed or
+ * cancelled run leaves the keys in use untouched.
+ */
 pub fn register_keys(
     root: &Path,
     base: &Path,
@@ -945,10 +972,12 @@ fn socks_ready(port: u16) -> bool {
     stream.read_exact(&mut reply).is_ok() && reply == [5, 0]
 }
 
-// Unix orphan guard: a tiny watchdog (this same executable) that kills
-// Aether's process group if the main app dies without dropping the
-// session (crash, SIGKILL). It exits as soon as Aether is gone, which
-// covers every normal disconnect/switch/exit path.
+/*
+ * Unix orphan guard: a tiny watchdog (this same executable) that kills
+ * Aether's process group if the main app dies without dropping the
+ * session (crash, SIGKILL). It exits as soon as Aether is gone, which
+ * covers every normal disconnect/switch/exit path.
+ */
 #[cfg(unix)]
 fn watch(pid: u32) {
     if let Ok(exe) = env::current_exe() {
@@ -965,6 +994,7 @@ fn watch(pid: u32) {
     }
 }
 
+/// Unix watchdog entry: kill the core when the parent app disappears.
 #[cfg(unix)]
 pub fn watchdog(args: &[String]) -> bool {
     if args.first().map(String::as_str) != Some("--aether-watch") || args.len() != 3 {
@@ -992,9 +1022,11 @@ pub fn watchdog(args: &[String]) -> bool {
     }
 }
 
-// Windows orphan guard: a job object with KILL_ON_JOB_CLOSE. The
-// handle lives in the session; if the app exits or crashes, Windows
-// closes it and terminates Aether with it.
+/*
+ * Windows orphan guard: a job object with KILL_ON_JOB_CLOSE. The
+ * handle lives in the session; if the app exits or crashes, Windows
+ * closes it and terminates Aether with it.
+ */
 #[cfg(windows)]
 struct Job(isize);
 

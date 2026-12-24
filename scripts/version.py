@@ -1,4 +1,9 @@
-"""Stamp the release version into project metadata."""
+"""Stamp the release version into project metadata.
+
+Validates the semantic version argument, exports it to GITHUB_OUTPUT
+when running in CI, and rewrites it into package.json, the lockfile,
+tauri.conf.json, Cargo.toml and Cargo.lock so every surface agrees.
+"""
 
 import json
 import os

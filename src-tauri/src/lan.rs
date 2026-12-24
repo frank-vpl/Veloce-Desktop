@@ -31,6 +31,7 @@ pub struct Policy {
     pub password: String,
 }
 impl Policy {
+    /// Validate the LAN sharing settings sent by the frontend.
     pub fn parse(settings: &Value) -> Result<Self> {
         let protocol = settings["lanProtocol"]
             .as_str()
@@ -84,6 +85,7 @@ pub struct LanShare {
 }
 static SLOT: Mutex<Option<LanShare>> = Mutex::new(None);
 
+/// Current LAN sharing state for the settings screen.
 pub fn status() -> Value {
     match SLOT.lock() {
         Ok(slot) => match slot.as_ref() {
@@ -100,6 +102,7 @@ pub fn status() -> Value {
         Err(_) => json!({"active": false, "lan": config::lan()}),
     }
 }
+/// Stop LAN sharing if it is running; safe to call when it is not.
 pub fn stop() {
     if let Ok(mut slot) = SLOT.lock() {
         if let Some(share) = slot.take() {

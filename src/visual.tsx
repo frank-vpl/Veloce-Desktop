@@ -1,8 +1,14 @@
-// Visual components: earth backdrop, flags and traffic indicators.
+/*
+ * Visual components: earth backdrop, flags and traffic indicators.
+ *
+ * Presentational only: the dotted-earth backdrop, country flags, the
+ * traffic graph and the up/down metrics. No state or backend calls.
+ */
 import { memo, useState } from "react";
 import { ArrowDown, ArrowUp, Globe2, Timer } from "lucide-react";
 import dots from "./earth.json";
 import { flag, bytes } from "./model";
+/** Dotted-earth backdrop behind the home screen. */
 export const Earth = memo(function Earth({
   motion = true,
 }: {
@@ -115,15 +121,18 @@ export const Earth = memo(function Earth({
     </svg>
   );
 });
+/** Country flag for a server name, or the exit country when known. */
 export function Flag({
   name,
   country: exitCountry,
   globeOnly = false,
 }: {
   name: string;
-  // Exit-location country code (Home card while connected): wins
-  // over the flag guessed from the server name. globeOnly shows
-  // just the globe until the exit location is known.
+  /*
+   * Exit-location country code (Home card while connected): wins
+   * over the flag guessed from the server name. globeOnly shows
+   * just the globe until the exit location is known.
+   */
   country?: string;
   globeOnly?: boolean;
 }) {
@@ -148,6 +157,7 @@ export function Flag({
   );
 }
 export const clean = (name: string) => name.replace(/[🇦-🇿]{2}/gu, "").trim();
+/** Sparkline of recent traffic samples. */
 export function Graph({
   points,
   color,
@@ -205,6 +215,7 @@ export function Graph({
     </svg>
   );
 }
+/** One labelled up/down traffic figure with its unit. */
 export function Metric({
   name,
   i,

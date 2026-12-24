@@ -1,4 +1,11 @@
 #![cfg_attr(all(not(debug_assertions), windows), windows_subsystem = "windows")]
+//! Veloce Desktop backend: Tauri commands and application lifecycle.
+//!
+//! The thin command layer the webview talks to. It owns the shared app
+//! state (vault, live session, cancellation flags), validates URLs and
+//! imports, and delegates the real work: config building to config.rs,
+//! the tunnel to worker.rs, bundled Aether/Psiphon to aether.rs, the
+//! system proxy to proxy.rs and LAN sharing to lan.rs.
 mod aether;
 mod config;
 mod lan;
@@ -29,10 +36,12 @@ struct App {
     vault: Vault,
     session: Mutex<Option<Session>>,
     portable: bool,
-    // Set by disconnect while a connect is still in flight (Aether's
-    // gateway scan can take minutes): the connect loop sees it, kills
-    // the core and unwinds, so the power button can cancel connecting
-    // instead of staying disabled until the scan ends.
+    /*
+     * Set by disconnect while a connect is still in flight (Aether's
+     * gateway scan can take minutes): the connect loop sees it, kills
+     * the core and unwinds, so the power button can cancel connecting
+     * instead of staying disabled until the scan ends.
+     */
     cancel: Arc<AtomicBool>,
     // Same idea for the Aether editor's endpoint scan / key generation.
     op_cancel: Arc<AtomicBool>,
@@ -41,6 +50,7 @@ type Shared = Arc<App>;
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(err)?
 }
+/// Load (and if needed unlock) the vault for the frontend.
 #[tauri::command]
 async fn load(state: State<'_, Shared>, pass: Option<String>) -> Result<Value> {
     let app = state.inner().clone();
@@ -63,6 +73,7 @@ async fn load(state: State<'_, Shared>, pass: Option<String>) -> Result<Value> {
     })
     .await
 }
+/// Persist the store, optionally setting or clearing its password.
 #[tauri::command]
 async fn save(state: State<'_, Shared>, data: Value, new_pass: Option<String>) -> Result<()> {
     let app = state.inner().clone();
@@ -111,6 +122,7 @@ fn fetch(text: &str, allow: bool) -> Result<String> {
     }
     String::from_utf8(buf).map_err(|_| "Not a UTF-8 document".into())
 }
+/// Parse imported text or a subscription URL into server nodes.
 #[tauri::command]
 async fn import_profiles(text: String, url: bool, allow_http: bool) -> Result<Value> {
     blocking(move || worker::parse(if url { fetch(&text, allow_http)? } else { text })).await
@@ -220,10 +232,12 @@ async fn tor_bridges(transport: String, ipv6: bool) -> Result<Vec<String>> {
         if !["vanilla", "obfs4", "webtunnel"].contains(&transport.as_str()) {
             return Err("Invalid bridge type".into());
         }
-        // Same request the BridgeDB options form makes. BridgeDB
-        // sometimes answers with a captcha instead of bridges;
-        // Veloce never bypasses it and tells the user to solve it
-        // on the BridgeDB page and paste the lines instead.
+        /*
+         * Same request the BridgeDB options form makes. BridgeDB
+         * sometimes answers with a captcha instead of bridges;
+         * Veloce never bypasses it and tells the user to solve it
+         * on the BridgeDB page and paste the lines instead.
+         */
         let url = format!(
             "https://bridges.torproject.org/bridges?transport={}{}",
             transport,
@@ -270,6 +284,7 @@ fn tray_labels(items: State<'_, TrayItems>, open: String, toggle: String, exit: 
     let _ = items.toggle.set_text(toggle);
     let _ = items.quit.set_text(exit);
 }
+/// Disconnect, cancelling a connection attempt still in flight.
 #[tauri::command]
 async fn disconnect(state: State<'_, Shared>) -> Result<()> {
     let app = state.inner().clone();
@@ -278,6 +293,7 @@ async fn disconnect(state: State<'_, Shared>) -> Result<()> {
     app.cancel.store(true, Ordering::SeqCst);
     blocking(move || stop(&app)).await
 }
+/// Connect to the selected node, replacing any live session.
 #[tauri::command]
 async fn connect(state: State<'_, Shared>, request: Request) -> Result<()> {
     let app = state.inner().clone();
@@ -291,9 +307,11 @@ async fn connect(state: State<'_, Shared>, request: Request) -> Result<()> {
             Proxy::start(&app.vault.base, session.port)?;
         }
         if request.settings["share"] == true {
-            // LAN sharing starts with the connection; a bind
-            // failure fails the connect clearly instead of silently
-            // claiming sharing is on.
+            /*
+             * LAN sharing starts with the connection; a bind
+             * failure fails the connect clearly instead of silently
+             * claiming sharing is on.
+             */
             if let Err(e) = lan::Policy::parse(&request.settings)
                 .and_then(|policy| lan::start(policy, session.port))
             {
@@ -306,9 +324,11 @@ async fn connect(state: State<'_, Shared>, request: Request) -> Result<()> {
     })
     .await
 }
-// Endpoint scan and WARP key generation run the bundled Aether core
-// beside the app; they must not disturb a live Aether session (same
-// identity files) or a connect still in flight (session lock held).
+/*
+ * Endpoint scan and WARP key generation run the bundled Aether core
+ * beside the app; they must not disturb a live Aether session (same
+ * identity files) or a connect still in flight (session lock held).
+ */
 fn guard_aether_op(app: &App) -> Result<()> {
     match app.session.try_lock() {
         Ok(lock) if lock.as_ref().is_some_and(|s| s.is_aether()) => {
@@ -378,11 +398,13 @@ fn lan_stop() -> Value {
 fn lan_status() -> Value {
     lan::status()
 }
-// Exit location of the live connection, queried through the core's
-// mixed inbound (the app's own traffic stays outside the TUN):
-// ipwho.is first, freeipapi.com as fallback. The frontend retries
-// (first try 2s after connect, up to 5 tries) and shows only the
-// globe icon when nothing answers.
+/*
+ * Exit location of the live connection, queried through the core's
+ * mixed inbound (the app's own traffic stays outside the TUN):
+ * ipwho.is first, freeipapi.com as fallback. The frontend retries
+ * (first try 2s after connect, up to 5 tries) and shows only the
+ * globe icon when nothing answers.
+ */
 fn parse_ipwho(j: &Value) -> Option<Value> {
     if j["success"] != true {
         return None;
@@ -413,14 +435,16 @@ fn parse_freeipapi(j: &Value) -> Option<Value> {
     }))
 }
 fn fetch_exit(port: u16) -> Option<Value> {
-    // SOCKS5 with remote DNS (socks5h), like the Android app: the
-    // domain is resolved by the core/Tor exit, never locally, and no
-    // HTTP CONNECT is involved. The timeout must cover a cold Tor
-    // stream plus the TLS handshake, which routinely takes longer
-    // than a few seconds from filtered networks; the old 8-second
-    // total cap made every try fail over Tor even though the same
-    // sites opened fine in the browser. A browser-like user agent
-    // is sent because the lookup services reject bare clients.
+    /*
+     * SOCKS5 with remote DNS (socks5h), like the Android app: the
+     * domain is resolved by the core/Tor exit, never locally, and no
+     * HTTP CONNECT is involved. The timeout must cover a cold Tor
+     * stream plus the TLS handshake, which routinely takes longer
+     * than a few seconds from filtered networks; the old 8-second
+     * total cap made every try fail over Tor even though the same
+     * sites opened fine in the browser. A browser-like user agent
+     * is sent because the lookup services reject bare clients.
+     */
     let client = reqwest::blocking::Client::builder()
         .no_proxy()
         .proxy(reqwest::Proxy::all(format!("socks5h://127.0.0.1:{port}")).ok()?)
@@ -450,6 +474,7 @@ fn fetch_exit(port: u16) -> Option<Value> {
     }
     None
 }
+/// Look up the tunnel's exit country through the local proxy.
 #[tauri::command]
 async fn exit_location(state: State<'_, Shared>) -> Result<Value> {
     let app = state.inner().clone();
@@ -500,15 +525,17 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
         .or_else(|| raw["peers"][0]["port"].as_u64())
         .unwrap_or(0);
     let ms = |t: Instant| t.elapsed().as_millis().max(1) as u64;
-    // WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
-    // Tailscale are endpoints in the sing-box (Hiddify) core, not
-    // urltest outbounds, and their delay test does not work in any
-    // mode (URL, TCP or ICMP), so no delay test is offered for
-    // them at all. Tor has no delay test either, in any mode or
-    // chain. The frontend hides the Test button and Test all
-    // skips their rows, and this guard keeps the probe honest for
-    // any other caller, including a Psiphon profile chained with
-    // one of them.
+    /*
+     * WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
+     * Tailscale are endpoints in the sing-box (Hiddify) core, not
+     * urltest outbounds, and their delay test does not work in any
+     * mode (URL, TCP or ICMP), so no delay test is offered for
+     * them at all. Tor has no delay test either, in any mode or
+     * chain. The frontend hides the Test button and Test all
+     * skips their rows, and this guard keeps the probe honest for
+     * any other caller, including a Psiphon profile chained with
+     * one of them.
+     */
     let no_delay = |kind: &Value| {
         matches!(
             kind.as_str(),
@@ -531,9 +558,11 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
     {
         return Err("Delay test is not supported for this VPN protocol".into());
     }
-    // Aether and Psiphon have no fixed server to ping: their
-    // delay test is always a real URL request through the tunnel,
-    // whatever test type is selected in Settings.
+    /*
+     * Aether and Psiphon have no fixed server to ping: their
+     * delay test is always a real URL request through the tunnel,
+     * whatever test type is selected in Settings.
+     */
     let test_kind = if aether::is_aether(&req.node) || aether::is_psiphon(&req.node) {
         "url"
     } else {
@@ -642,6 +671,7 @@ fn show(app: &tauri::AppHandle) {
         let _ = w.set_focus();
     }
 }
+/// Application entry: worker dispatch first, then the Tauri app.
 fn main() {
     worker::dispatch();
     let app = tauri::Builder::default()
@@ -710,9 +740,11 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the window only hides it to the system tray; the app
-            // and any active connection keep running in the background.
-            // Real exit happens from the tray menu or the sidebar Exit.
+            /*
+             * Closing the window only hides it to the system tray; the app
+             * and any active connection keep running in the background.
+             * Real exit happens from the tray menu or the sidebar Exit.
+             */
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();

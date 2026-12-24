@@ -1,4 +1,10 @@
 //! Core configuration building and validation.
+//!
+//! Turns the frontend's selected node plus settings into the sing-box
+//! (Hiddify) configuration the worker runs: routing, DNS, TUN and
+//! system-proxy inbounds, and the chained Aether/Psiphon/Tor outbounds.
+//! Everything arriving from the webview is re-validated here; the
+//! frontend's own checks are only for fast feedback.
 use crate::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as V};
@@ -11,24 +17,31 @@ use std::{
 pub struct Request {
     pub node: V,
     pub settings: V,
-    // Set by the main process after it spawns the bundled Aether core:
-    // the loopback SOCKS5 port sing-box should dial. Never sent by the
-    // frontend; the elevated TUN helper only receives the finished
-    // port, Aether itself always runs unelevated.
+    /*
+     * Set by the main process after it spawns the bundled Aether core:
+     * the loopback SOCKS5 port sing-box should dial. Never sent by the
+     * frontend; the elevated TUN helper only receives the finished
+     * port, Aether itself always runs unelevated.
+     */
     #[serde(default)]
     pub aether_port: Option<u16>,
-    // Psiphon "after-server" chain: loopback port of the extra mixed
-    // inbound sing-box serves the embedded server outbound on, which
-    // Psiphon then dials through (--upstream). Set by the main
-    // process only, like aether_port.
+    /*
+     * Psiphon "after-server" chain: loopback port of the extra mixed
+     * inbound sing-box serves the embedded server outbound on, which
+     * Psiphon then dials through (--upstream). Set by the main
+     * process only, like aether_port.
+     */
     #[serde(default)]
     pub chain_port: Option<u16>,
-    // App data directory, set by the main process only: Tor and
-    // Tailscale state lives under it (the resources directory the
-    // core runs from may be read-only). Never sent by the frontend.
+    /*
+     * App data directory, set by the main process only: Tor and
+     * Tailscale state lives under it (the resources directory the
+     * core runs from may be read-only). Never sent by the frontend.
+     */
     #[serde(default)]
     pub data_dir: Option<String>,
 }
+/// This machine's private LAN address, if it has one.
 pub fn lan() -> Option<String> {
     let sock = UdpSocket::bind("0.0.0.0:0").ok()?;
     sock.connect("192.0.2.1:53").ok()?;
@@ -37,6 +50,7 @@ pub fn lan() -> Option<String> {
         _ => None,
     }
 }
+/// Reject config keys that could point the core at local files.
 pub fn check(v: &V) -> Result<()> {
     match v {
         V::Object(obj) => {
@@ -127,6 +141,7 @@ pub fn endpoint_kind(kind: &str) -> bool {
             | "masque-client"
     )
 }
+/// Parse and validate one DNS server setting into a sing-box server.
 pub fn dns(raw: &str) -> Result<V> {
     let raw = raw.trim();
     if let Ok(ip) = raw.parse::<IpAddr>() {
@@ -163,11 +178,13 @@ pub fn number(s: &V, key: &str, min: u64, max: u64) -> Result<u64> {
         .filter(|v| (min..=max).contains(v))
         .ok_or_else(|| format!("{key} must be {min}–{max}"))
 }
-// The app-only auth_user_pass marker an imported `auth-user-pass`
-// .ovpn carries (so the UI can ask for the username/password at
-// connect time) must never reach the core, which knows no such
-// field. Strip it here, and fail clearly instead of a core
-// authentication error when the credentials are still missing.
+/*
+ * The app-only auth_user_pass marker an imported `auth-user-pass`
+ * .ovpn carries (so the UI can ask for the username/password at
+ * connect time) must never reach the core, which knows no such
+ * field. Strip it here, and fail clearly instead of a core
+ * authentication error when the credentials are still missing.
+ */
 fn openvpn_credentials(server: &mut V) -> Result<()> {
     let required = server
         .as_object_mut()
@@ -194,9 +211,11 @@ pub fn tor_mode(node: &V) -> String {
     }
 }
 fn state_name(raw: &V, fallback: &str) -> String {
-    // Deterministic per-profile state directory name: sanitized tag
-    // plus a short hash of the profile, so two profiles that share
-    // a name never share Tor/Tailscale state.
+    /*
+     * Deterministic per-profile state directory name: sanitized tag
+     * plus a short hash of the profile, so two profiles that share
+     * a name never share Tor/Tailscale state.
+     */
     let tag = raw["tag"].as_str().unwrap_or(fallback);
     let clean: String = tag
         .chars()
@@ -231,11 +250,13 @@ fn state_dir(req: &Request, kind: &str, raw: &V) -> String {
         _ => format!("{kind}/{name}"),
     }
 }
-// Validate a Tor profile and build its sing-box tor outbound.
-// Bridges go through extra_args so several lines keep their order;
-// the exit country is a torrc option. Aether-after-Tor is not
-// offered (the Aether child cannot dial through Tor), and
-// obfs4/snowflake pluggable transports are not bundled.
+/*
+ * Validate a Tor profile and build its sing-box tor outbound.
+ * Bridges go through extra_args so several lines keep their order;
+ * the exit country is a torrc option. Aether-after-Tor is not
+ * offered (the Aether child cannot dial through Tor), and
+ * obfs4/snowflake pluggable transports are not bundled.
+ */
 pub fn tor_dir(root: &Path) -> std::path::PathBuf {
     // macOS ships both arches side by side; elsewhere one tree.
     #[cfg(target_os = "macos")]
@@ -293,10 +314,12 @@ fn tor_outbound(
             return Err("Invalid Tor bridge line".into());
         }
     }
-    // The desktop core library execs a tor binary despite the
-    // with_embedded_tor tag, so Veloce bundles the official Tor
-    // daemon (expert bundle) and points the outbound at it. A
-    // missing bundle fails clearly instead of a core exec error.
+    /*
+     * The desktop core library execs a tor binary despite the
+     * with_embedded_tor tag, so Veloce bundles the official Tor
+     * daemon (expert bundle) and points the outbound at it. A
+     * missing bundle fails clearly instead of a core exec error.
+     */
     let executable = tor_executable(root);
     if root.is_dir() && !executable.is_file() {
         return Err(
@@ -636,6 +659,7 @@ fn validate_endpoint(selected: &mut V, kind: &str) -> Result<()> {
     }
     Ok(())
 }
+/// Build the full sing-box configuration for one connection or probe.
 pub fn build(
     req: &Request,
     root: &Path,
@@ -678,10 +702,12 @@ pub fn build(
             "version": "5",
         });
         match settings.mode.as_str() {
-            // Server after Psiphon: any sing-box server (outbound or
-            // endpoint) dialed through the Psiphon SOCKS listener
-            // (detour). Psiphon carries TCP, so UDP-based servers
-            // may not work in this direction.
+            /*
+             * Server after Psiphon: any sing-box server (outbound or
+             * endpoint) dialed through the Psiphon SOCKS listener
+             * (detour). Psiphon carries TCP, so UDP-based servers
+             * may not work in this direction.
+             */
             "server-after" => {
                 let mut server = crate::aether::psiphon_server(n);
                 let server_kind = server["type"].as_str().unwrap_or("").to_owned();
@@ -699,9 +725,11 @@ pub fn build(
                 // Stashed for the outbound list below.
                 selected["__psiphon_socks"] = psiphon_socks;
             }
-            // Psiphon after server and the Aether/Psiphon modes serve
-            // the finished chain on the SOCKS listener itself; the
-            // embedded server is added as a chain outbound below.
+            /*
+             * Psiphon after server and the Aether/Psiphon modes serve
+             * the finished chain on the SOCKS listener itself; the
+             * embedded server is added as a chain outbound below.
+             */
             _ => {
                 selected = psiphon_socks;
                 selected["tag"] = json!("v-selected");
@@ -814,37 +842,45 @@ pub fn build(
     }
     selected["tag"] = json!("v-selected");
     if selected_kind == "tailscale" {
-        // App-managed state: an imported state_directory is never
-        // honored, so a profile cannot point the core at arbitrary
-        // paths.
+        /*
+         * App-managed state: an imported state_directory is never
+         * honored, so a profile cannot point the core at arbitrary
+         * paths.
+         */
         selected["state_directory"] = json!(state_dir(req, "tailscale", &n["raw"]));
     }
     if kind == "tor" && !is_tor_profile(n) {
-        // A plain imported tor outbound: same bundled executable
-        // and app-managed data dir; an imported executable_path is
-        // never honored.
+        /*
+         * A plain imported tor outbound: same bundled executable
+         * and app-managed data dir; an imported executable_path is
+         * never honored.
+         */
         selected["executable_path"] = json!(tor_executable(root).to_string_lossy());
         selected["data_directory"] = json!(state_dir(req, "tor", &n["raw"]));
         if let Some(obj) = selected.as_object_mut() {
             obj.remove("tor_id");
         }
     }
-    // WireGuard .conf and OpenVPN .ovpn import store their DNS list
-    // on the endpoint (sing-box endpoints have no DNS field). Consume
-    // it here as the remote resolver and strip it before the core
-    // sees it.
+    /*
+     * WireGuard .conf and OpenVPN .ovpn import store their DNS list
+     * on the endpoint (sing-box endpoints have no DNS field). Consume
+     * it here as the remote resolver and strip it before the core
+     * sees it.
+     */
     let wg_dns = if matches!(selected_kind.as_str(), "wireguard" | "openvpn-client") {
         selected.as_object_mut().and_then(|o| o.remove("dns"))
     } else {
         None
     };
-    // OpenConnect/OpenVPN/IKEv2 run inside the core as endpoints, so
-    // there is no subprocess to loop through the TUN and no process
-    // rule to add; the core dials their servers on the physical
-    // interface like a WireGuard endpoint. Validate the fields the
-    // core requires so a bad profile fails with a clear message
-    // instead of a core startup error. Credentials and certificates
-    // are only ever passed through this config, never logged.
+    /*
+     * OpenConnect/OpenVPN/IKEv2 run inside the core as endpoints, so
+     * there is no subprocess to loop through the TUN and no process
+     * rule to add; the core dials their servers on the physical
+     * interface like a WireGuard endpoint. Validate the fields the
+     * core requires so a bad profile fails with a clear message
+     * instead of a core startup error. Credentials and certificates
+     * are only ever passed through this config, never logged.
+     */
     validate_endpoint(&mut selected, &selected_kind)?;
     if selected_kind == "openvpn-client" && selected["mode"] != "static_key" {
         // The core rejects `cipher` in TLS mode; it is the negotiated
@@ -951,10 +987,12 @@ pub fn build(
         let addr = vec!["172.28.239.1/30", "fdfe:dcba:9876::1/126"];
         ins.push(json!({"type":"tun","tag":"v-tun","address":addr,"mtu":number(s,"mtu",1280,9000)?,"auto_route":true,"strict_route":true,"stack":s["stack"]}));
     }
-    // LAN/Wi-Fi sharing is an app-owned forwarder in the main
-    // process (see lan.rs) in front of the mixed inbound, so it can
-    // start/stop live and offer protocol/bind/auth choices; the
-    // core config never binds a LAN address itself.
+    /*
+     * LAN/Wi-Fi sharing is an app-owned forwarder in the main
+     * process (see lan.rs) in front of the mixed inbound, so it can
+     * start/stop live and offer protocol/bind/auth choices; the
+     * core config never binds a LAN address itself.
+     */
     let bootstrap = s["bootstrap"]
         .as_str()
         .unwrap_or("")
@@ -975,10 +1013,12 @@ pub fn build(
                     .ok_or("Invalid tunnel DNS")?,
             );
         }
-        // The first Interface DNS becomes the remote resolver; it is
-        // reached through the tunnel (detour below) unless the user
-        // explicitly chose Direct DNS. Endpoint hostnames still resolve
-        // via the bootstrap resolver, so tunnel-only DNS cannot deadlock.
+        /*
+         * The first Interface DNS becomes the remote resolver; it is
+         * reached through the tunnel (detour below) unless the user
+         * explicitly chose Direct DNS. Endpoint hostnames still resolve
+         * via the bootstrap resolver, so tunnel-only DNS cannot deadlock.
+         */
         remote = json!({"type":"udp","server":parsed[0].to_string()});
     }
     remote["tag"] = json!("v-dns");
@@ -1028,20 +1068,24 @@ pub fn build(
         json!({"protocol":"dns","action":"hijack-dns"}),
     ];
     if psiphon_mode == "after-server" {
-        // Psiphon's own dials arrive on the chain inbound and must
-        // leave through the embedded server outbound, never back
-        // through Psiphon itself.
+        /*
+         * Psiphon's own dials arrive on the chain inbound and must
+         * leave through the embedded server outbound, never back
+         * through Psiphon itself.
+         */
         rules.insert(0, json!({"inbound":["v-chain-in"],"outbound":"v-chain"}));
     }
     let child_process =
         kind == "aether" || kind == "psiphon" || (is_tor_profile(n) && tor_mode(n) == "tor-aether");
     let tor_process = kind == "tor" || is_tor_profile(n);
     if tun && (child_process || tor_process) {
-        // Critical loop guard, before sniff/hijack-dns and every other
-        // rule: Aether/Psiphon/Tor child-process traffic must leave
-        // directly, or the TUN would capture it and feed it back into
-        // the tunnel it feeds. (Tor chained after a server/Aether
-        // dials that hop over loopback, which direct still reaches.)
+        /*
+         * Critical loop guard, before sniff/hijack-dns and every other
+         * rule: Aether/Psiphon/Tor child-process traffic must leave
+         * directly, or the TUN would capture it and feed it back into
+         * the tunnel it feeds. (Tor chained after a server/Aether
+         * dials that hop over loopback, which direct still reaches.)
+         */
         let mut names = vec![];
         if child_process {
             names.extend([

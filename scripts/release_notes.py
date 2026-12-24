@@ -47,6 +47,7 @@ Full changelog: https://github.com/{repo}/blob/main/CHANGELOG.md
 
 
 def highlights(version):
+    """Extract this version's Highlights section from CHANGELOG.md."""
     candidates = [Path("CHANGELOG.md"), Path(__file__).resolve().parent.parent / "CHANGELOG.md"]
     text = next(c for c in candidates if c.exists()).read_text(encoding="utf-8")
     match = re.search(
@@ -62,6 +63,7 @@ def highlights(version):
 
 
 def row(repo, version, label, color, logo, asset):
+    """Render one Downloads-table row with its badge and counter."""
     url = f"https://github.com/{repo}/releases/download/v{version}/{asset}"
     badge = f"https://img.shields.io/badge/{label}-{color}?logo={logo}"
     count = (
@@ -75,6 +77,7 @@ def row(repo, version, label, color, logo, asset):
 
 
 def main():
+    """Print the release notes Markdown for the given version and repo."""
     version, repo = sys.argv[1].lstrip("v"), sys.argv[2]
     # No source ZIP row: GitHub already provides source archives for
     # every release tag.

@@ -1,4 +1,10 @@
-"""Exercise the actual shared library over a private loopback HTTP test."""
+"""Exercise the actual shared library over a private loopback HTTP test.
+
+Runs the built executable's --parse path on a sample share link, checks
+the bundled Aether core reports its pinned version, and (unless
+--parse-only) starts the core with a mixed inbound and verifies a real
+HTTP request through the proxy against a loopback target.
+"""
 
 import http.client
 import http.server
@@ -15,18 +21,22 @@ exe = str(Path(sys.argv[1]).resolve())
 
 
 def free():
+    """Return a currently free loopback TCP port."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
 
 
 class Target(http.server.BaseHTTPRequestHandler):
+    """Loopback HTTP target that answers every GET with 204."""
     def do_GET(self):
+        """Answer 204 so the proxied request is easy to recognize."""
         self.send_response(204)
         self.end_headers()
 
 
 def get(port, url, headers=None):
+    """GET a loopback URL and return (status, body)."""
     headers = headers or {}
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:

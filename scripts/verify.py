@@ -1,4 +1,9 @@
-"""Validate release layouts and architecture, including the bundled core."""
+"""Validate release layouts and architecture, including the bundled core.
+
+Checks every expected release asset exists, has the right magic bytes
+and architecture (PE machine type, ELF, universal Mach-O), and that
+archives contain the bundled cores and licenses where they belong.
+"""
 
 import hashlib
 import struct
@@ -22,11 +27,13 @@ local = "--without-mac" in sys.argv
 
 
 def verify(value, label):
+    """Raise with the given label unless the check holds."""
     if not value:
         raise ValueError(label)
 
 
 def pe(stream):
+    """Return the machine type of a Windows PE image."""
     verify(stream.read(2) == b"MZ", "Invalid Windows image")
     stream.seek(60)
     pos = struct.unpack("<I", stream.read(4))[0]
@@ -35,6 +42,7 @@ def pe(stream):
 
 
 def universal(buf):
+    """Return the architectures inside a universal Mach-O binary."""
     magic, count = struct.unpack_from(">II", buf)
     verify(magic in (0xCAFEBABE, 0xCAFEBABF) and count == 2, "Not a universal image")
     stride = 20 if magic == 0xCAFEBABE else 32

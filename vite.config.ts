@@ -1,3 +1,10 @@
+/*
+ * Vite configuration for the Tauri frontend.
+ *
+ * Relative base so the built assets load from the Tauri webview, a fixed
+ * loopback dev port (Tauri expects it), and an ES2021/Safari 15 build
+ * target matching the oldest supported webviews.
+ */
 import { defineConfig } from "vite";
 export default defineConfig({
   base: "./",

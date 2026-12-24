@@ -1,4 +1,11 @@
-// Application entry point and main window UI.
+/*
+ * Application entry point and main window UI.
+ *
+ * Owns the top-level App state (store, selection, connection, stats and
+ * exit location), the home/servers/sources/settings screens and every
+ * call into the Rust backend. Forms live in forms.tsx, the domain model
+ * in model.ts and purely visual pieces in visual.tsx.
+ */
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
@@ -87,12 +94,14 @@ const pages = [
   "Settings",
 ];
 const icons = [LayoutGrid, Globe2, Layers3, Waypoints, Activity, Settings2];
-// WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
-// Tailscale are endpoints in the sing-box (Hiddify) core, not
-// urltest outbounds, and their delay test does not work in any
-// mode (URL, TCP or ICMP): their rows offer no Test button and
-// Test all skips them, including a Psiphon profile chained with
-// one of them. Tor has no delay test either, in any mode.
+/*
+ * WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE and
+ * Tailscale are endpoints in the sing-box (Hiddify) core, not
+ * urltest outbounds, and their delay test does not work in any
+ * mode (URL, TCP or ICMP): their rows offer no Test button and
+ * Test all skips them, including a Psiphon profile chained with
+ * one of them. Tor has no delay test either, in any mode.
+ */
 const noDelayTest = [
   "wireguard",
   "openconnect",
@@ -126,6 +135,10 @@ const emptyStats = () => ({
   tx: zeros(),
 });
 type Stats = ReturnType<typeof emptyStats>;
+/*
+ * Root component: loads the store, tracks the connection and renders
+ * the home, servers, sources and settings screens.
+ */
 function App() {
   const [d, write] = useState<Store>(blank),
     [info, meta] = useState<Obj>({}),
@@ -137,9 +150,11 @@ function App() {
     [target, pickTarget] = useState<Source>(),
     [link, fill] = useState(""),
     [preset, pickPreset] = useState(""),
-    // A connect paused at its start because the OpenVPN profile
-    // (or a Psiphon profile's embedded server) still needs its
-    // auth-user-pass username/password.
+    /*
+     * A connect paused at its start because the OpenVPN profile
+     * (or a Psiphon profile's embedded server) still needs its
+     * auth-user-pass username/password.
+     */
     [credPending, pendCred] = useState<{
       target: Server;
       node: Server;
@@ -155,18 +170,22 @@ function App() {
     [refreshing, updating] = useState(false),
     [connecting, connectingType] = useState(""),
     [cancelling, cancellingNow] = useState(false),
-    // Exit location lives in the session-level store in model.ts
-    // (survives tab switches, focus changes and remounts); this
-    // state only mirrors it for rendering, seeded from the store
-    // so a remount shows the known flag immediately, no globe
-    // flash and no refetch.
+    /*
+     * Exit location lives in the session-level store in model.ts
+     * (survives tab switches, focus changes and remounts); this
+     * state only mirrors it for rendering, seeded from the store
+     * so a remount shows the known flag immediately, no globe
+     * flash and no refetch.
+     */
     [exit, setExit] = useState<ExitLocation | null>(
       () => exitSnapshot()?.location ?? null,
     ),
-    // Bumped on every successful connect/switch/disconnect so a
-    // reconnect to the same server is a new connection identity
-    // with a fresh lookup, while nothing else (page, focus,
-    // settings that apply on reconnect) can change the identity.
+    /*
+     * Bumped on every successful connect/switch/disconnect so a
+     * reconnect to the same server is a new connection identity
+     * with a fresh lookup, while nothing else (page, focus,
+     * settings that apply on reconnect) can change the identity.
+     */
     [connectionSeq, bumpConnection] = useState(0);
   const [filter, search] = useState(""),
     [stars, star] = useState(false),
@@ -332,15 +351,19 @@ function App() {
       record(t("Test complete"));
     }
   }
-  // Connecting dials the selected profile exactly as saved. There
-  // is no Psiphon chaining question at connect time: chaining is
-  // chosen only in the Psiphon profile itself (Add profile →
-  // Psiphon, or its pencil), never asked here.
+  /*
+   * Connecting dials the selected profile exactly as saved. There
+   * is no Psiphon chaining question at connect time: chaining is
+   * chosen only in the Psiphon profile itself (Add profile →
+   * Psiphon, or its pencil), never asked here.
+   */
   async function toggle(n = current, store = d, switching = false) {
     if (busy) {
-      // Connecting (Aether's gateway scan can take minutes) stays
-      // cancellable: the power button remains clickable and flags
-      // the in-flight connect to stop instead of being disabled.
+      /*
+       * Connecting (Aether's gateway scan can take minutes) stays
+       * cancellable: the power button remains clickable and flags
+       * the in-flight connect to stop instead of being disabled.
+       */
       if (connecting && !cancelling && !preview) {
         cancellingNow(true);
         record(t("Cancel connection"));
@@ -354,10 +377,12 @@ function App() {
     }
     cancel();
     const down = (online || held) && !switching;
-    // An auth-user-pass OpenVPN profile imported without
-    // credentials asks for its username/password at connect start,
-    // before anything dials; confirming saves them with the profile
-    // and resumes this same connect.
+    /*
+     * An auth-user-pass OpenVPN profile imported without
+     * credentials asks for its username/password at connect start,
+     * before anything dials; confirming saves them with the profile
+     * and resumes this same connect.
+     */
     if (!down && n && openvpnCredentialTarget(n.raw)) {
       pendCred({ target: n, node: n, store, switching });
       dialog("ovpn-credentials");
@@ -421,6 +446,7 @@ function App() {
     }
     go(0);
   }
+  /** Re-fetch every enabled subscription source and merge the result. */
   async function refresh(items: Source[]) {
     if (refreshing) return;
     updating(true);
@@ -450,6 +476,7 @@ function App() {
     }
     updating(false);
   }
+  /** Check for a newer release and surface it in the UI. */
   async function updates() {
     if (preview) {
       note(t("Use desktop build to connect."));
@@ -465,6 +492,7 @@ function App() {
       fail(e);
     }
   }
+  /** First load: unlock the vault, restore state and resume sharing. */
   async function init(p: string | null) {
     try {
       const result = preview
@@ -606,20 +634,22 @@ function App() {
       clearInterval(id);
     };
   }, [online, busy]);
-  // Exit location on the Home server card: first try 2 seconds
-  // after connecting, up to 5 tries total (ipwho.is, then
-  // freeipapi.com fallback, through the tunnel/proxy); when
-  // nothing answers, only the globe icon shows. The result is
-  // kept in the session-level store (model.ts) keyed by the
-  // connection identity -- connection sequence + selected
-  // server -- so switching tabs/pages, opening the server list,
-  // losing/regaining window focus, remounting, or editing
-  // settings that only apply on reconnect (mode, mixed/proxy
-  // ports) never clears it and never refetches. Only disconnect
-  // or a new connection identity resets it, and stale results
-  // from a previous connection are discarded in the store.
-  // Cleanup here only unsubscribes the render mirror; it must
-  // not cancel the lookup or clear the known location.
+  /*
+   * Exit location on the Home server card: first try 2 seconds
+   * after connecting, up to 5 tries total (ipwho.is, then
+   * freeipapi.com fallback, through the tunnel/proxy); when
+   * nothing answers, only the globe icon shows. The result is
+   * kept in the session-level store (model.ts) keyed by the
+   * connection identity -- connection sequence + selected
+   * server -- so switching tabs/pages, opening the server list,
+   * losing/regaining window focus, remounting, or editing
+   * settings that only apply on reconnect (mode, mixed/proxy
+   * ports) never clears it and never refetches. Only disconnect
+   * or a new connection identity resets it, and stale results
+   * from a previous connection are discarded in the store.
+   * Cleanup here only unsubscribes the render mirror; it must
+   * not cancel the lookup or clear the known location.
+   */
   useEffect(
     () => subscribeExit((s) => setExit(s?.location ?? null)),
     [],
@@ -1292,12 +1322,14 @@ function App() {
           onDelete={
             source
               ? () => {
-                  // Delete from the edit dialog, after its
-                  // confirmation: a single config leaves its
-                  // profile/group, unless it is the only one (then
-                  // the empty profile goes too); a profile's pencil
-                  // deletes the whole profile. The live connection's
-                  // config cannot be deleted under it.
+                  /*
+                   * Delete from the edit dialog, after its
+                   * confirmation: a single config leaves its
+                   * profile/group, unless it is the only one (then
+                   * the empty profile goes too); a profile's pencil
+                   * deletes the whole profile. The live connection's
+                   * config cannot be deleted under it.
+                   */
                   const base = previous.current;
                   const src = base.sources.find((x) => x.id === source.id);
                   if (!src) return;

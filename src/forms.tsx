@@ -1,4 +1,12 @@
-// Form components: modals, tabs, protocol editors and settings controls.
+/*
+ * Form components: modals, tabs, protocol editors and settings controls.
+ *
+ * Everything the user fills in lives here: manual server forms for every
+ * protocol (including the bundled Aether, Psiphon and Tor profiles),
+ * subscription import, sharing, custom routing rules, LAN sharing and
+ * the settings screen. Parsing and validation rules themselves live in
+ * model.ts; this file only renders and collects them.
+ */
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -71,6 +79,7 @@ import extra from "./fields.json";
 import { languages, type T } from "./i18n";
 import { preview } from "./preview";
 const schema: Record<string, Record<string, string[]>> = protocolData;
+/** Modal shell shared by every editor and dialog. */
 export function Modal({
   title,
   children,
@@ -106,6 +115,7 @@ export function Modal({
     </dialog>
   );
 }
+/** Tab strip used by the import and settings dialogs. */
 export function Tabs({
   values,
   value,
@@ -176,9 +186,11 @@ const describe = (s: string) =>
         : x[0].toUpperCase() + x.slice(1),
     )
     .join(" ");
-// Manual WireGuard creation/editing: the same fields a .conf file
-// carries, as a form. Emits the endpoint JSON the .conf importer
-// produces, so both paths connect identically.
+/*
+ * Manual WireGuard creation/editing: the same fields a .conf file
+ * carries, as a form. Emits the endpoint JSON the .conf importer
+ * produces, so both paths connect identically.
+ */
 function WireGuardForm({
   value,
   set,
@@ -246,10 +258,12 @@ function Manual({
   types?: string[];
 }) {
   const [view, change] = useState("form");
-  // Editing an existing profile (the pencil on any server row)
-  // prefills every field from its raw config; unknown fields are
-  // carried through untouched so an edit never silently drops
-  // options the form does not render.
+  /*
+   * Editing an existing profile (the pencil on any server row)
+   * prefills every field from its raw config; unknown fields are
+   * carried through untouched so an edit never silently drops
+   * options the form does not render.
+   */
   const initial = (() => {
     try {
       const parsed = JSON.parse(value || "{}");
@@ -562,10 +576,12 @@ function Manual({
   );
 }
 
-// Aether profile form: no server, link or config file — the bundled
-// Aether core registers a free Cloudflare WARP identity and scans for a
-// gateway itself. The same form adds a profile and edits an existing
-// one (the pencil on its server row), prefilled with every setting.
+/*
+ * Aether profile form: no server, link or config file — the bundled
+ * Aether core registers a free Cloudflare WARP identity and scans for a
+ * gateway itself. The same form adds a profile and edits an existing
+ * one (the pencil on its server row), prefilled with every setting.
+ */
 function AetherForm({
   value,
   set,
@@ -613,10 +629,12 @@ function AetherForm({
     [kind, setKind] = useState(""),
     [opNote, setOpNote] = useState(""),
     [opError, setOpError] = useState("");
-  // Endpoint scan and WARP key generation, like PattNG's Aether
-  // editor: scan runs the core with these settings and fills the
-  // manual peer with the gateway it finds; key generation registers
-  // fresh WireGuard/MASQUE identities. Both stay cancellable.
+  /*
+   * Endpoint scan and WARP key generation, like PattNG's Aether
+   * editor: scan runs the core with these settings and fills the
+   * manual peer with the gateway it finds; key generation registers
+   * fresh WireGuard/MASQUE identities. Both stay cancellable.
+   */
   async function runOp(which: "scan" | "keys") {
     setOpNote("");
     setOpError("");
@@ -829,10 +847,12 @@ function AetherForm({
   );
 }
 
-// Exit-country picker for the Psiphon profile form: a select box
-// (never a text input),
-// Automatic (empty, Psiphon chooses) plus every Psiphon egress
-// country with its localized name; the ISO code is the value.
+/*
+ * Exit-country picker for the Psiphon profile form: a select box
+ * (never a text input),
+ * Automatic (empty, Psiphon chooses) plus every Psiphon egress
+ * country with its localized name; the ISO code is the value.
+ */
 function PsiphonRegionSelect({
   value,
   set,
@@ -863,11 +883,13 @@ function PsiphonRegionSelect({
   );
 }
 
-// Psiphon profile form: free Psiphon alone or chained with any
-// sing-box server (every protocol, not only VLESS) or Aether WARP
-// in either direction, for networks that filter one of them. The
-// official Psiphon tunnel core runs inside the bundled Aether core;
-// region is the requested exit country.
+/*
+ * Psiphon profile form: free Psiphon alone or chained with any
+ * sing-box server (every protocol, not only VLESS) or Aether WARP
+ * in either direction, for networks that filter one of them. The
+ * official Psiphon tunnel core runs inside the bundled Aether core;
+ * region is the requested exit country.
+ */
 function PsiphonForm({
   value,
   set,
@@ -988,11 +1010,13 @@ function PsiphonForm({
   );
 }
 
-// Tor profile form: Tor alone, Tor before/after a chosen server,
-// or Aether (WARP) before Tor. The bundled Tor daemon is driven
-// by the core tor outbound; Aether-after-Tor is not offered (the
-// Aether child cannot dial through Tor). obfs4, snowflake,
-// meek_lite and webtunnel bridges run through bundled lyrebird.
+/*
+ * Tor profile form: Tor alone, Tor before/after a chosen server,
+ * or Aether (WARP) before Tor. The bundled Tor daemon is driven
+ * by the core tor outbound; Aether-after-Tor is not offered (the
+ * Aether child cannot dial through Tor). obfs4, snowflake,
+ * meek_lite and webtunnel bridges run through bundled lyrebird.
+ */
 function TorForm({
   value,
   set,
@@ -1225,6 +1249,10 @@ function TorForm({
     </>
   );
 }
+/*
+ * Turn imported text (or a fetched subscription) into servers: local
+ * formats are converted in model.ts, the rest go to the core parser.
+ */
 export async function receive(
   text: string,
   url: boolean,
@@ -1232,20 +1260,24 @@ export async function receive(
   id: string,
   name = "",
 ) {
-  // WireGuard .conf, OpenVPN .ovpn and SIP008 are converted locally
-  // to sing-box endpoints/outbounds; every other format (share
-  // links, Base64, sing-box JSON, Clash YAML/JSON) goes through the
-  // core parser. The format is sniffed from the content, never from
-  // a file extension.
+  /*
+   * WireGuard .conf, OpenVPN .ovpn and SIP008 are converted locally
+   * to sing-box endpoints/outbounds; every other format (share
+   * links, Base64, sing-box JSON, Clash YAML/JSON) goes through the
+   * core parser. The format is sniffed from the content, never from
+   * a file extension.
+   */
   if (!url) {
     const decoded = decodeLayers(text);
     const wg = wireguard(decoded, name);
     if (wg) return unpack({ endpoints: [wg] }, id);
     const ovpn = openvpn(decoded, name);
     if (ovpn) return unpack({ endpoints: [ovpn] }, id);
-    // An edited/shared OpenVPN endpoint JSON stays local so its
-    // app-only auth_user_pass flag and dns list survive the round
-    // trip instead of going through the core parser.
+    /*
+     * An edited/shared OpenVPN endpoint JSON stays local so its
+     * app-only auth_user_pass flag and dns list survive the round
+     * trip instead of going through the core parser.
+     */
     const nativeOvpn = nativeOpenVPN(decoded);
     if (nativeOvpn) return unpack(nativeOvpn, id);
     const sip = sip008(decoded);
@@ -1266,6 +1298,7 @@ export async function receive(
   });
   return unpack(data, id);
 }
+/** Import dialog: link, file, QR scan and manual protocol forms. */
 export function Import({
   source,
   node,
@@ -1290,9 +1323,11 @@ export function Import({
   // Preselected local subscription (the + on its Profiles row).
   target?: Source;
   link?: string;
-  // Preselected Profile type for a new profile (the New
-  // subscription choices on the Profiles page: "local" for a local
-  // subscription, "url" for an external subscription link).
+  /*
+   * Preselected Profile type for a new profile (the New
+   * subscription choices on the Profiles page: "local" for a local
+   * subscription, "url" for an external subscription link).
+   */
   preset?: string;
   t: T;
   close: () => void;
@@ -1331,9 +1366,11 @@ export function Import({
         : undefined;
   const editingNode =
     node && !editingAether && !editingPsiphon && !editingTor ? node : undefined;
-  // Adding starts with no type chosen: only the type select box is
-  // shown until the user picks one. Editing keeps the existing
-  // type, and a deep link already knows it is a URL.
+  /*
+   * Adding starts with no type chosen: only the type select box is
+   * shown until the user picks one. Editing keeps the existing
+   * type, and a deep link already knows it is a URL.
+   */
   const [tab, go] = useState(
     editingAether
       ? "aether"
@@ -1418,10 +1455,12 @@ export function Import({
   try {
     http = incoming(url).http;
   } catch {}
-  // Merge freshly imported nodes into the chosen destination: an
-  // existing local subscription keeps its name and earlier configs
-  // (duplicates by identity are dropped), a new one is created, and
-  // a standalone profile behaves exactly as before.
+  /*
+   * Merge freshly imported nodes into the chosen destination: an
+   * existing local subscription keeps its name and earlier configs
+   * (duplicates by identity are dropped), a new one is created, and
+   * a standalone profile behaves exactly as before.
+   */
   function destination(
     nodes: Server[],
     fallbackName: string,
@@ -1654,9 +1693,11 @@ export function Import({
             n.raw.auth_user_pass = true;
           }
       if (editingNode && source) {
-        // Replace only this node inside its profile, local
-        // subscription or subscription, keeping its id so the
-        // selection and favorites survive the edit.
+        /*
+         * Replace only this node inside its profile, local
+         * subscription or subscription, keeping its id so the
+         * selection and favorites survive the edit.
+         */
         const edited = { ...nodes[0], id: editingNode.id };
         if (name.trim() && name.trim() !== editingNode.name) {
           edited.name = name.trim();
@@ -2066,10 +2107,12 @@ export function Import({
   );
 }
 
-// Connect-time OpenVPN credentials: an `auth-user-pass` .ovpn
-// imports without a username/password, so connecting asks for them
-// first. Confirming saves them with the profile (they stay editable
-// from the pencil) and the connect then continues.
+/*
+ * Connect-time OpenVPN credentials: an `auth-user-pass` .ovpn
+ * imports without a username/password, so connecting asks for them
+ * first. Confirming saves them with the profile (they stay editable
+ * from the pencil) and the connect then continues.
+ */
 export function OpenVPNCredentials({
   node,
   t,
@@ -2131,6 +2174,7 @@ export function OpenVPNCredentials({
   );
 }
 
+/** Share dialog: copyable link and QR code for one source. */
 export function Share({
   source,
   t,
@@ -2540,6 +2584,7 @@ function LanSharing({
   );
 }
 
+/** Settings screen: mode, routing, DNS, language and protection. */
 export function Settings({
   s,
   set,

@@ -1,4 +1,10 @@
-// Internationalization: language registry and UI string lookup.
+/*
+ * Internationalization: language registry and UI string lookup.
+ *
+ * English strings are the keys; translate() resolves them through the
+ * bundled locale tables (with the Persian overrides below) and falls
+ * back to the English text itself when a translation is missing.
+ */
 import locales from "./locales.json";
 export const languages: Record<string, string> = {
   en: "English",
@@ -215,6 +221,7 @@ const fa: Record<string, string> = {
   Copied: "کپی شد",
   "Update available": "نسخهٔ جدید موجود است",
 };
+/** Build the string lookup for a language, falling back to English. */
 export function translate(lang: string) {
   const dict: Record<string, string> = (locales as any)[lang] || {};
   return (s: string) =>

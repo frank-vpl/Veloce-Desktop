@@ -1,4 +1,9 @@
 //! Hiddify core worker: library loading and tunnel lifecycle.
+//!
+//! Loads the bundled sing-box (Hiddify) shared library in a child
+//! process (a fresh worker owns the Go runtime), speaks to it over a
+//! private framed channel, and owns the elevated TUN helper. Session
+//! start/stop, delay probes and traffic stats all go through here.
 use crate::{
     config::{self, Request},
     err, Result,
@@ -26,6 +31,7 @@ const LIB: &str = "hiddify-core.so";
 const LIB: &str = "hiddify-core.dll";
 #[cfg(target_os = "macos")]
 const LIB: &str = "hiddify-core.dylib";
+/// Locate the bundled resources directory holding the core library.
 pub fn root() -> Result<PathBuf> {
     let exe = env::current_exe().map_err(err)?;
     let dir = exe.parent().ok_or("Unknown program location")?;
@@ -78,6 +84,7 @@ fn engine(args: &[String]) -> Result<()> {
     }
     Ok(())
 }
+/// Child-process entry points (--parse/--srun/--helper/...), if invoked.
 pub fn dispatch() {
     let args = env::args().skip(1).collect::<Vec<_>>();
     #[cfg(unix)]
@@ -110,6 +117,7 @@ pub fn quiet(cmd: &mut Command) -> &mut Command {
     }
     cmd
 }
+/// Parse imported text through the core parser into config JSON.
 pub fn parse(input: String) -> Result<Value> {
     if input.trim().is_empty() || input.len() > 4 * 1024 * 1024 {
         return Err("Empty input or more than 4 MiB".into());
@@ -219,9 +227,11 @@ fn supervise(port: &str, key: &str) -> Result<()> {
 fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> Result<Core> {
     let root = root()?;
     let config = config::build(req, &root, port, api, secret, probe)?;
-    // The bundled Tor daemon loads its libraries from beside the
-    // executable; point the loader there for the core (and the tor
-    // child it spawns). Windows searches the executable directory.
+    /*
+     * The bundled Tor daemon loads its libraries from beside the
+     * executable; point the loader there for the core (and the tor
+     * child it spawns). Windows searches the executable directory.
+     */
     let tor_lib = config::tor_dir(&root);
     let mut command = Command::new(env::current_exe().map_err(err)?);
     command.arg("--srun").current_dir(&root);
@@ -265,11 +275,13 @@ fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> 
         .map_err(err)?;
     Ok(core)
 }
-// Windows: a socket accepted from a nonblocking listener inherits
-// nonblocking mode, so plain read_exact/write_all can fail instantly with
-// WSAEWOULDBLOCK (os error 10035) even though the peer is healthy. These
-// helpers treat WouldBlock/TimedOut as "wait and retry" (bounded), tracking
-// the offset so partial transfers are never corrupted or duplicated.
+/*
+ * Windows: a socket accepted from a nonblocking listener inherits
+ * nonblocking mode, so plain read_exact/write_all can fail instantly with
+ * WSAEWOULDBLOCK (os error 10035) even though the peer is healthy. These
+ * helpers treat WouldBlock/TimedOut as "wait and retry" (bounded), tracking
+ * the offset so partial transfers are never corrupted or duplicated.
+ */
 fn read_exact_retry(stream: &mut TcpStream, buf: &mut [u8]) -> std::io::Result<()> {
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut filled = 0;
@@ -351,11 +363,13 @@ fn read_frame(stream: &mut TcpStream) -> Result<Option<Value>> {
     read_exact_retry(stream, &mut data).map_err(err)?;
     serde_json::from_slice(&data).map(Some).map_err(err)
 }
-// Persistent elevated helper for TUN mode. It is started (and the admin
-// prompt shown) once per app session, then stays alive in the background:
-// connect, disconnect and server switches are commands over the same
-// authenticated loopback connection, so no further prompt appears. It exits
-// when the app sends "exit" or the connection closes (app quit/crash).
+/*
+ * Persistent elevated helper for TUN mode. It is started (and the admin
+ * prompt shown) once per app session, then stays alive in the background:
+ * connect, disconnect and server switches are commands over the same
+ * authenticated loopback connection, so no further prompt appears. It exits
+ * when the app sends "exit" or the connection closes (app quit/crash).
+ */
 fn helper(port: &str, key: &str) -> Result<()> {
     if key.len() != 64 {
         return Err("Invalid session".into());
@@ -457,9 +471,11 @@ fn ensure_helper() -> Result<()> {
             }
         }
         if let Ok((mut conn, _)) = listener.accept() {
-            // Accepted sockets inherit the listener nonblocking mode on
-            // Windows; without this the first frame read fails instantly
-            // with WSAEWOULDBLOCK (os error 10035).
+            /*
+             * Accepted sockets inherit the listener nonblocking mode on
+             * Windows; without this the first frame read fails instantly
+             * with WSAEWOULDBLOCK (os error 10035).
+             */
             let _ = conn.set_nonblocking(false);
             conn.set_read_timeout(Some(Duration::from_secs(1)))
                 .map_err(err)?;
@@ -540,9 +556,11 @@ pub struct Session {
     pub started: Instant,
     pub hold: bool,
     pub proxy: bool,
-    // The bundled Aether core when the selected profile is Aether.
-    // Owned here so disconnect, server switch and app exit all drop
-    // (and therefore kill) it with the session.
+    /*
+     * The bundled Aether core when the selected profile is Aether.
+     * Owned here so disconnect, server switch and app exit all drop
+     * (and therefore kill) it with the session.
+     */
     aether: Option<crate::aether::Aether>,
 }
 impl Drop for Session {
@@ -573,6 +591,7 @@ impl Session {
     pub fn is_aether(&self) -> bool {
         self.aether.is_some()
     }
+    /// Start a tunnel session (or a one-off delay probe) for a node.
     pub fn start(req: &Request, probe: bool, base: &Path, cancel: &AtomicBool) -> Result<Self> {
         let mut owned = req.clone();
         let req = &mut owned;
@@ -607,9 +626,11 @@ impl Session {
         let port = port_socket.local_addr().map_err(err)?.port();
         let secret = format!("{:032x}", rand::thread_rng().gen::<u128>());
         let root = root()?;
-        // Validate everything up front (with a placeholder Aether
-        // port) so a bad profile fails before the admin prompt and
-        // before a potentially minutes-long gateway scan.
+        /*
+         * Validate everything up front (with a placeholder Aether
+         * port) so a bad profile fails before the admin prompt and
+         * before a potentially minutes-long gateway scan.
+         */
         {
             let mut check = req.clone();
             if crate::aether::is_aether(&check.node)
@@ -623,18 +644,22 @@ impl Session {
             config::build(&check, &root, port, api, &secret, probe)?;
         }
         if tun {
-            // Elevate first so the admin prompt appears immediately,
-            // not after Aether's gateway scan. Aether itself is
-            // spawned below, from this unelevated main process.
+            /*
+             * Elevate first so the admin prompt appears immediately,
+             * not after Aether's gateway scan. Aether itself is
+             * spawned below, from this unelevated main process.
+             */
             ensure_helper()?;
         }
-        // Aether/Psiphon start before sing-box and, in system-proxy
-        // mode, before the system proxy is set (Proxy::start runs
-        // after Session::start returns), with a cleaned proxy
-        // environment. The one exception is Psiphon after server:
-        // Psiphon dials through the embedded VLESS outbound, so
-        // sing-box (with its chain inbound) must start first and
-        // Psiphon is spawned after the core is ready, below.
+        /*
+         * Aether/Psiphon start before sing-box and, in system-proxy
+         * mode, before the system proxy is set (Proxy::start runs
+         * after Session::start returns), with a cleaned proxy
+         * environment. The one exception is Psiphon after server:
+         * Psiphon dials through the embedded VLESS outbound, so
+         * sing-box (with its chain inbound) must start first and
+         * Psiphon is spawned after the core is ready, below.
+         */
         let psiphon_after_server = crate::aether::is_psiphon(&req.node)
             && crate::aether::psiphon_mode(&req.node) == "after-server";
         if psiphon_after_server {
@@ -668,10 +693,12 @@ impl Session {
         config::build(req, &root, port, api, &secret, probe)?;
         drop(port_socket);
         let (control, helper) = if tun {
-            // The helper was ensured above (before any Aether scan);
-            // it stays alive across sessions, so the admin prompt
-            // appears only for the first TUN connect of this app
-            // session (or after the helper died).
+            /*
+             * The helper was ensured above (before any Aether scan);
+             * it stays alive across sessions, so the admin prompt
+             * appears only for the first TUN connect of this app
+             * session (or after the helper died).
+             */
             let reply = helper_command(&json!({
                 "cmd": "start",
                 "data": (&*req, port, api, &secret, probe),
@@ -709,9 +736,11 @@ impl Session {
                     }
                 }
                 if let Ok((mut conn, _)) = listener.accept() {
-                    // Accepted sockets inherit the listener nonblocking mode on
-                    // Windows; without this the first frame read fails instantly
-                    // with WSAEWOULDBLOCK (os error 10035).
+                    /*
+                     * Accepted sockets inherit the listener nonblocking mode on
+                     * Windows; without this the first frame read fails instantly
+                     * with WSAEWOULDBLOCK (os error 10035).
+                     */
                     let _ = conn.set_nonblocking(false);
                     conn.set_read_timeout(Some(Duration::from_secs(1)))
                         .map_err(err)?;
@@ -756,9 +785,11 @@ impl Session {
             }
             if session.stats().is_some() && TcpStream::connect(("127.0.0.1", port)).is_ok() {
                 if psiphon_after_server {
-                    // sing-box and its VLESS chain inbound are up;
-                    // now Psiphon can dial through them. Dropping
-                    // the session on error stops the core again.
+                    /*
+                     * sing-box and its VLESS chain inbound are up;
+                     * now Psiphon can dial through them. Dropping
+                     * the session on error stops the core again.
+                     */
                     let started = crate::aether::start_psiphon(
                         &root,
                         base,

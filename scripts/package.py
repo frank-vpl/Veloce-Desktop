@@ -1,4 +1,10 @@
-"""Platform packaging for the same eight distribution formats as CCloud."""
+"""Platform packaging for the same eight distribution formats as CCloud.
+
+Stages the built binary, the bundled cores, geo data, licenses and
+docs, then produces the Windows portable ZIP and NSIS installer, the
+Linux AppImage/.deb/.rpm/.tar.gz set, or the macOS universal .dmg/.zip,
+depending on the platform argument. Run by the release workflow only.
+"""
 
 import hashlib
 import json
@@ -23,25 +29,30 @@ resource = Path(os.environ.get("CORE_DIR", src / "resources"))
 
 
 def run(*a, **kw):
+    """Echo and run one packaging command, failing on any error."""
     print(str(a[0]), flush=True)
     subprocess.run([str(x) for x in a], check=True, **kw)
 
 
 def copy(a, b):
+    """Copy one file, creating the destination directory first."""
     b.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(a, b)
 
 
 def files(a, b):
+    """Copy a whole directory tree into the staging area."""
     shutil.copytree(a, b, dirs_exist_ok=True)
 
 
 def docs(path):
+    """Stage the license, license notices and docs beside the binary."""
     copy(root / "LICENSE", path / "LICENSE")
     files(root / "licenses", path / "licenses")
 
 
 def core(dst, system):
+    """Stage the bundled cores, geo data and notices for one platform."""
     files(src / "resources/geo", dst / "geo")
     files(resource / "aether-licenses", dst / "aether-licenses")
     for f in (
@@ -72,6 +83,7 @@ def core(dst, system):
 
 
 def windows(stage):
+    """Build the Windows portable ZIP from the staged release build."""
     rel = Path(os.getenv("WIN_RELEASE", target / "release"))
     copy(rel / "veloce.exe", stage / "Veloce.exe")
     if (rel / "WebView2Loader.dll").exists():
@@ -88,6 +100,7 @@ def windows(stage):
 
 
 def nsis(stage):
+    """Build the Windows NSIS installer from the portable staging tree."""
     with zipfile.ZipFile(out / "Veloce-windows-portable.zip") as archive:
         archive.extractall(stage)
     (stage / "portable.flag").unlink()
@@ -103,6 +116,7 @@ def nsis(stage):
 
 
 def linux(temp):
+    """Build the Linux AppImage, .deb, .rpm and .tar.gz packages."""
     app = temp / "Veloce"
     usr = app / "usr"
     binary = usr / "bin/veloce"
@@ -201,6 +215,7 @@ Description: Veloce desktop network client with embedded sing-box (Hiddify), Aet
 
 
 def macos(temp):
+    """Build the macOS universal .dmg and .zip packages."""
     app = temp / "Veloce.app"
     built = target / "universal-apple-darwin/release/bundle/macos/Veloce.app"
     run("ditto", built, app)

@@ -1,4 +1,13 @@
-// Domain model: servers, sources, settings store and share-link parsing.
+/*
+ * Domain model: servers, sources, settings store and share-link parsing.
+ *
+ * Pure, UI-free logic shared by the screens and the unit tests: store
+ * defaults, import format detection and conversion (share links,
+ * WireGuard, OpenVPN, SIP008, native Aether/Psiphon/Tor profiles),
+ * per-protocol settings validation, custom routing rules, LAN sharing
+ * links and the exit-location session. Nothing here talks to Tauri;
+ * the Rust side re-validates everything before it reaches a core.
+ */
 export type Obj = Record<string, any>;
 export interface Server {
   id: string;
@@ -13,10 +22,12 @@ export interface Source {
   url: string;
   updated: number;
   nodes: Server[];
-  // A local subscription is a named group with no URL: configs are
-  // added into it one by one or as a list and it is never refreshed
-  // from the network. Sources saved before this flag existed simply
-  // have it undefined and keep working as standalone profiles.
+  /*
+   * A local subscription is a named group with no URL: configs are
+   * added into it one by one or as a list and it is never refreshed
+   * from the network. Sources saved before this flag existed simply
+   * have it undefined and keep working as standalone profiles.
+   */
   local?: boolean;
 }
 export type Store = {
@@ -26,9 +37,11 @@ export type Store = {
   stars: string[];
 };
 export const defaults: Obj = {
-  // Service mode: "tun" is VPN (default), "system" sets the OS
-  // system proxy, "proxy" only serves a local SOCKS5/HTTP mixed
-  // inbound on proxyPort for apps pointed at it by hand.
+  /*
+   * Service mode: "tun" is VPN (default), "system" sets the OS
+   * system proxy, "proxy" only serves a local SOCKS5/HTTP mixed
+   * inbound on proxyPort for apps pointed at it by hand.
+   */
   mode: "tun",
   proxyPort: 10808,
   lang: "en",
@@ -102,17 +115,23 @@ export const supported = [
   "sudoku",
   "mieru",
   "shadowquic",
-  // Aether is not a sing-box outbound: the desktop app runs the bundled
-  // Aether core (Cloudflare WARP) itself and points sing-box at its local
-  // SOCKS5 listener. It rides along in profiles like any other node.
+  /*
+   * Aether is not a sing-box outbound: the desktop app runs the bundled
+   * Aether core (Cloudflare WARP) itself and points sing-box at its local
+   * SOCKS5 listener. It rides along in profiles like any other node.
+   */
   "aether",
-  // Psiphon likewise runs outside sing-box: the bundled Aether core
-  // drives the official Psiphon tunnel core (psiphon-labs/
-  // psiphon-tunnel-core, GPL-3.0) and serves loopback SOCKS5.
+  /*
+   * Psiphon likewise runs outside sing-box: the bundled Aether core
+   * drives the official Psiphon tunnel core (psiphon-labs/
+   * psiphon-tunnel-core, GPL-3.0) and serves loopback SOCKS5.
+   */
   "psiphon",
-  // Tor runs as a sing-box `tor` outbound driving the bundled
-  // Tor daemon; a Tor profile carries
-  // its chain settings under `tor` like Aether/Psiphon profiles.
+  /*
+   * Tor runs as a sing-box `tor` outbound driving the bundled
+   * Tor daemon; a Tor profile carries
+   * its chain settings under `tor` like Aether/Psiphon profiles.
+   */
   "tor",
   ...endpoints,
 ];
@@ -136,6 +155,7 @@ export const protocols: Record<string, string> = {
 };
 export const protocol = (type: string) =>
   protocols[type] || type.replace("-client", "").toUpperCase();
+/** Unwrap a veloce:// deep link into the subscription it carries. */
 export function incoming(input: string) {
   let url = input.trim(),
     name = "";
@@ -176,13 +196,15 @@ export function incoming(input: string) {
 }
 export const isWireGuard = (text: string) =>
   /^[ \t]*\[(?:interface|peer)\][ \t]*$/im.test(text);
-// WireGuard .conf (wg-quick INI) -> sing-box wireguard endpoint. Returns
-// null when the text is not a WireGuard config; throws a message key
-// (translated by the UI) when it looks like one but is incomplete or
-// invalid. Script hooks (PostUp/PostDown/Table/...) are never carried
-// over or executed. The Interface DNS list rides along as `dns` on the
-// endpoint; the Rust config builder consumes it (see config.rs) and
-// strips it before the config reaches the core.
+/*
+ * WireGuard .conf (wg-quick INI) -> sing-box wireguard endpoint. Returns
+ * null when the text is not a WireGuard config; throws a message key
+ * (translated by the UI) when it looks like one but is incomplete or
+ * invalid. Script hooks (PostUp/PostDown/Table/...) are never carried
+ * over or executed. The Interface DNS list rides along as `dns` on the
+ * endpoint; the Rust config builder consumes it (see config.rs) and
+ * strips it before the config reaches the core.
+ */
 export function wireguard(raw: string, name = ""): Obj | null {
   const text = raw.replace(/^\uFEFF/, "");
   if (!isWireGuard(text)) return null;
@@ -350,11 +372,13 @@ export function wireguard(raw: string, name = ""): Obj | null {
     ...(dns.length ? { dns } : {}),
   };
 }
-// Native sing-box JSON holding only WireGuard endpoints (e.g. an edited
-// or shared .conf import, whose endpoint carries the Interface `dns`
-// list) is kept local too, so the core never sees that extra field and
-// the DNS list survives the round trip. Anything else returns null and
-// keeps going through the core parser.
+/*
+ * Native sing-box JSON holding only WireGuard endpoints (e.g. an edited
+ * or shared .conf import, whose endpoint carries the Interface `dns`
+ * list) is kept local too, so the core never sees that extra field and
+ * the DNS list survives the round trip. Anything else returns null and
+ * keeps going through the core parser.
+ */
 export function nativeWireGuard(raw: string): Obj | null {
   let parsed: any;
   try {
@@ -390,9 +414,11 @@ export function nativeWireGuard(raw: string): Obj | null {
     return null;
   return { endpoints: entries };
 }
-// Peel up to three Base64 layers (a subscription body, or a Base64
-// wrapped WireGuard/OpenVPN/SIP008 file) so content sniffing below
-// sees the real format, whatever the file name claimed.
+/*
+ * Peel up to three Base64 layers (a subscription body, or a Base64
+ * wrapped WireGuard/OpenVPN/SIP008 file) so content sniffing below
+ * sees the real format, whatever the file name claimed.
+ */
 export function decodeLayers(raw: string) {
   let text = raw.trim();
   for (let n = 0; n < 3 && /^[a-z0-9+/_=\s-]+$/i.test(text); n++) {
@@ -409,6 +435,11 @@ export function decodeLayers(raw: string) {
   }
   return text;
 }
+/*
+ * Normalize imported text into sing-box JSON when it is a locally
+ * understood format (WireGuard, OpenVPN, SIP008, plain outbound JSON);
+ * anything else is returned untouched for the core parser.
+ */
 export function normalize(raw: string, name = "") {
   let text = raw.trim();
   const wg = wireguard(text, name);
@@ -440,6 +471,7 @@ export function normalize(raw: string, name = "") {
   }
   return text;
 }
+/** Flatten a parsed config's outbounds/endpoints into server rows. */
 export function unpack(cfg: Obj, sourceId: string): Server[] {
   const out: Obj[] = cfg.outbounds || [],
     ep: Obj[] = cfg.endpoints || [],
@@ -489,9 +521,11 @@ export function unpack(cfg: Obj, sourceId: string): Server[] {
       raw.type,
       raw.server,
       raw.server_port,
-      // Aether profiles carry a stable id so renaming or editing the
-      // settings keeps the node (and the selection) instead of
-      // silently becoming a different server.
+      /*
+       * Aether profiles carry a stable id so renaming or editing the
+       * settings keeps the node (and the selection) instead of
+       * silently becoming a different server.
+       */
       raw.type === "aether"
         ? raw.aether_id || name
         : raw.type === "psiphon"
@@ -519,6 +553,7 @@ export function unpack(cfg: Obj, sourceId: string): Server[] {
   if (!nodes.length) throw Error("No supported servers");
   return nodes;
 }
+/** Insert or replace one source, keeping stars and selection valid. */
 export function replaceSource(data: Store, source: Source): Store {
   const sources = data.sources.some((x) => x.id === source.id)
     ? data.sources.map((x) => (x.id === source.id ? source : x))
@@ -537,6 +572,7 @@ export function replaceSource(data: Store, source: Source): Store {
         : list[0]?.id || "",
   };
 }
+/** ISO country code guessed from a server name's flag emoji, if any. */
 export function flag(name: string) {
   const emoji = name.match(/[🇦-🇿]{2}/u)?.[0];
   if (emoji)
@@ -587,6 +623,7 @@ export function flag(name: string) {
     if (name.toLowerCase().includes(key)) return city[key];
   return name.match(/(?:^|\W)([A-Z]{2})(?:\W|$)/)?.[1]?.toLowerCase() || "";
 }
+/** Human-readable byte count for the traffic figures. */
 export function bytes(n: number) {
   let i = 0;
   while (n >= 1024 && i < 4) {
@@ -600,13 +637,15 @@ export const clock = (num: number) =>
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 
-// ---- Aether (bundled Cloudflare WARP core) ----
-// A named profile with no server or config file: Aether registers a free
-// WARP identity itself, scans for a reachable Cloudflare gateway and
-// serves SOCKS5 on loopback; the Rust side spawns it and rewrites the
-// node to a plain socks outbound. Settings mirror the upstream CLI
-// (CluvexStudio/Aether v2.5.0, aether/src/cli.rs) and are re-validated
-// in Rust before any of them reaches the command line.
+/*
+ * ---- Aether (bundled Cloudflare WARP core) ----
+ * A named profile with no server or config file: Aether registers a free
+ * WARP identity itself, scans for a reachable Cloudflare gateway and
+ * serves SOCKS5 on loopback; the Rust side spawns it and rewrites the
+ * node to a plain socks outbound. Settings mirror the upstream CLI
+ * (CluvexStudio/Aether v2.5.0, aether/src/cli.rs) and are re-validated
+ * in Rust before any of them reaches the command line.
+ */
 export interface AetherSettings {
   protocol: string; // masque | wg | gool | gool-classic | mim
   scan: string; // turbo | balanced | thorough | verified | ironclad
@@ -696,6 +735,7 @@ export function aetherError(a: AetherSettings): string {
     return "Invalid Aether keepalive";
   return "";
 }
+/** Coerce a stored raw node into complete Aether settings. */
 export function aetherSettings(raw: Obj): AetherSettings {
   const a = raw?.aether || {};
   return {
@@ -758,17 +798,19 @@ export function nativeAether(raw: string): Obj | null {
   return { outbounds: entries };
 }
 
-// ---- OpenVPN (.ovpn), OpenConnect and IKEv2 ----
-// All three run inside the bundled sing-box (Hiddify) core as
-// endpoints (openconnect, openvpn-client, ikev2-client): no extra
-// binary, no subprocess, so TUN mode needs no process loop guard for
-// them — the core dials their servers through the physical interface
-// exactly like a WireGuard endpoint. Credentials and certificates
-// stay in the app vault with the rest of the profile and are never
-// logged. The .ovpn converter below maps the client directives a
-// provider file normally carries onto the core's endpoint options;
-// script hooks (up/down/plugin/...) and external file references are
-// never executed or read — inline <ca>/<cert>/<key> blocks are used.
+/*
+ * ---- OpenVPN (.ovpn), OpenConnect and IKEv2 ----
+ * All three run inside the bundled sing-box (Hiddify) core as
+ * endpoints (openconnect, openvpn-client, ikev2-client): no extra
+ * binary, no subprocess, so TUN mode needs no process loop guard for
+ * them — the core dials their servers through the physical interface
+ * exactly like a WireGuard endpoint. Credentials and certificates
+ * stay in the app vault with the rest of the profile and are never
+ * logged. The .ovpn converter below maps the client directives a
+ * provider file normally carries onto the core's endpoint options;
+ * script hooks (up/down/plugin/...) and external file references are
+ * never executed or read — inline <ca>/<cert>/<key> blocks are used.
+ */
 export const isOpenVPN = (text: string) =>
   !isWireGuard(text) &&
   /^[ \t]*remote[ \t]+\S+/im.test(text) &&
@@ -841,13 +883,15 @@ export function openvpn(raw: string, name = ""): Obj | null {
         out.remote_random = true;
         break;
       case "auth-user-pass": {
-        // Bare `auth-user-pass` (or a credentials file name, which is
-        // never read from disk) means the server expects a username
-        // and password the file itself does not carry. Remember that
-        // as auth_user_pass so the import still succeeds and the app
-        // can ask for the credentials when connecting instead of
-        // handing the core a profile it cannot authenticate. The
-        // flag is stripped in Rust before the core sees the endpoint.
+        /*
+         * Bare `auth-user-pass` (or a credentials file name, which is
+         * never read from disk) means the server expects a username
+         * and password the file itself does not carry. Remember that
+         * as auth_user_pass so the import still succeeds and the app
+         * can ask for the credentials when connecting instead of
+         * handing the core a profile it cannot authenticate. The
+         * flag is stripped in Rust before the core sees the endpoint.
+         */
         authUserPass = true;
         // Only the inline <auth-user-pass> block carries credentials;
         const lines = (blocks["auth-user-pass"] || "")
@@ -858,10 +902,12 @@ export function openvpn(raw: string, name = ""): Obj | null {
         break;
       }
       case "cipher":
-        // In TLS mode the core rejects `cipher` (it is the static-key
-        // cipher there); a provider file's cipher is the negotiated
-        // fallback, which is data_ciphers_fallback. Static-key mode
-        // is detected below and restores it.
+        /*
+         * In TLS mode the core rejects `cipher` (it is the static-key
+         * cipher there); a provider file's cipher is the negotiated
+         * fallback, which is data_ciphers_fallback. Static-key mode
+         * is detected below and restores it.
+         */
         out.data_ciphers_fallback = value;
         out.cipher = value;
         break;
@@ -965,9 +1011,11 @@ export function openvpn(raw: string, name = ""): Obj | null {
         if (value.toUpperCase() === "DNS" && rest[1]) dns.push(rest[1]);
         break;
       default:
-        // Everything else (resolv-retry, nobind, persist-*, verb,
-        // script hooks, management, setenv, ...) is either handled by
-        // the core itself or deliberately never carried over.
+        /*
+         * Everything else (resolv-retry, nobind, persist-*, verb,
+         * script hooks, management, setenv, ...) is either handled by
+         * the core itself or deliberately never carried over.
+         */
         break;
     }
   }
@@ -1015,22 +1063,26 @@ export function openvpn(raw: string, name = ""): Obj | null {
     ...(password ? { password } : {}),
     ...(authUserPass ? { auth_user_pass: true } : {}),
     ...(Object.keys(tls).length ? { tls } : {}),
-    // Like the WireGuard Interface DNS list: consumed by the Rust
-    // config builder as the tunnel resolver, stripped before the
-    // core sees the endpoint.
+    /*
+     * Like the WireGuard Interface DNS list: consumed by the Rust
+     * config builder as the tunnel resolver, stripped before the
+     * core sees the endpoint.
+     */
     ...(dns.length ? { dns } : {}),
   };
 }
 
-// An OpenVPN profile still needs its username/password when it was
-// imported from an `auth-user-pass` .ovpn without inline credentials
-// (auth_user_pass) and either field is empty. Profiles imported
-// before that flag existed carry no marker; those are recognised by
-// having neither credentials nor a client certificate (a
-// certificate-only profile never prompts). A missing username or
-// password is not an import/edit error: the profile imports fine,
-// the credentials are asked for at connect time, and they stay
-// editable from the pencil (Edit) form.
+/*
+ * An OpenVPN profile still needs its username/password when it was
+ * imported from an `auth-user-pass` .ovpn without inline credentials
+ * (auth_user_pass) and either field is empty. Profiles imported
+ * before that flag existed carry no marker; those are recognised by
+ * having neither credentials nor a client certificate (a
+ * certificate-only profile never prompts). A missing username or
+ * password is not an import/edit error: the profile imports fine,
+ * the credentials are asked for at connect time, and they stay
+ * editable from the pencil (Edit) form.
+ */
 export function openvpnNeedsCredentials(raw: Obj): boolean {
   if (!raw || raw.type !== "openvpn-client") return false;
   if (String(raw.username || "").trim() && String(raw.password || ""))
@@ -1063,13 +1115,15 @@ export function withOpenVPNCredentials(
     };
   return raw;
 }
-// Native sing-box JSON holding only OpenVPN endpoints (an edited,
-// shared or re-imported .ovpn profile) is kept local, like native
-// WireGuard/Aether JSON: the endpoint carries app-only fields the
-// core parser knows nothing about (auth_user_pass, the imported
-// `dns` list), and sending it through the parser could reject the
-// edit or silently drop the flag that makes the app ask for
-// credentials at connect time.
+/*
+ * Native sing-box JSON holding only OpenVPN endpoints (an edited,
+ * shared or re-imported .ovpn profile) is kept local, like native
+ * WireGuard/Aether JSON: the endpoint carries app-only fields the
+ * core parser knows nothing about (auth_user_pass, the imported
+ * `dns` list), and sending it through the parser could reject the
+ * edit or silently drop the flag that makes the app ask for
+ * credentials at connect time.
+ */
 export function nativeOpenVPN(raw: string): Obj | null {
   let parsed: any;
   try {
@@ -1092,9 +1146,11 @@ export function nativeOpenVPN(raw: string): Obj | null {
   return { endpoints: entries };
 }
 
-// SIP008 (Shadowsocks online config): {"servers":[{...}]} or a single
-// server object. The core parser does not read it, so it is converted
-// locally like WireGuard/OpenVPN.
+/*
+ * SIP008 (Shadowsocks online config): {"servers":[{...}]} or a single
+ * server object. The core parser does not read it, so it is converted
+ * locally like WireGuard/OpenVPN.
+ */
 export function sip008(raw: string): Obj | null {
   let parsed: any;
   try {
@@ -1134,10 +1190,12 @@ export function sip008(raw: string): Obj | null {
   };
 }
 
-// Content sniffing for File/Text import: the format is decided by
-// what is inside the file, never by its extension alone, so a
-// WireGuard .conf renamed to .txt (or an .ovpn named .json) still
-// imports correctly.
+/*
+ * Content sniffing for File/Text import: the format is decided by
+ * what is inside the file, never by its extension alone, so a
+ * WireGuard .conf renamed to .txt (or an .ovpn named .json) still
+ * imports correctly.
+ */
 export function detectFormat(raw: string): string {
   const text = decodeLayers(raw);
   if (isWireGuard(text)) return "wireguard";
@@ -1157,10 +1215,12 @@ export function detectFormat(raw: string): string {
   return "text";
 }
 
-// Manual WireGuard form fields -> sing-box wireguard endpoint, the
-// same shape the .conf importer produces (including the Interface
-// DNS list the Rust builder consumes). Returns a message key in
-// `error` instead of throwing so the form can show it inline.
+/*
+ * Manual WireGuard form fields -> sing-box wireguard endpoint, the
+ * same shape the .conf importer produces (including the Interface
+ * DNS list the Rust builder consumes). Returns a message key in
+ * `error` instead of throwing so the form can show it inline.
+ */
 export interface WireGuardFields {
   tag: string;
   privateKey: string;
@@ -1281,9 +1341,11 @@ export const csvList = (value: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-// Required-field check for manually created/edited profiles, so a
-// missing server or key is reported in the form instead of as a
-// core startup failure at connect time. Returns a message key.
+/*
+ * Required-field check for manually created/edited profiles, so a
+ * missing server or key is reported in the form instead of as a
+ * core startup failure at connect time. Returns a message key.
+ */
 export function profileError(raw: Obj): string {
   if (!raw?.type) return "Invalid configuration";
   if (raw.type === "wireguard") {
@@ -1400,41 +1462,47 @@ export function profileError(raw: Obj): string {
   return "";
 }
 
-// ---- Psiphon (official psiphon-tunnel-core via the Aether core) ----
-// Free Psiphon with optional chaining. The bundled Aether core runs
-// the official Psiphon tunnel core (github.com/psiphon-labs/
-// psiphon-tunnel-core, GPL-3.0) as its pluggable transport and
-// exposes loopback SOCKS5; sing-box dials that, or chains it with
-// any sing-box server (every protocol, not only VLESS) through
-// detour/upstream. Modes:
-//   alone        Psiphon only
-//   server-after traffic -> Psiphon -> selected server -> internet
-//                (server dialed through Psiphon: use when the
-//                server itself is filtered; Psiphon carries TCP,
-//                so UDP-based servers may not work in this mode)
-//   after-server traffic -> selected server -> Psiphon -> internet
-//                (Psiphon dialed through the server: use when
-//                Psiphon itself is filtered)
-//   aether-after traffic -> Psiphon -> Aether WARP -> internet
-//                (WARP dialed through Psiphon, MASQUE over HTTP/2;
-//                WireGuard/gool-classic cannot ride Psiphon's TCP)
-//   after-aether traffic -> Aether WARP -> Psiphon -> internet
+/*
+ * ---- Psiphon (official psiphon-tunnel-core via the Aether core) ----
+ * Free Psiphon with optional chaining. The bundled Aether core runs
+ * the official Psiphon tunnel core (github.com/psiphon-labs/
+ * psiphon-tunnel-core, GPL-3.0) as its pluggable transport and
+ * exposes loopback SOCKS5; sing-box dials that, or chains it with
+ * any sing-box server (every protocol, not only VLESS) through
+ * detour/upstream. Modes:
+ *   alone        Psiphon only
+ *   server-after traffic -> Psiphon -> selected server -> internet
+ *                (server dialed through Psiphon: use when the
+ *                server itself is filtered; Psiphon carries TCP,
+ *                so UDP-based servers may not work in this mode)
+ *   after-server traffic -> selected server -> Psiphon -> internet
+ *                (Psiphon dialed through the server: use when
+ *                Psiphon itself is filtered)
+ *   aether-after traffic -> Psiphon -> Aether WARP -> internet
+ *                (WARP dialed through Psiphon, MASQUE over HTTP/2;
+ *                WireGuard/gool-classic cannot ride Psiphon's TCP)
+ *   after-aether traffic -> Aether WARP -> Psiphon -> internet
+ */
 export interface PsiphonSettings {
   mode: string;
   region: string; // "" = Psiphon chooses; else ISO country, e.g. DE
-  // The chained sing-box server: either picked from existing
-  // profiles or parsed from a pasted link/config (serverLink keeps
-  // the pasted text for editing). Any protocol except Aether and
-  // Psiphon themselves.
+  /*
+   * The chained sing-box server: either picked from existing
+   * profiles or parsed from a pasted link/config (serverLink keeps
+   * the pasted text for editing). Any protocol except Aether and
+   * Psiphon themselves.
+   */
   serverLink: string;
   server: Obj | null;
   aether: AetherSettings;
 }
-// Exit countries Psiphon servers have been available in, as
-// [ISO code, English name]; the code is the stored region value
-// ("" = Automatic, Psiphon chooses) and the name is translated
-// through the locale table. Availability rotates, so a saved
-// region outside this list still validates and is shown as-is.
+/*
+ * Exit countries Psiphon servers have been available in, as
+ * [ISO code, English name]; the code is the stored region value
+ * ("" = Automatic, Psiphon chooses) and the name is translated
+ * through the locale table. Availability rotates, so a saved
+ * region outside this list still validates and is shown as-is.
+ */
 export const psiphonRegions: [string, string][] = [
   ["AT", "Austria"],
   ["AU", "Australia"],
@@ -1508,6 +1576,7 @@ export function psiphonError(p: PsiphonSettings): string {
   }
   return "";
 }
+/** Coerce a stored raw node into complete Psiphon settings. */
 export function psiphonSettings(raw: Obj): PsiphonSettings {
   const p = raw?.psiphon || {};
   const server = p.server || p.vless;
@@ -1541,6 +1610,7 @@ export function psiphonRaw(
     },
   };
 }
+/** Recognize a native Psiphon profile JSON, or return null. */
 export function nativePsiphon(raw: string): Obj | null {
   let parsed: any;
   try {
@@ -1569,20 +1639,22 @@ export function nativePsiphon(raw: string): Obj | null {
   return { outbounds: entries };
 }
 
-// ---- Tor (bundled Tor daemon via the sing-box tor outbound) ----
-// The desktop core library execs a tor binary despite the
-// with_embedded_tor tag, so Veloce bundles the official Tor
-// daemon (expert bundle) plus lyrebird for pluggable transports.
-// Modes (traffic
-// order, exit last):
-//   alone        -> Tor
-//   server-after -> Tor -> chosen sing-box server (any protocol)
-//   tor-after    -> chosen sing-box server -> Tor
-//   tor-aether   -> Aether (WARP) -> Tor
-// Aether-after-Tor is not offered: the Aether child process cannot
-// dial its gateway through Tor in this build. Bridge lines may be
-// plain, obfs4, snowflake, meek_lite or webtunnel; the pluggable
-// transports run through the bundled lyrebird binary.
+/*
+ * ---- Tor (bundled Tor daemon via the sing-box tor outbound) ----
+ * The desktop core library execs a tor binary despite the
+ * with_embedded_tor tag, so Veloce bundles the official Tor
+ * daemon (expert bundle) plus lyrebird for pluggable transports.
+ * Modes (traffic
+ * order, exit last):
+ *   alone        -> Tor
+ *   server-after -> Tor -> chosen sing-box server (any protocol)
+ *   tor-after    -> chosen sing-box server -> Tor
+ *   tor-aether   -> Aether (WARP) -> Tor
+ * Aether-after-Tor is not offered: the Aether child process cannot
+ * dial its gateway through Tor in this build. Bridge lines may be
+ * plain, obfs4, snowflake, meek_lite or webtunnel; the pluggable
+ * transports run through the bundled lyrebird binary.
+ */
 export interface TorSettings {
   mode: string;
   exitCountry: string; // "" = Tor chooses; else ISO country
@@ -1611,9 +1683,11 @@ export function torError(t: TorSettings): string {
   for (const line of t.bridges.split(/\r?\n/)) {
     const bridge = line.trim();
     if (!bridge) continue;
-    // A bridge line is "[transport] address:port [fingerprint]
-    // [options]"; reject control characters and lines with no
-    // address:port so a paste mistake fails here, not in Tor.
+    /*
+     * A bridge line is "[transport] address:port [fingerprint]
+     * [options]"; reject control characters and lines with no
+     * address:port so a paste mistake fails here, not in Tor.
+     */
     if (
       /[\u0000-\u001f]/.test(bridge) ||
       !/\S+:\d{1,5}(\s|$)/.test(bridge)
@@ -1622,9 +1696,11 @@ export function torError(t: TorSettings): string {
   }
   return "";
 }
-// BridgeDB (bridges.torproject.org/options) hands out plain
-// (vanilla), obfs4 and webtunnel bridges; snowflake/meek_lite
-// lines are manual-paste only (e.g. from @GetBridgesBot).
+/*
+ * BridgeDB (bridges.torproject.org/options) hands out plain
+ * (vanilla), obfs4 and webtunnel bridges; snowflake/meek_lite
+ * lines are manual-paste only (e.g. from @GetBridgesBot).
+ */
 export const bridgeTransports = ["vanilla", "obfs4", "webtunnel"];
 export function torBridgeUrl(transport: string, ipv6: boolean): string {
   const type = bridgeTransports.includes(transport) ? transport : "obfs4";
@@ -1653,6 +1729,7 @@ export function validBridgeLine(line: string): boolean {
   if (next && /^[0-9a-fA-F]+$/.test(next) && next.length !== 40) return false;
   return parts.slice(at + 1).every((p) => !/[<>"']/.test(p));
 }
+/** Pull valid Tor bridge lines out of pasted text. */
 export function extractBridges(text: string): string[] {
   const out: string[] = [];
   for (const raw of String(text || "").split(/\r?\n/)) {
@@ -1661,6 +1738,7 @@ export function extractBridges(text: string): string[] {
   }
   return out;
 }
+/** Merge newly fetched bridges into the stored list without duplicates. */
 export function mergeBridges(
   existing: string,
   incoming: string[],
@@ -1680,6 +1758,7 @@ export function mergeBridges(
   }
   return { bridges: lines.join("\n"), added };
 }
+/** Coerce a stored raw node into complete Tor settings. */
 export function torSettings(raw: Obj): TorSettings {
   const t = raw?.tor || {};
   return {
@@ -1738,10 +1817,12 @@ export function nativeTor(raw: string): Obj | null {
   return { outbounds: entries };
 }
 
-// ---- Custom routing rules ----
-// User rules are evaluated top to bottom; the first enabled rule
-// that matches decides proxy, direct or block. They are applied
-// before the region routing and split-tunneling rules.
+/*
+ * ---- Custom routing rules ----
+ * User rules are evaluated top to bottom; the first enabled rule
+ * that matches decides proxy, direct or block. They are applied
+ * before the region routing and split-tunneling rules.
+ */
 export interface CustomRule {
   id: string;
   name: string;
@@ -1766,6 +1847,7 @@ export const blankRule = (id: string): CustomRule => ({
   processNames: "",
   network: "",
 });
+/** Coerce stored custom routing rules into a bounded, valid list. */
 export function readRules(value: any): CustomRule[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -1786,6 +1868,7 @@ export function readRules(value: any): CustomRule[] {
       network: ["tcp", "udp"].includes(r.network) ? r.network : "",
     }));
 }
+/** Validate one custom routing rule; returns a message key or "". */
 export function ruleError(rule: CustomRule): string {
   if (!["proxy", "direct", "block"].includes(rule.action))
     return "Invalid routing rule action";
@@ -1849,6 +1932,7 @@ export function coreRule(rule: CustomRule): Obj {
 }
 
 // ---- LAN/Wi-Fi sharing ----
+/** Validate the LAN sharing settings; returns a message key or "". */
 export function lanError(s: Obj): string {
   if (!["mixed", "socks", "http"].includes(s.lanProtocol))
     return "Invalid LAN protocol";
@@ -1879,10 +1963,12 @@ export function lanLink(s: Obj, lanIp: string): string {
   return `${scheme}://${auth}${lanIp}:${Number(s.lanPort)}`;
 }
 
-// ---- Exit location (Home server card) ----
-// Queried through the tunnel/proxy mixed inbound: ipwho.is first,
-// freeipapi.com as fallback. First try 2 seconds after connecting,
-// up to 5 tries total; if none answers, only the globe icon shows.
+/*
+ * ---- Exit location (Home server card) ----
+ * Queried through the tunnel/proxy mixed inbound: ipwho.is first,
+ * freeipapi.com as fallback. First try 2 seconds after connecting,
+ * up to 5 tries total; if none answers, only the globe icon shows.
+ */
 export interface ExitLocation {
   ip: string;
   country: string;
@@ -1920,17 +2006,19 @@ export function parseFreeIpApi(j: Obj): ExitLocation | null {
 // every 2s, 5 tries total.
 export const exitRetryDelays = [2000, 2000, 2000, 2000, 2000];
 
-// Session-level exit-location store, deliberately outside React:
-// once a connection's exit location is known (or all tries have
-// failed and only the globe shows) it stays for that connection.
-// Tab/page switches, opening the server list, window focus loss
-// and regain, and React remounts/re-renders only re-read this
-// store -- they never clear it and never refetch. It is reset
-// only when the connection identity changes: disconnect, or a
-// new connection (server/profile/chain/mode switch, reconnect).
-// The lookup itself also lives here, so unmounting a component
-// cannot cancel it or start a duplicate, and a result that
-// arrives after the identity changed is discarded as stale.
+/*
+ * Session-level exit-location store, deliberately outside React:
+ * once a connection's exit location is known (or all tries have
+ * failed and only the globe shows) it stays for that connection.
+ * Tab/page switches, opening the server list, window focus loss
+ * and regain, and React remounts/re-renders only re-read this
+ * store -- they never clear it and never refetch. It is reset
+ * only when the connection identity changes: disconnect, or a
+ * new connection (server/profile/chain/mode switch, reconnect).
+ * The lookup itself also lives here, so unmounting a component
+ * cannot cancel it or start a duplicate, and a result that
+ * arrives after the identity changed is discarded as stale.
+ */
 export interface ExitSession {
   key: string;
   location: ExitLocation | null;
@@ -1949,6 +2037,7 @@ const notifyExit = () => {
     : null;
   for (const listener of exitListeners) listener(snapshot);
 };
+/** Current exit-location session snapshot for the home card. */
 export function exitSnapshot(): ExitSession | null {
   return exitSession
     ? {
@@ -1958,15 +2047,18 @@ export function exitSnapshot(): ExitSession | null {
       }
     : null;
 }
+/** Subscribe to exit-location changes; returns the unsubscribe. */
 export function subscribeExit(
   listener: (s: ExitSession | null) => void,
 ): () => void {
   exitListeners.add(listener);
   return () => exitListeners.delete(listener);
 }
-// Start the lookup for a connection identity unless it is already
-// running or settled for that exact identity. Calling this again
-// with the same key (remount, tab switch, refocus) is a no-op.
+/*
+ * Start the lookup for a connection identity unless it is already
+ * running or settled for that exact identity. Calling this again
+ * with the same key (remount, tab switch, refocus) is a no-op.
+ */
 export function ensureExitLocation(
   key: string,
   fetchExit: () => Promise<ExitLocation | null>,
@@ -2016,13 +2108,16 @@ export function clearExitLocation(key?: string): void {
   notifyExit();
 }
 
-// Reset every setting to its default. Servers, profiles, favorites
-// and the vault password are not settings and are kept; the
-// interface language is kept so the UI does not switch language
-// under the user.
+/*
+ * Reset every setting to its default. Servers, profiles, favorites
+ * and the vault password are not settings and are kept; the
+ * interface language is kept so the UI does not switch language
+ * under the user.
+ */
 export function resetSettings(current: Obj): Obj {
   return { ...defaults, lang: current.lang || defaults.lang };
 }
+/** Validate the system-proxy port; returns a message key or "". */
 export function proxyPortError(s: Obj): string {
   const port = Number(s.proxyPort);
   return Number.isInteger(port) && port >= 1024 && port <= 65535

@@ -1,4 +1,9 @@
 //! Encrypted vault for profiles and secrets at rest.
+//!
+//! The whole store (servers, sources, settings) is one AES-256-GCM
+//! blob, keyed either by a device key kept beside it or, when the
+//! user sets a password, by an Argon2-derived key. Writes are atomic
+//! so a crash mid-save cannot corrupt the only copy.
 use crate::{err, Result};
 use aes_gcm::{
     aead::{Aead, KeyInit},
@@ -30,6 +35,7 @@ fn secret(pass: &str, salt: &[u8; 16]) -> Result<Key> {
     Ok(key)
 }
 impl Vault {
+    /// Open (creating if needed) the vault directory.
     pub fn new(base: PathBuf) -> Result<Self> {
         fs::create_dir_all(&base).map_err(err)?;
         #[cfg(unix)]
@@ -61,6 +67,7 @@ impl Vault {
                 .map_err(|_| "Invalid device key")?,
         ))
     }
+    /// Load and decrypt the store, reporting locked/protected state.
     pub fn load(&self, pass: Option<String>) -> Result<Value> {
         let mut slot = self.key.lock().map_err(err)?;
         let file = self.base.join("profiles.vlt");
@@ -91,6 +98,7 @@ impl Vault {
         *slot = Some((key, salt, protected));
         Ok(json!({"data":parsed,"locked":false,"protected":protected}))
     }
+    /// Encrypt and atomically persist the store.
     pub fn save(&self, data: Value, new_pass: Option<String>) -> Result<()> {
         let mut slot = self.key.lock().map_err(err)?;
         let mut key = slot.clone().ok_or("Locked")?;
