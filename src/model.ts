@@ -2356,3 +2356,33 @@ export function proxyPortError(s: Obj): string {
     ? ""
     : "Proxy port must be 1024–65535";
 }
+
+/*
+ * Sliding-window runner for bulk delay tests: `concurrency`
+ * workers pull from one shared queue, so that many probes are
+ * in flight at once and the moment one finishes its worker
+ * pulls the next server — no batch barrier, results land as
+ * they finish. `current` lets a Stop cancel the batch: once
+ * it returns false, workers take no new items. Kept pure and
+ * UI-free so the unit tests can prove the window really
+ * holds `concurrency` probes in flight and refills at once.
+ */
+export async function runSlidingWindow<T>(
+  queue: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<void>,
+  current: () => boolean = () => true,
+): Promise<void> {
+  const items = queue.slice();
+  const runners = Math.max(
+    1,
+    Math.min(10, Math.round(Number(concurrency)) || 5, items.length || 1),
+  );
+  const run = async () => {
+    while (items.length && current()) {
+      const item = items.shift()!;
+      await worker(item);
+    }
+  };
+  await Promise.all(Array.from({ length: runners }, () => run()));
+}

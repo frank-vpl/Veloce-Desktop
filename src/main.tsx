@@ -70,6 +70,7 @@ import {
   selectedSourceId,
   protocol,
   openvpnCredentialTarget,
+  runSlidingWindow,
   withOpenVPNCredentials,
   bytes,
   clock,
@@ -352,8 +353,35 @@ function App() {
       Object.fromEntries(Object.entries(ds).filter(([, v]) => v !== 0)),
     );
   };
+  async function probeOne(n: Server) {
+    measure((ds) => ({ ...ds, [n.id]: 0 }));
+    let value = -1;
+    try {
+      if (preview) {
+        await new Promise((r) => setTimeout(r, 240));
+        value = [28, 36, 49, 61, 103, 114, 129, 169][list.indexOf(n)] || 76;
+      } else
+        value = await invoke<number>("probe", {
+          request: { node: n, settings: s },
+        });
+    } catch {}
+    return value;
+  }
   async function test(nodes: Server[]) {
-    if (testing) return cancel();
+    if (testing) {
+      /*
+       * A manual single test while the list is testing runs
+       * at once beside the bulk window; it neither waits
+       * for the list nor cancels it. Test all still stops
+       * the batch.
+       */
+      const single = nodes.filter(delayTestable);
+      if (single.length !== 1) return cancel();
+      const n = single[0];
+      const value = await probeOne(n);
+      measure((ds) => ({ ...ds, [n.id]: value }));
+      return;
+    }
     const queue = nodes.filter(delayTestable).slice();
     if (!queue.length) return;
     const id = ++seq.current;
@@ -370,38 +398,22 @@ function App() {
       ...ds,
       ...Object.fromEntries(queue.map((n) => [n.id, 0])),
     }));
-    const run = async () => {
-      while (queue.length && seq.current === id) {
-        const n = queue.shift()!;
-        measure((ds) => ({ ...ds, [n.id]: 0 }));
-        let value = -1;
-        try {
-          if (preview) {
-            await new Promise((r) => setTimeout(r, 240));
-            value = [28, 36, 49, 61, 103, 114, 129, 169][list.indexOf(n)] || 76;
-          } else
-            value = await invoke<number>("probe", {
-              request: { node: n, settings: s },
-            });
-        } catch {}
-        if (seq.current === id) measure((ds) => ({ ...ds, [n.id]: value }));
-      }
-    };
     /*
      * Several servers at the same time (Settings -> Real Delay,
-     * 1-10, default 5, like Android): each runner pulls the
-     * next server from the shared queue, so results land as
-     * they finish and Stop cancels the whole batch.
+     * 1-10, default 5, like Android): runSlidingWindow keeps
+     * that many probes in flight and refills the moment one
+     * finishes, so results land as they finish and Stop
+     * cancels the whole batch.
      */
-    const runners = Math.max(
-      1,
-      Math.min(
-        10,
-        Math.round(Number(s.testConcurrency)) || 5,
-        queue.length,
-      ),
+    await runSlidingWindow(
+      queue,
+      Number(s.testConcurrency),
+      async (n) => {
+        const value = await probeOne(n);
+        if (seq.current === id) measure((ds) => ({ ...ds, [n.id]: value }));
+      },
+      () => seq.current === id,
     );
-    await Promise.all(Array.from({ length: runners }, () => run()));
     if (seq.current === id) {
       testingNow(false);
       record(t("Test complete"));
@@ -846,7 +858,7 @@ function App() {
                     ? "yellow"
                     : "green")
             }
-            disabled={busy || testing}
+            disabled={busy}
             onClick={() => test([n])}
             title={t("Test")}
             dir="ltr"

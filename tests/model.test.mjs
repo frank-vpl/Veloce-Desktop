@@ -1133,3 +1133,59 @@ test("Hiddify protocols: manual validation and import round-trip", async () => {
     finalmask: { tcp: [{ type: "fragment", settings: { packets: "tlshello" } }] } };
   assert.deepEqual(unpack({ outbounds: [xhttp] }, "src")[0].raw, xhttp);
 });
+
+import { runSlidingWindow } from "../src/model.ts";
+test("bulk delay window holds concurrency in flight and refills at once", async () => {
+  const started = [];
+  const finished = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const gates = new Map();
+  const worker = (n) => {
+    started.push(n);
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    return new Promise((resolve) =>
+      gates.set(n, () => {
+        inFlight--;
+        finished.push(n);
+        resolve();
+      }),
+    );
+  };
+  const done = runSlidingWindow([1, 2, 3, 4, 5, 6, 7, 8], 5, worker);
+  await new Promise((r) => setTimeout(r, 10));
+  // Five at once, not one by one.
+  assert.deepEqual(started, [1, 2, 3, 4, 5]);
+  assert.equal(maxInFlight, 5);
+  // Three finish while two are still pending: the next three
+  // start immediately, without waiting for the pending two.
+  gates.get(1)();
+  gates.get(3)();
+  gates.get(5)();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(started, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(finished, [1, 3, 5]);
+  for (const n of [2, 4, 6, 7, 8]) gates.get(n)();
+  await done;
+  assert.equal(maxInFlight, 5);
+});
+test("bulk delay window clamps concurrency to 1-10", async () => {
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const worker = async () => {
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise((r) => setTimeout(r, 5));
+    inFlight--;
+  };
+  await runSlidingWindow([1, 2, 3], 1, worker);
+  assert.equal(maxInFlight, 1);
+  maxInFlight = 0;
+  await runSlidingWindow(
+    Array.from({ length: 20 }, (_, i) => i),
+    99,
+    worker,
+  );
+  assert.equal(maxInFlight, 10);
+});

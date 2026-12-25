@@ -4,6 +4,22 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.18] - 2026-12-25
+
+### Fixed
+- **Manual ping during a bulk test is immediate**: tapping
+  one server while the list is testing now probes it at
+  once beside the bulk window instead of cancelling the
+  batch (the row's Test button also stays enabled during
+  a bulk test). Test all still stops the batch.
+- **Bulk window proven by tests**: the sliding-window
+  runner is shared, pure code with unit tests proving it
+  holds the chosen concurrency (1-10, default 5) in
+  flight and refills the moment a server finishes, with
+  no batch barrier.
+
+---
+
 ## [0.3.17] - 2026-12-25
 
 ### Changed

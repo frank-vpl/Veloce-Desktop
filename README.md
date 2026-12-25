@@ -31,7 +31,7 @@ Cloudflare WARP profiles, the Psiphon core, and the bundled Tor core **0.4.9.18*
 Tor daemon, expert bundle) for Tor profiles. No separate core installation is needed; release
 packages include all cores.
 
-> **Status:** version **0.3.17** is published on GitHub Releases. Windows builds are unsigned and
+> **Status:** version **0.3.18** is published on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
