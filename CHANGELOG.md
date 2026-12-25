@@ -4,6 +4,17 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.17] - 2026-12-25
+
+### Changed
+- **Timeout and concurrency are select boxes**: "Timeout
+  per request" (2-30 seconds) and "Servers tested at
+  once" (1-10) in Settings → Real Delay are dropdowns
+  now, like Language and Android — no numeric field that
+  can stick or fail to parse.
+
+---
+
 ## [0.3.16] - 2026-12-25
 
 ### Removed

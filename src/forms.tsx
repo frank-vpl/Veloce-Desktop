@@ -2682,6 +2682,25 @@ export function Settings({
       </select>
     </Label>
   );
+  /*
+   * Numeric select box (timeout, concurrency): the value
+   * stays a number, and there is no numeric field that can
+   * stick or fail to parse.
+   */
+  const selectNum = (k: string, title: string, min: number, max: number) => (
+    <Label title={t(title)}>
+      <select
+        value={Math.max(min, Math.min(max, Number(s[k]) || min))}
+        onChange={(e) => set(k, Number(e.target.value))}
+      >
+        {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
+          <option value={n} key={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </Label>
+  );
   const group = (title: string, items: ReactNode) => (
     <section className="panel options">
       <h3>{t(title)}</h3>
@@ -2971,8 +2990,18 @@ export function Settings({
                     icmp: "ICMP",
                   })}
                   {input("target", "Test URL")}
-                  {input("timeout", "Timeout (s)", 2, 30)}
-                  {input("testConcurrency", "Servers tested at once · 1–10", 1, 10)}
+                  {selectNum(
+                    "timeout",
+                    "Timeout per request · 2–30 seconds",
+                    2,
+                    30,
+                  )}
+                  {selectNum(
+                    "testConcurrency",
+                    "Servers tested at once · 1–10",
+                    1,
+                    10,
+                  )}
                   {toggle("warm", "Warm")}
                   <p>
                     {t(
