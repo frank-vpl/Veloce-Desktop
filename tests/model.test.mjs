@@ -1170,7 +1170,7 @@ test("bulk delay window holds concurrency in flight and refills at once", async 
   await done;
   assert.equal(maxInFlight, 5);
 });
-test("bulk delay window clamps concurrency to 1-10", async () => {
+test("bulk delay window clamps concurrency to 1-32", async () => {
   let inFlight = 0;
   let maxInFlight = 0;
   const worker = async () => {
@@ -1183,9 +1183,35 @@ test("bulk delay window clamps concurrency to 1-10", async () => {
   assert.equal(maxInFlight, 1);
   maxInFlight = 0;
   await runSlidingWindow(
-    Array.from({ length: 20 }, (_, i) => i),
+    Array.from({ length: 47 }, (_, i) => i),
     99,
     worker,
   );
-  assert.equal(maxInFlight, 10);
+  assert.equal(maxInFlight, 32);
+});
+
+
+test("old default upgrades once and custom concurrency stays selected", () => {
+  assert.equal(normalizeSettings(undefined).testConcurrency, 32);
+  assert.equal(normalizeSettings({ testConcurrency: 5 }).testConcurrency, 32);
+  assert.equal(normalizeSettings({ testConcurrency: 3 }).testConcurrency, 3);
+  assert.equal(normalizeSettings({ testConcurrency: 5, testConcurrencyV2: true }).testConcurrency, 5);
+  assert.equal(normalizeSettings({ testConcurrency: 100 }).testConcurrency, 32);
+});
+
+test("stopping a 47-server run prevents any further probes from starting", async () => {
+  let current = true;
+  const started = [];
+  const gates = [];
+  const done = runSlidingWindow(
+    Array.from({ length: 47 }, (_, i) => i),
+    32,
+    (n) => new Promise((resolve) => { started.push(n); gates.push(resolve); }),
+    () => current,
+  );
+  assert.equal(started.length, 32);
+  current = false;
+  gates.forEach((resolve) => resolve());
+  await done;
+  assert.equal(started.length, 32);
 });

@@ -2998,9 +2998,9 @@ export function Settings({
                   )}
                   {selectNum(
                     "testConcurrency",
-                    "Servers tested at once · 1–10",
+                    "Servers tested at once · 1–32",
                     1,
-                    10,
+                    32,
                   )}
                   {toggle("warm", "Warm")}
                   <p>

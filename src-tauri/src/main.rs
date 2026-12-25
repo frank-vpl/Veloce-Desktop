@@ -10,6 +10,7 @@
  */
 mod aether;
 mod config;
+mod delay;
 mod guard;
 mod lan;
 mod proxy;
@@ -48,6 +49,7 @@ struct App {
     cancel: Arc<AtomicBool>,
     // Same idea for the Aether editor's endpoint scan / key generation.
     op_cancel: Arc<AtomicBool>,
+    probes: delay::Manager,
 }
 type Shared = Arc<App>;
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
@@ -549,7 +551,16 @@ async fn stats(state: State<'_, Shared>) -> Result<Value> {
     })
     .await
 }
-fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
+fn measure(
+    req: Request,
+    base: &std::path::Path,
+    manager: &delay::Manager,
+    lease: &delay::Lease,
+) -> Result<u64> {
+    let cancel = &lease.cancel;
+    if cancel.load(Ordering::SeqCst) {
+        return Err(delay::STOPPED.into());
+    }
     let s = &req.settings;
     let timeout = Duration::from_secs(config::number(s, "timeout", 2, 30)?);
     let raw = &req.node["raw"];
@@ -667,13 +678,22 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
                 custom => custom,
             };
             let url = checked_url(target, true)?;
-            let session = Session::start(&req, true, base, &AtomicBool::new(false))?;
+            // The common case uses a prepared, isolated route. Only
+            // special/unsupported profiles need a separate cold core.
+            let _permit;
+            let _session;
+            let proxy = if let Some(route) = &lease.route {
+                reqwest::Proxy::all(format!("http://127.0.0.1:{}", route.port))
+                    .map_err(err)?
+                    .basic_auth("veloce-probe", &route.password)
+            } else {
+                _permit = manager.legacy_permit(cancel)?;
+                _session = Session::start(&req, true, base, cancel)?;
+                reqwest::Proxy::all(format!("http://127.0.0.1:{}", _session.port)).map_err(err)?
+            };
             let client = reqwest::blocking::Client::builder()
                 .no_proxy()
-                .proxy(
-                    reqwest::Proxy::all(format!("http://127.0.0.1:{}", session.port))
-                        .map_err(err)?,
-                )
+                .proxy(proxy)
                 .timeout(timeout)
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
@@ -685,12 +705,14 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
              * the second — one round trip, the unified delay
              * Hiddify shows — and either request failing fails
              * the test. Cold reports the single request
-             * including the connect. Bulk tests already run
-             * several of these probes at once (Settings ->
-             * Real Delay, 1-10, default 5): each probe is its
-             * own core session on its own loopback port.
+             * including the connect. The shared core only
+             * removes startup overhead; per-profile measurement
+             * semantics and the selected test URL are unchanged.
              */
             let measure = || -> Result<u64> {
+                if cancel.load(Ordering::SeqCst) {
+                    return Err(delay::STOPPED.into());
+                }
                 let start = Instant::now();
                 let response = client
                     .head(url.clone())
@@ -711,9 +733,34 @@ fn measure(req: Request, base: &std::path::Path) -> Result<u64> {
     }
 }
 #[tauri::command]
-async fn probe(state: State<'_, Shared>, request: Request) -> Result<u64> {
+async fn prepare_probes(
+    state: State<'_, Shared>,
+    batch_id: u64,
+    nodes: Vec<Value>,
+    settings: Value,
+) -> Result<()> {
+    let manager = state.probes.clone();
+    blocking(move || manager.prepare(batch_id, nodes, settings)).await
+}
+
+#[tauri::command]
+async fn cancel_probes(state: State<'_, Shared>, batch_id: u64) -> Result<()> {
+    let manager = state.probes.clone();
+    blocking(move || manager.cancel(batch_id)).await
+}
+
+#[tauri::command]
+async fn probe(state: State<'_, Shared>, request: Request, batch_id: u64) -> Result<u64> {
     let app = state.inner().clone();
-    blocking(move || measure(request, &app.vault.base)).await
+    blocking(move || {
+        let lease = app.probes.lease(batch_id, &request)?;
+        let result = measure(request, &app.vault.base, &app.probes, &lease);
+        if lease.cancel.load(Ordering::SeqCst) {
+            return Err(delay::STOPPED.into());
+        }
+        result
+    })
+    .await
 }
 fn location(handle: &tauri::AppHandle) -> Result<(PathBuf, bool)> {
     let exe = std::env::current_exe().map_err(err)?;
@@ -759,6 +806,7 @@ fn main() {
                 session: Mutex::new(None),
                 cancel: Arc::new(AtomicBool::new(false)),
                 op_cancel: Arc::new(AtomicBool::new(false)),
+                probes: delay::Manager::default(),
                 vault,
                 portable,
             }));
@@ -833,6 +881,8 @@ fn main() {
             lan_stop,
             lan_status,
             exit_location,
+            prepare_probes,
+            cancel_probes,
             probe,
             update,
             import_profiles,
@@ -842,6 +892,7 @@ fn main() {
         .expect("Veloce startup failed");
     app.run(|handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {
+            let _ = handle.state::<Shared>().probes.cancel(u64::MAX);
             let _ = stop(&handle.state::<Shared>());
             // Real exit also ends the persistent elevated TUN helper;
             // disconnects and server switches keep it for reuse.

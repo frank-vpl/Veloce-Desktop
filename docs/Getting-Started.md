@@ -28,9 +28,9 @@ Veloce data, not OS-managed WebView caches.
 2. Select a server. Optionally run a delay test from **Servers** — URL test (default, Warm unified delay like Android/Hiddify: the request runs twice on the same connection and only the second is reported; real request
    through the server), TCP or ICMP; the type is selectable in **Settings**. WireGuard,
    OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale and Tor have no delay test in any mode:
-   their rows have no Test button and Test all skips them. Tests measure 5 servers at
+   their rows have no Test button and Test all skips them. Tests measure up to 32 servers at
    the same time by default ("Servers tested at once" in Settings → Real Delay takes
-   1-10). Overview shows no ping; delay results live in the
+   1-32). Ordinary URL probes share a dedicated core prepared when the server list opens. Overview shows no ping; delay results live in the
    server list.
 3. Choose the mode **before** connecting:
    - **VPN** (TUN, default) — captures traffic through a virtual interface and needs

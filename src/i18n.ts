@@ -68,13 +68,13 @@ const extra: Record<string, string[]> = {
     "添加配置",
     "Profil ekle",
   ],
-  "Servers tested at once · 1–10": [
-    "سرورهای هم‌زمان در تست · ۱ تا ۱۰",
-    "خوادم تُختبر معًا · 1–10",
-    "Gleichzeitig getestete Server · 1–10",
-    "Серверов тестируется одновременно · 1–10",
-    "同时测试的服务器数 · 1–10",
-    "Aynı anda test edilen sunucu · 1–10",
+  "Servers tested at once · 1–32": [
+    "سرورهای هم‌زمان در تست · ۱ تا ۳۲",
+    "خوادم تُختبر معًا · 1–32",
+    "Gleichzeitig getestete Server · 1–32",
+    "Серверов тестируется одновременно · 1–32",
+    "同时测试的服务器数 · 1–32",
+    "Aynı anda test edilen sunucu · 1–32",
   ],
   "Tap to test ping again": [
     "برای تست دوباره پینگ بزن",

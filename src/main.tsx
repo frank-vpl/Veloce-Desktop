@@ -6,7 +6,7 @@
  * call into the Rust backend. Forms live in forms.tsx, the domain model
  * in model.ts and purely visual pieces in visual.tsx.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -207,6 +207,21 @@ function App() {
     serial = useRef(Promise.resolve()),
     last = useRef(0),
     seq = useRef(0),
+    nextBatch = useRef(Date.now() * 1000),
+    prepared = useRef<{
+      id: number;
+      key: string;
+      pending?: Promise<void>;
+    } | undefined>(undefined),
+    suppressedWarm = useRef(""),
+    activeTest = useRef<{
+      id: number;
+      batchId: number;
+      ready: Promise<void>;
+      settings: Obj;
+      pending: Set<string>;
+      extra: Set<Promise<void>>;
+    } | undefined>(undefined),
     checking = useRef(false),
     action = useRef<() => void>(() => {}),
     started = useRef(false);
@@ -346,15 +361,82 @@ function App() {
     pickPreset(presetType);
     dialog("import");
   }
+  // Prepare the selected subscription, not the current search/sort results.
+  // This keeps the same isolated core warm as the user searches or sorts.
+  const warmNodes = useMemo(
+    () =>
+      d.sources
+        .filter((source) => !group || source.id === group)
+        .flatMap((source) => source.nodes)
+        .filter(delayTestable)
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    [d.sources, group],
+  );
+  const warmKey = useMemo(() => JSON.stringify([warmNodes, s]), [warmNodes, s]);
+
+  function retirePrepared() {
+    const old = prepared.current;
+    prepared.current = undefined;
+    if (old && !preview)
+      invoke("cancel_probes", { batchId: old.id }).catch(() => {});
+  }
+
+  function prepareBatch(nodes: Server[], settings: Obj, key: string) {
+    if (prepared.current?.key !== key) {
+      retirePrepared();
+      nextBatch.current = Math.max(nextBatch.current + 1, Date.now() * 1000);
+      prepared.current = { id: nextBatch.current, key };
+    }
+    const batch = prepared.current!;
+    // An early tap joins the in-flight prewarm. Later taps recheck the
+    // backend cache, which can expire after three minutes of inactivity.
+    if (!batch.pending) {
+      const pending = preview
+        ? Promise.resolve()
+        : invoke<void>("prepare_probes", {
+            batchId: batch.id,
+            nodes,
+            settings,
+          });
+      batch.pending = pending;
+      const clear = () => {
+        if (batch.pending === pending) batch.pending = undefined;
+      };
+      void pending.then(clear, clear);
+    }
+    return { id: batch.id, ready: batch.pending! };
+  }
+
+  useEffect(() => {
+    if (activeTest.current || busy) return;
+    if (page !== 1 || !warmNodes.length || s.test !== "url") {
+      suppressedWarm.current = "";
+      retirePrepared();
+      return;
+    }
+    // Stop really stops: do not immediately prewarm the stopped group
+    // again. Opening another group or explicitly testing can start it.
+    if (suppressedWarm.current === warmKey) return;
+    // Start the probe-only core on opening the list, before Test all.
+    const timer = window.setTimeout(() => {
+      if (!activeTest.current)
+        prepareBatch(warmNodes, s, warmKey).ready.catch(() => {});
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [page, warmKey, busy, testing]);
+
   const cancel = () => {
     seq.current++;
+    if (page === 1) suppressedWarm.current = warmKey;
+    activeTest.current = undefined;
+    retirePrepared();
     testingNow(false);
     measure((ds) =>
       Object.fromEntries(Object.entries(ds).filter(([, v]) => v !== 0)),
     );
   };
-  async function probeOne(n: Server) {
-    measure((ds) => ({ ...ds, [n.id]: 0 }));
+
+  async function probeOne(n: Server, batchId: number, settings: Obj) {
     let value = -1;
     try {
       if (preview) {
@@ -362,61 +444,99 @@ function App() {
         value = [28, 36, 49, 61, 103, 114, 129, 169][list.indexOf(n)] || 76;
       } else
         value = await invoke<number>("probe", {
-          request: { node: n, settings: s },
+          request: { node: n, settings },
+          batchId,
         });
     } catch {}
     return value;
   }
+
   async function test(nodes: Server[]) {
-    if (testing) {
-      /*
-       * A manual single test while the list is testing runs
-       * at once beside the bulk window; it neither waits
-       * for the list nor cancels it. Test all still stops
-       * the batch.
-       */
-      const single = nodes.filter(delayTestable);
-      if (single.length !== 1) return cancel();
-      const n = single[0];
-      const value = await probeOne(n);
-      measure((ds) => ({ ...ds, [n.id]: value }));
+    const queue = [
+      ...new Map(nodes.filter(delayTestable).map((n) => [n.id, n])).values(),
+    ];
+    if (!queue.length) return;
+    const existing = activeTest.current;
+    if (existing) {
+      // A manual row test may join the active core, but never duplicate
+      // a queued probe or write a stale result after Stop.
+      if (
+        queue.length !== 1 ||
+        existing.pending.has(queue[0].id) ||
+        existing.extra.size >= 1
+      )
+        return;
+      const n = queue[0];
+      existing.pending.add(n.id);
+      measure((ds) => ({ ...ds, [n.id]: 0 }));
+      const extra = (async () => {
+        let value = -1;
+        try {
+          await existing.ready;
+          if (seq.current !== existing.id) return;
+          value = await probeOne(n, existing.batchId, existing.settings);
+        } catch {}
+        if (seq.current === existing.id) {
+          existing.pending.delete(n.id);
+          measure((ds) => ({ ...ds, [n.id]: value }));
+        }
+      })();
+      existing.extra.add(extra);
+      void extra.then(() => existing.extra.delete(extra));
       return;
     }
-    const queue = nodes.filter(delayTestable).slice();
-    if (!queue.length) return;
     const id = ++seq.current;
+    suppressedWarm.current = "";
     testingNow(true);
-    /*
-     * Manual test feedback is immediate: every queued server
-     * shows as testing at once, results land as each probe
-     * finishes, and the runners below are a sliding window —
-     * the moment one server finishes, that runner pulls the
-     * next, so the concurrency count stays in flight with no
-     * batch wait.
-     */
     measure((ds) => ({
       ...ds,
       ...Object.fromEntries(queue.map((n) => [n.id, 0])),
     }));
-    /*
-     * Several servers at the same time (Settings -> Real Delay,
-     * 1-10, default 5, like Android): runSlidingWindow keeps
-     * that many probes in flight and refills the moment one
-     * finishes, so results land as they finish and Stop
-     * cancels the whole batch.
-     */
-    await runSlidingWindow(
-      queue,
-      Number(s.testConcurrency),
-      async (n) => {
-        const value = await probeOne(n);
-        if (seq.current === id) measure((ds) => ({ ...ds, [n.id]: value }));
-      },
-      () => seq.current === id,
-    );
-    if (seq.current === id) {
-      testingNow(false);
-      record(t("Test complete"));
+    const groupNodes = page === 1 && s.test === "url" ? warmNodes : queue;
+    const key =
+      groupNodes === warmNodes ? warmKey : JSON.stringify([groupNodes, s]);
+    const batch = prepareBatch(groupNodes, s, key);
+    const run = {
+      id,
+      batchId: batch.id,
+      ready: batch.ready,
+      settings: s,
+      pending: new Set(queue.map((n) => n.id)),
+      extra: new Set<Promise<void>>(),
+    };
+    activeTest.current = run;
+    try {
+      await run.ready;
+      if (seq.current !== id) return;
+      await runSlidingWindow(
+        queue,
+        Number(s.testConcurrency),
+        async (n) => {
+          const value = await probeOne(n, run.batchId, run.settings);
+          if (seq.current === id) {
+            run.pending.delete(n.id);
+            measure((ds) => ({ ...ds, [n.id]: value }));
+          }
+        },
+        () => seq.current === id,
+      );
+      while (run.extra.size && seq.current === id)
+        await Promise.all([...run.extra]);
+    } catch {
+      if (seq.current === id)
+        measure((ds) => ({
+          ...ds,
+          ...Object.fromEntries([...run.pending].map((nodeId) => [nodeId, -1])),
+        }));
+    } finally {
+      if (seq.current === id) {
+        activeTest.current = undefined;
+        // Cold runs must not inherit mux pools/connections from a prior
+        // run. A fresh core can still be prepared while reading results.
+        if (run.settings.warm !== true) retirePrepared();
+        testingNow(false);
+        record(t("Test complete"));
+      }
     }
   }
   /*
@@ -1184,7 +1304,7 @@ function App() {
                 <button
                   className="subtle"
                   disabled={busy || (!testing && !visible.some(delayTestable))}
-                  onClick={() => test(visible)}
+                  onClick={() => (testing ? cancel() : test(visible))}
                 >
                   <Activity size={17} />
                   {t(testing ? "Stop" : "Test all")}

@@ -265,9 +265,15 @@ fn supervise(port: &str, key: &str) -> Result<()> {
     }
     let mut data = vec![0; size];
     stream.read_exact(&mut data).map_err(err)?;
-    let (req, port, api, secret, probe): (Request, u16, u16, String, bool) =
-        serde_json::from_slice(&data).map_err(err)?;
-    let mut core = spawn_core(&req, port, api, &secret, probe)?;
+    let payload: Value = serde_json::from_slice(&data).map_err(err)?;
+    let mut core = if let Some(config) = payload.get("probe_group") {
+        // Only the authenticated parent sends this generated, probe-only config.
+        spawn_core_config(&root()?, config)?
+    } else {
+        let (req, port, api, secret, probe): (Request, u16, u16, String, bool) =
+            serde_json::from_value(payload).map_err(err)?;
+        spawn_core(&req, port, api, &secret, probe)?
+    };
     stream
         .set_read_timeout(Some(Duration::from_millis(250)))
         .map_err(err)?;
@@ -292,15 +298,18 @@ fn supervise(port: &str, key: &str) -> Result<()> {
 fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> Result<Core> {
     let root = root()?;
     let config = config::build(req, &root, port, api, secret, probe)?;
+    spawn_core_config(&root, &config)
+}
+fn spawn_core_config(root: &Path, config: &Value) -> Result<Core> {
     /*
      * The bundled Tor daemon loads its libraries from beside the
      * executable; point the loader there for the core (and the tor
      * child it spawns). Windows searches the executable directory.
      */
     #[cfg_attr(windows, allow(unused_variables))]
-    let tor_lib = config::tor_dir(&root);
+    let tor_lib = config::tor_dir(root);
     let mut command = Command::new(env::current_exe().map_err(err)?);
-    command.arg("--srun").current_dir(&root);
+    command.arg("--srun").current_dir(root);
     #[cfg(target_os = "linux")]
     command.env(
         "LD_LIBRARY_PATH",
@@ -331,7 +340,7 @@ fn spawn_core(req: &Request, port: u16, api: u16, secret: &str, probe: bool) -> 
         // before the worker resumes. No silent fallback: if this
         // spawn fails the connect fails with a clear error instead
         // of degrading to a spawn that can show a Tor window.
-        return spawn_core_windows(&root, &config);
+        return spawn_core_windows(root, config);
     }
     let child = quiet(&mut command)
         .stdin(Stdio::piped())
@@ -813,7 +822,136 @@ impl Drop for Session {
 fn bind() -> Result<TcpListener> {
     TcpListener::bind(("127.0.0.1", 0)).map_err(err)
 }
+// Keep the child owned until the handshake succeeds; errors or cancellation
+// must not leave a supervisor (or its core) behind.
+fn start_supervised(bytes: &[u8], cancel: &AtomicBool) -> Result<(TcpStream, Child)> {
+    if bytes.len() > 16 * 1024 * 1024 {
+        return Err("Profile too large".into());
+    }
+    let listener = bind()?;
+    let control = listener.local_addr().map_err(err)?.port().to_string();
+    let key = format!(
+        "{:032x}{:032x}",
+        rand::thread_rng().gen::<u128>(),
+        rand::thread_rng().gen::<u128>()
+    );
+    let exe = env::current_exe().map_err(err)?;
+    listener.set_nonblocking(true).map_err(err)?;
+    let mut helper = quiet(Command::new(exe).args(["--supervise", &control, &key]))
+        .spawn()
+        .map_err(err)?;
+    let result = (|| {
+        let start = Instant::now();
+        let mut stream = loop {
+            if cancel.load(Ordering::SeqCst) {
+                return Err(crate::aether::CANCELLED.into());
+            }
+            if start.elapsed() > Duration::from_secs(10) {
+                return Err("Core startup timed out".into());
+            }
+            if helper.try_wait().map_err(err)?.is_some() {
+                return Err("Core could not start. Check permissions.".into());
+            }
+            if let Ok((mut conn, _)) = listener.accept() {
+                let _ = conn.set_nonblocking(false);
+                conn.set_read_timeout(Some(Duration::from_millis(250)))
+                    .map_err(err)?;
+                let mut challenge = [0; 64];
+                let deadline = Instant::now() + Duration::from_secs(1);
+                let mut read = 0;
+                while read < challenge.len() && Instant::now() < deadline {
+                    if cancel.load(Ordering::SeqCst) {
+                        return Err(crate::aether::CANCELLED.into());
+                    }
+                    match conn.read(&mut challenge[read..]) {
+                        Ok(0) => break,
+                        Ok(n) => read += n,
+                        Err(e)
+                            if matches!(
+                                e.kind(),
+                                std::io::ErrorKind::WouldBlock
+                                    | std::io::ErrorKind::TimedOut
+                                    | std::io::ErrorKind::Interrupted
+                            ) =>
+                        {
+                            thread::sleep(Duration::from_millis(10))
+                        }
+                        Err(_) => break,
+                    }
+                }
+                if read == challenge.len() && challenge == key.as_bytes() {
+                    break conn;
+                }
+            }
+            thread::sleep(Duration::from_millis(15));
+        };
+        write_all_retry(&mut stream, &(bytes.len() as u32).to_be_bytes()).map_err(err)?;
+        write_all_retry(&mut stream, bytes).map_err(err)?;
+        stream.set_nonblocking(true).map_err(err)?;
+        Ok(stream)
+    })();
+    match result {
+        Ok(stream) => Ok((stream, helper)),
+        Err(error) => {
+            stop(&mut helper);
+            Err(error)
+        }
+    }
+}
 impl Session {
+    /// One unelevated, supervised core for independent URL probes.
+    pub fn start_probe_group(
+        config: &Value,
+        ports: &[u16],
+        api: u16,
+        secret: String,
+        cancel: &AtomicBool,
+    ) -> Result<Self> {
+        let port = *ports.first().ok_or("Missing test ports")?;
+        let bytes = serde_json::to_vec(&json!({"probe_group": config})).map_err(err)?;
+        let (control, helper) = start_supervised(&bytes, cancel)?;
+        let session = Self {
+            control: Some(control),
+            helper: Some(helper),
+            tun: false,
+            port,
+            api,
+            secret,
+            started: Instant::now(),
+            hold: false,
+            proxy: false,
+            aether: None,
+        };
+        // One readiness check for the entire group, not a blocking stats
+        // request and a separate process startup for every server.
+        while session.started.elapsed() < Duration::from_secs(15) {
+            if cancel.load(Ordering::SeqCst) {
+                return Err(crate::aether::CANCELLED.into());
+            }
+            if !session.alive() {
+                return Err("Hiddify Core stopped".into());
+            }
+            if TcpStream::connect_timeout(
+                &std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+                Duration::from_millis(30),
+            )
+            .is_ok()
+                && session.stats().is_some()
+                && ports.iter().all(|p| {
+                    TcpStream::connect_timeout(
+                        &std::net::SocketAddr::from(([127, 0, 0, 1], *p)),
+                        Duration::from_millis(30),
+                    )
+                    .is_ok()
+                })
+            {
+                return Ok(session);
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        Err("Hiddify Core did not become ready".into())
+    }
+
     pub fn is_aether(&self) -> bool {
         self.aether.is_some()
     }
@@ -942,53 +1080,9 @@ impl Session {
             }
             (None, None)
         } else {
-            let listener = bind()?;
-            let control = listener.local_addr().map_err(err)?.port().to_string();
-            let key = format!(
-                "{:032x}{:032x}",
-                rand::thread_rng().gen::<u128>(),
-                rand::thread_rng().gen::<u128>()
-            );
-            let exe = env::current_exe().map_err(err)?;
-            listener.set_nonblocking(true).map_err(err)?;
-            let mut helper = Some(
-                quiet(Command::new(exe).args(["--supervise", &control, &key]))
-                    .spawn()
-                    .map_err(err)?,
-            );
-            let start = Instant::now();
-            let mut stream = loop {
-                if start.elapsed() > Duration::from_secs(10) {
-                    return Err("Core startup timed out".into());
-                }
-                if let Some(h) = helper.as_mut() {
-                    if h.try_wait().map_err(err)?.is_some() {
-                        return Err("Core could not start. Check permissions.".into());
-                    }
-                }
-                if let Ok((mut conn, _)) = listener.accept() {
-                    /*
-                     * Accepted sockets inherit the listener nonblocking mode on
-                     * Windows; without this the first frame read fails instantly
-                     * with WSAEWOULDBLOCK (os error 10035).
-                     */
-                    let _ = conn.set_nonblocking(false);
-                    conn.set_read_timeout(Some(Duration::from_secs(1)))
-                        .map_err(err)?;
-                    let mut challenge = [0; 64];
-                    if read_exact_retry(&mut conn, &mut challenge).is_ok()
-                        && challenge == key.as_bytes()
-                    {
-                        break conn;
-                    }
-                }
-                thread::sleep(Duration::from_millis(35))
-            };
             let bytes = serde_json::to_vec(&(&*req, port, api, &secret, probe)).map_err(err)?;
-            write_all_retry(&mut stream, &(bytes.len() as u32).to_be_bytes()).map_err(err)?;
-            write_all_retry(&mut stream, &bytes).map_err(err)?;
-            stream.set_nonblocking(true).map_err(err)?;
-            (Some(stream), helper)
+            let (stream, helper) = start_supervised(&bytes, cancel)?;
+            (Some(stream), Some(helper))
         };
         let mut session = Self {
             control,

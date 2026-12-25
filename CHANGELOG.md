@@ -4,6 +4,27 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.19] - 2026-12-25
+
+### Fixed
+- **Bulk Real Delay is fast, with no waiting on slow servers**:
+  ordinary URL probes now share one dedicated probe-only core
+  that is prepared when the server list opens, instead of
+  starting a separate core process for every server. Each
+  profile keeps its own authenticated inbound/outbound route,
+  results land as they arrive, and slow servers no longer
+  hold back the fast ones behind them. Stopping a bulk test
+  prevents any further probes from starting.
+
+### Changed
+- **Servers tested at once is 1-32, default 32** (was 1-10,
+  default 5): the select box in Settings -> Real Delay takes
+  the wider range in all six languages. Installations still
+  on the old default 5 are moved to 32 once; a limit chosen
+  by hand is kept.
+
+---
+
 ## [0.3.18] - 2026-12-25
 
 ### Fixed

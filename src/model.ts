@@ -101,10 +101,11 @@ export const defaults: Obj = {
   warmV2: true,
   /*
    * How many servers a delay test measures at the same time
-   * (Settings -> Real Delay, 1-10, default 5, like Android).
-   * This used to be a fixed three parallel probes.
+   * (Settings -> Real Delay, 1-32, default 32).
+   * The shared probe core does not spawn a process for each server.
    */
-  testConcurrency: 5,
+  testConcurrency: 32,
+  testConcurrencyV2: true,
   share: false,
   lanPort: 2080,
   lanProtocol: "mixed",
@@ -2320,10 +2321,17 @@ export function normalizeSettings(stored: Obj | undefined): Obj {
     settings.warm = true;
     settings.warmV2 = true;
   }
-  // Settings stored before this existed get the default 5.
+  // Existing installations using the old default 5 get the faster
+  // default once; other explicitly chosen limits are preserved.
+  if (!stored?.testConcurrencyV2 && Number(stored?.testConcurrency) === 5)
+    settings.testConcurrency = defaults.testConcurrency;
+  settings.testConcurrencyV2 = true;
   settings.testConcurrency = Math.max(
     1,
-    Math.min(10, Math.round(Number(settings.testConcurrency)) || 5),
+    Math.min(
+      32,
+      Math.round(Number(settings.testConcurrency)) || defaults.testConcurrency,
+    ),
   );
   return settings;
 }
@@ -2376,7 +2384,11 @@ export async function runSlidingWindow<T>(
   const items = queue.slice();
   const runners = Math.max(
     1,
-    Math.min(10, Math.round(Number(concurrency)) || 5, items.length || 1),
+    Math.min(
+      32,
+      Math.round(Number(concurrency)) || defaults.testConcurrency,
+      items.length || 1,
+    ),
   );
   const run = async () => {
     while (items.length && current()) {
