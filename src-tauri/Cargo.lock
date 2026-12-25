@@ -4566,7 +4566,7 @@ dependencies = [
 
 [[package]]
 name = "veloce"
-version = "0.3.19"
+version = "0.3.20"
 dependencies = [
  "aes-gcm",
  "argon2",

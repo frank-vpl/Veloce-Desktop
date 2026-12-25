@@ -4,6 +4,23 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.20] - 2026-12-25
+
+### Added
+- **Ping on Overview (home page), like Android**: when the
+  connected config has a delay test, Overview measures it
+  once after connecting and shows the Latency metric beside
+  Download/Upload; clicking it re-tests that same config
+  immediately. Endpoint/Tor profiles (WireGuard, AmneziaWG,
+  OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE, Tailscale, Tor)
+  show no Latency metric and are never tested there.
+- **Servers tested at once** stays a select box in
+  Settings -> Real Delay, 1-32 with default 32, and the
+  chosen number caps bulk URL/TCP/ICMP tests with a sliding
+  window (a finished server is replaced at once).
+
+---
+
 ## [0.3.19] - 2026-12-25
 
 ### Fixed

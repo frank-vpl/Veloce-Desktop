@@ -238,7 +238,7 @@ export function Metric({
   const color = ["var(--mint)", "var(--accent)", "var(--gold)"][i];
   const [value, unit] =
     i === 2
-      ? [total > 0 ? total : "—", "ms"]
+      ? [total > 0 ? total : total === 0 ? "…" : "—", "ms"]
       : bytes(history[history.length - 1]);
   const Tag = onClick ? "button" : "div";
   return (

@@ -846,6 +846,34 @@ function App() {
     [],
   );
   const exitKey = online && d.selected ? connectionSeq + ":" + d.selected : "";
+  /*
+   * Home ping, like Android: once a connection is up, measure
+   * the connected config once so the Latency metric on
+   * Overview shows its ping without opening the server list;
+   * clicking the metric re-tests that same config. Only for
+   * configs that have a delay test at all (endpoint/Tor
+   * profiles show no Latency metric), and only once per
+   * connection identity, so tab switches and remounts never
+   * re-test by themselves. If a bulk test is running, wait
+   * for it instead of consuming this connection's one test.
+   */
+  const homePingKey = useRef("");
+  useEffect(() => {
+    if (
+      !online ||
+      preview ||
+      !exitKey ||
+      testing ||
+      homePingKey.current === exitKey
+    )
+      return;
+    const node = list.find((n) => n.id === d.selected);
+    if (!node || !delayTestable(node)) return;
+    homePingKey.current = exitKey;
+    const timer = window.setTimeout(() => void test([node]), 600);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, exitKey, testing]);
   useEffect(() => {
     if (!online) {
       clearExitLocation();
@@ -1211,7 +1239,14 @@ function App() {
                     </div>
                   </div>
                 </div>
-                <div className="metrics">
+                <div
+                  className={
+                    "metrics" +
+                    (online && current && delayTestable(current)
+                      ? " withLatency"
+                      : "")
+                  }
+                >
                   <Metric
                     i={0}
                     name={t("Download")}
@@ -1224,6 +1259,17 @@ function App() {
                     history={data.tx}
                     total={data.up}
                   />
+                  {online && current && delayTestable(current) && (
+                    <Metric
+                      i={2}
+                      name={t("Latency")}
+                      history={[]}
+                      total={delays[current.id]}
+                      onClick={() => void test([current])}
+                      title={t("Tap to test ping again")}
+                      disabled={delays[current.id] === 0}
+                    />
+                  )}
                 </div>
               </section>
               {busy && connecting && !cancelling && (
