@@ -18,7 +18,7 @@ interface tests, Rust format check and Rust tests on every build, and the smoke 
 ## Manual checklist
 
 - Import a subscription, share links, a QR image and files of every format
-  (WireGuard `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64, SIP008),
+  (WireGuard/AmneziaWG `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64, SIP008),
   including a file whose extension lies about its contents
 - On Profiles, the button reads only **New subscription**; **Local** opens
   the local-subscription creation flow and **External link** opens Add

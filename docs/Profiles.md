@@ -13,7 +13,8 @@ Desktop accepts:
 - **Subscription URL** — fetched and parsed; changing the URL keeps saved servers until refresh
 - **Share links** — pasted links for the supported protocols
 - **File** — one or more files, detected from their contents, never from the
-  extension alone: WireGuard `.conf`, OpenVPN `.ovpn`, `.txt` share links,
+  extension alone: WireGuard/AmneziaWG `.conf`, OpenVPN `.ovpn`, `.txt`
+  share links,
   sing-box JSON, Clash YAML/JSON, Base64 (including Base64-wrapped files) and
   SIP008. A QR image is decoded locally too
 - **Text** — the same formats pasted; content sniffing decides
@@ -32,8 +33,17 @@ Desktop accepts:
   Aether (WARP) → Tor, with exit country and bridge lines (see below)
 
 There is no separate WireGuard import button: the File tab (and pasted text)
-auto-detects every format above. WireGuard `.conf`, OpenVPN `.ovpn` and SIP008
-are converted locally; share links, sing-box JSON and Clash use the
+auto-detects every format above. WireGuard/AmneziaWG `.conf`, OpenVPN `.ovpn`
+and SIP008 are converted locally. A `.conf` carrying any AmneziaWG key —
+Jc/Jmin/Jmax, S1-S4, H1-H4 (single values or ranges), I1-I5,
+HeaderProtectionKey (base64 or hex), ContentPaddingAddition, the 3.0 timers
+and the 3.1 RandomTrailers/DisableCookies switches, in `[Interface]` or the
+3.x `[Device]` section — imports as an AmneziaWG (`awg`) endpoint with every
+obfuscation value kept (a `# Name = ...` comment names the server; a
+PersistentKeepalive range uses its lower bound); a plain file stays
+WireGuard. The manual AmneziaWG form now shows the full 3.1 field set,
+including Keepalive Timeout, Max Handshake Attempts, Random Trailers and
+Disable Cookies. share links, sing-box JSON and Clash use the
 Hiddify (x-ray, sing-box) parser. The application rebuilds routing from the selected
 node and its supported dependencies; it ignores supplied inbounds and provider
 routing. No arbitrary commands or custom file paths are supported: script hooks

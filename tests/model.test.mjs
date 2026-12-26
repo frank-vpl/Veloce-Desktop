@@ -272,6 +272,96 @@ test("WireGuard rejects incomplete or invalid configs", () => {
     /Invalid WireGuard DNS/,
   );
 });
+const awgConf = `# Name = Germany AWG
+[Interface]
+PrivateKey = ${wgKey}
+Address = 10.8.0.2/32
+DNS = 1.1.1.1
+MTU = 1280
+Jc = 4
+Jmin = 40
+Jmax = 70
+S1 = 15
+S2 = 18
+S3 = 20
+S4 = 12
+H1 = 100000-100500
+H2 = 200000-200500
+H3 = 300000-300500
+H4 = 400000-400500
+I1 = <b 0xc0ffee><r 24><t>
+HeaderProtectionKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
+ContentPaddingAddition = 0-16
+RekeyAfterTime = 100-120
+RandomTrailers = on
+DisableCookies = true
+
+[Peer]
+PublicKey = ${"B".repeat(43)}=
+PresharedKey = ${"C".repeat(43)}=
+Endpoint = wg.example.com:51820
+AllowedIPs = 0.0.0.0/0, ::/0
+PersistentKeepalive = 25-35
+`;
+test("AmneziaWG .conf converts to an awg endpoint, plain stays WireGuard", async () => {
+  const { isAmneziaWG, detectFormat } = await import("../src/model.ts");
+  assert.equal(isAmneziaWG(awgConf), true);
+  assert.equal(isAmneziaWG(wgConf), false);
+  assert.equal(detectFormat(awgConf), "amneziawg");
+  const ep = wireguard(awgConf);
+  assert.equal(ep.type, "awg");
+  assert.equal(ep.tag, "Germany AWG");
+  assert.deepEqual(ep.dns, ["1.1.1.1"]);
+  assert.equal(ep.awg.jc, 4);
+  assert.equal(ep.awg.jmin, 40);
+  assert.equal(ep.awg.jmax, 70);
+  assert.equal(ep.awg.s1, 15);
+  assert.equal(ep.awg.s4, 12);
+  assert.equal(ep.awg.h1, "100000-100500");
+  assert.equal(ep.awg.h4, "400000-400500");
+  assert.equal(ep.awg.i1, "<b 0xc0ffee><r 24><t>");
+  // Base64 in the file, 64 hex digits for the core.
+  assert.equal(
+    ep.awg.header_protection_key,
+    "0202020202020202020202020202020202020202020202020202020202020202",
+  );
+  assert.equal(ep.awg.content_padding_addition, "0-16");
+  assert.equal(ep.awg.rekey_after_time, "100-120");
+  assert.equal(ep.awg.random_trailers, true);
+  assert.equal(ep.awg.disable_cookies, true);
+  // The awg endpoint spells it preshared_key, not pre_shared_key.
+  assert.equal(ep.peers[0].preshared_key, "C".repeat(43) + "=");
+  assert.equal("pre_shared_key" in ep.peers[0], false);
+  // Keepalive range: the core takes a fixed interval (lower bound).
+  assert.equal(ep.peers[0].persistent_keepalive_interval, 25);
+  const nodes = unpack(JSON.parse(normalize(awgConf)), "src");
+  assert.equal(nodes.length, 1);
+  assert.equal(nodes[0].endpoint, true);
+  assert.equal(nodes[0].name, "Germany AWG");
+  // A plain WireGuard file never gains an awg block.
+  const plain = wireguard(wgConf, "My WG");
+  assert.equal(plain.type, "wireguard");
+  assert.equal("awg" in plain, false);
+});
+test("AmneziaWG [Device] section and bad values", () => {
+  const device = awgConf
+    .replace("Jc = 4\n", "")
+    .replace("[Peer]", "[Device]\nJc = 4\n\n[Peer]");
+  const ep = wireguard(device, "Dev");
+  assert.equal(ep.type, "awg");
+  assert.equal(ep.awg.jc, 4);
+  for (const bad of [
+    awgConf.replace("Jc = 4", "Jc = many"),
+    awgConf.replace("Jmax = 70", "Jmax = 10"),
+    awgConf.replace("H2 = 200000-200500", "H2 = 100400-100900"),
+    awgConf.replace("RandomTrailers = on", "RandomTrailers = maybe"),
+    awgConf.replace(
+      `HeaderProtectionKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=`,
+      "HeaderProtectionKey = short",
+    ),
+  ])
+    assert.throws(() => wireguard(bad), /Invalid WireGuard configuration/);
+});
 test("native WireGuard JSON keeps its DNS list locally", async () => {
   const { nativeWireGuard } = await import("../src/model.ts");
   const ep = wireguard(wgConf, "My WG");
@@ -279,6 +369,10 @@ test("native WireGuard JSON keeps its DNS list locally", async () => {
     endpoints: [ep],
   });
   assert.deepEqual(nativeWireGuard(JSON.stringify(ep)), { endpoints: [ep] });
+  const awg = wireguard(awgConf);
+  assert.deepEqual(nativeWireGuard(JSON.stringify({ endpoints: [awg] })), {
+    endpoints: [awg],
+  });
   assert.equal(nativeWireGuard('{"type":"vless"}'), null);
   assert.equal(nativeWireGuard('{"type":"wireguard"}'), null);
   assert.equal(nativeWireGuard("not json"), null);

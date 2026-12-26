@@ -924,9 +924,9 @@ pub fn build(
                 return Err("Choose the other hop for this Tor chain".into());
             }
             check(&server)?;
-            if matches!(server_kind.as_str(), "wireguard" | "openvpn-client") {
+            if matches!(server_kind.as_str(), "wireguard" | "awg" | "openvpn-client") {
                 if let Some(obj) = server.as_object_mut() {
-                    // Server-after keeps the WireGuard/OpenVPN DNS
+                    // Server-after keeps the WireGuard/AmneziaWG/OpenVPN DNS
                     // for the tunnel resolver below.
                     if mode != "server-after" {
                         obj.remove("dns");
@@ -1023,12 +1023,16 @@ pub fn build(
         }
     }
     /*
-     * WireGuard .conf and OpenVPN .ovpn import store their DNS list
+     * WireGuard/AmneziaWG .conf and OpenVPN .ovpn import store their
+     * DNS list
      * on the endpoint (sing-box endpoints have no DNS field). Consume
      * it here as the remote resolver and strip it before the core
      * sees it.
      */
-    let wg_dns = if matches!(selected_kind.as_str(), "wireguard" | "openvpn-client") {
+    let wg_dns = if matches!(
+        selected_kind.as_str(),
+        "wireguard" | "awg" | "openvpn-client"
+    ) {
         selected.as_object_mut().and_then(|o| o.remove("dns"))
     } else {
         None
@@ -1097,7 +1101,7 @@ pub fn build(
             );
         }
         // Endpoint DNS/cipher handling mirrors the selected server.
-        if matches!(server_kind.as_str(), "wireguard" | "openvpn-client") {
+        if matches!(server_kind.as_str(), "wireguard" | "awg" | "openvpn-client") {
             if let Some(obj) = server.as_object_mut() {
                 obj.remove("dns");
             }
@@ -1493,6 +1497,23 @@ mod tests {
         assert_eq!(remote["detour"], "v-selected");
         r.node["raw"]["dns"] = json!(["not-an-ip"]);
         assert!(build(&r, Path::new("resources"), 12334, 12335, "secret", false).is_err());
+        // An AmneziaWG .conf import carries the same DNS list; it is
+        // consumed and stripped exactly like WireGuard's.
+        r.node = json!({"endpoint":true,"raw":{"type":"awg","tag":"awg","address":["10.8.0.2/32"],"private_key":"x","dns":["10.8.0.1"],"awg":{"jc":4,"s1":15,"h1":"1111111","random_trailers":true},"peers":[{"address":"wg.example","port":51820,"public_key":"y","preshared_key":"z","allowed_ips":["0.0.0.0/0"]}]}});
+        let cfg = build(&r, Path::new("resources"), 12334, 12335, "secret", false).unwrap();
+        let endpoint = &cfg["endpoints"][0];
+        assert_eq!(endpoint["type"], "awg");
+        assert!(endpoint.get("dns").is_none());
+        assert_eq!(endpoint["awg"]["jc"], 4);
+        assert_eq!(endpoint["awg"]["random_trailers"], true);
+        let remote = cfg["dns"]["servers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["tag"] == "v-dns")
+            .unwrap();
+        assert_eq!(remote["server"], "10.8.0.1");
+        assert_eq!(remote["detour"], "v-selected");
     }
     #[test]
     fn aether_becomes_loopback_socks_with_tun_loop_guard() {

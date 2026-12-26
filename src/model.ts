@@ -3,7 +3,8 @@
  *
  * Pure, UI-free logic shared by the screens and the unit tests: store
  * defaults, import format detection and conversion (share links,
- * WireGuard, OpenVPN, SIP008, native Aether/Psiphon/Tor profiles),
+ * WireGuard/AmneziaWG, OpenVPN, SIP008, native Aether/Psiphon/Tor
+ * profiles),
  * per-protocol settings validation, custom routing rules, LAN sharing
  * links and the exit-location session. Nothing here talks to Tauri;
  * the Rust side re-validates everything before it reaches a core.
@@ -250,13 +251,87 @@ export function incoming(input: string) {
 export const isWireGuard = (text: string) =>
   /^[ \t]*\[(?:interface|peer)\][ \t]*$/im.test(text);
 /*
- * WireGuard .conf (wg-quick INI) -> sing-box wireguard endpoint. Returns
- * null when the text is not a WireGuard config; throws a message key
- * (translated by the UI) when it looks like one but is incomplete or
- * invalid. Script hooks (PostUp/PostDown/Table/...) are never carried
- * over or executed. The Interface DNS list rides along as `dns` on the
- * endpoint; the Rust config builder consumes it (see config.rs) and
- * strips it before the config reaches the core.
+ * AmneziaWG .conf keys (normalized: lowercase, no spaces, "_" or "-")
+ * mapped to the core's awg endpoint fields. Jc/Jmin/Jmax, S1-S4,
+ * H1-H4 and I1-I5 are AmneziaWG 1.x/2.0; HeaderProtectionKey,
+ * ContentPaddingAddition and the timers are 3.0; RandomTrailers and
+ * DisableCookies are 3.1. Ip/Id/Ib are the masquerade fields.
+ */
+const awgInts: Record<string, string> = {
+  jc: "jc",
+  jmin: "jmin",
+  jmax: "jmax",
+  s1: "s1",
+  s2: "s2",
+  s3: "s3",
+  s4: "s4",
+};
+const awgRanges: Record<string, string> = {
+  h1: "h1",
+  h2: "h2",
+  h3: "h3",
+  h4: "h4",
+  contentpaddingaddition: "content_padding_addition",
+  rekeyaftertime: "rekey_after_time",
+  rekeytimeout: "rekey_timeout",
+  rejectaftertime: "reject_after_time",
+  keepalivetimeout: "keepalive_timeout",
+  maxhandshakeattempts: "max_handshake_attempts",
+};
+const awgStrings: Record<string, string> = {
+  i1: "i1",
+  i2: "i2",
+  i3: "i3",
+  i4: "i4",
+  i5: "i5",
+  ip: "ip",
+  id: "id",
+  ib: "ib",
+};
+const awgBools: Record<string, string> = {
+  randomtrailers: "random_trailers",
+  disablecookies: "disable_cookies",
+};
+const awgKeys = new Set([
+  ...Object.keys(awgInts),
+  ...Object.keys(awgRanges),
+  ...Object.keys(awgStrings),
+  ...Object.keys(awgBools),
+  "headerprotectionkey",
+]);
+const normConfKey = (key: string) =>
+  key.trim().toLowerCase().replace(/[ _-]/g, "");
+/** True when the .conf carries any AmneziaWG obfuscation key. */
+export function isAmneziaWG(text: string): boolean {
+  let inIface = false;
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    const section = line.match(/^\[([^\]]+)\]$/);
+    if (section) {
+      inIface = ["interface", "device"].includes(
+        section[1].trim().toLowerCase(),
+      );
+      continue;
+    }
+    if (!inIface) continue;
+    const eq = line.indexOf("=");
+    if (eq > 0 && awgKeys.has(normConfKey(line.slice(0, eq)))) return true;
+  }
+  return false;
+}
+/*
+ * WireGuard / AmneziaWG .conf (wg-quick INI) -> sing-box wireguard or
+ * awg endpoint. A file carrying any AmneziaWG obfuscation key (Jc, S1,
+ * H1, I1, HeaderProtectionKey, RandomTrailers, ...) imports as
+ * AmneziaWG with every value kept; a plain file stays WireGuard.
+ * AmneziaWG 3.x may put its keys in a [Device] section instead of
+ * [Interface]; both are read. Returns null when the text is not a
+ * WireGuard config; throws a message key (translated by the UI) when
+ * it looks like one but is incomplete or invalid. Script hooks
+ * (PostUp/PostDown/Table/...) are never carried over or executed. The
+ * Interface DNS list rides along as `dns` on the endpoint; the Rust
+ * config builder consumes it (see config.rs) and strips it before the
+ * config reaches the core.
  */
 export function wireguard(raw: string, name = ""): Obj | null {
   const text = raw.replace(/^\uFEFF/, "");
@@ -268,14 +343,24 @@ export function wireguard(raw: string, name = ""): Obj | null {
   const peerSections: Record<string, string[]>[] = [];
   let current: Record<string, string[]> | null = null;
   let sawInterface = false;
+  let commentName = "";
   for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("#") || trimmed.startsWith(";")) {
+      // Providers name the server in a "# Name = ..." comment.
+      const named = trimmed.match(/^[#;]\s*name\s*=\s*(.+)$/i);
+      if (named && !commentName) commentName = named[1].trim();
+      continue;
+    }
     const clean = line.replace(/(^|\s)[#;].*$/, "").trim();
     if (!clean) continue;
     const section = clean.match(/^\[([^\]]+)\]$/);
     if (section) {
       const kind = section[1].trim().toLowerCase();
-      if (kind === "interface") {
-        sawInterface = true;
+      if (kind === "interface" || kind === "device") {
+        // AmneziaWG 3.x moves obfuscation into [Device]; it describes
+        // the same device as [Interface], which stays mandatory.
+        if (kind === "interface") sawInterface = true;
         current = iface;
       } else if (kind === "peer") {
         current = {};
@@ -286,7 +371,7 @@ export function wireguard(raw: string, name = ""): Obj | null {
     if (!current) continue;
     const eq = clean.indexOf("=");
     if (eq < 1) bad("Invalid WireGuard configuration");
-    const key = clean.slice(0, eq).trim().toLowerCase();
+    const key = normConfKey(clean.slice(0, eq));
     (current[key] ??= []).push(clean.slice(eq + 1).trim());
   }
   if (!sawInterface) bad("WireGuard configuration is missing [Interface]");
@@ -352,6 +437,83 @@ export function wireguard(raw: string, name = ""): Obj | null {
   const dnsValues = list(iface, "dns");
   const dns = dnsValues.filter(ip);
   if (dnsValues.length && !dns.length) bad("Invalid WireGuard DNS");
+  /*
+   * The awg obfuscation block from the [Interface]/[Device] keys, or
+   * null when the file is plain WireGuard. Values are validated here
+   * so a bad file fails at import with a clear message instead of at
+   * connect time inside the core.
+   */
+  const range = (value: string) => {
+    const parts = value.split("-").map((x) => x.trim());
+    if (
+      parts.length < 1 ||
+      parts.length > 2 ||
+      parts.some((x) => !/^\d+$/.test(x) || Number(x) > 4294967295)
+    )
+      bad("Invalid WireGuard configuration");
+    if (parts.length === 2 && Number(parts[1]) < Number(parts[0]))
+      bad("Invalid WireGuard configuration");
+    return parts.map((x) => String(Number(x))).join("-");
+  };
+  const awg: Obj = {};
+  for (const [conf, field] of Object.entries(awgInts)) {
+    const value = one(iface, conf);
+    if (value) awg[field] = integer(value, 0, 65535, "Invalid WireGuard configuration");
+  }
+  if (awg.jmin !== undefined && awg.jmax !== undefined && awg.jmax < awg.jmin)
+    bad("Invalid WireGuard configuration");
+  for (const [conf, field] of Object.entries(awgRanges)) {
+    const value = one(iface, conf);
+    if (value) awg[field] = range(value);
+  }
+  // The four header values must not overlap each other.
+  const headers = ["h1", "h2", "h3", "h4"]
+    .filter((f) => awg[f])
+    .map((f) => {
+      const parts = String(awg[f]).split("-").map(Number);
+      return [parts[0], parts[parts.length - 1]];
+    });
+  for (let i = 0; i < headers.length; i++)
+    for (let j = i + 1; j < headers.length; j++)
+      if (headers[i][0] <= headers[j][1] && headers[j][0] <= headers[i][1])
+        bad("Invalid WireGuard configuration");
+  for (const [conf, field] of Object.entries(awgStrings)) {
+    const value = one(iface, conf);
+    if (value) awg[field] = value;
+  }
+  for (const [conf, field] of Object.entries(awgBools)) {
+    const value = one(iface, conf).toLowerCase();
+    if (!value) continue;
+    if (["true", "on", "yes", "1", "enabled"].includes(value)) awg[field] = true;
+    else if (["false", "off", "no", "0", "disabled"].includes(value))
+      awg[field] = false;
+    else bad("Invalid WireGuard configuration");
+  }
+  const headerKey = one(iface, "headerprotectionkey");
+  if (headerKey) {
+    /*
+     * The core wants the header protection key as 64 hex digits;
+     * .conf files carry it base64 (what awg genkey emits) or hex.
+     */
+    if (/^[0-9a-f]{64}$/i.test(headerKey))
+      awg.header_protection_key = headerKey.toLowerCase();
+    else {
+      let hex = "";
+      try {
+        const bytes = atob(headerKey);
+        if (bytes.length !== 32) bad("Invalid WireGuard configuration");
+        hex = [...bytes]
+          .map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
+          .join("");
+      } catch (e) {
+        if (e instanceof Error && e.message === "Invalid WireGuard configuration")
+          throw e;
+        bad("Invalid WireGuard configuration");
+      }
+      awg.header_protection_key = hex;
+    }
+  }
+  const amnezia = Object.keys(awg).length > 0;
   const peers = peerSections.map((peer) => {
     const publicKey = one(peer, "publickey");
     if (!publicKey) bad("WireGuard configuration is missing PublicKey");
@@ -380,7 +542,12 @@ export function wireguard(raw: string, name = ""): Obj | null {
       public_key: key32(publicKey, "Invalid WireGuard public key"),
       ...(preshared
         ? {
-            pre_shared_key: key32(preshared, "Invalid WireGuard preshared key"),
+            // The awg endpoint spells it preshared_key, wireguard
+            // pre_shared_key.
+            [amnezia ? "preshared_key" : "pre_shared_key"]: key32(
+              preshared,
+              "Invalid WireGuard preshared key",
+            ),
           }
         : {}),
       allowed_ips: allowed.length
@@ -388,8 +555,13 @@ export function wireguard(raw: string, name = ""): Obj | null {
         : ["0.0.0.0/0", "::/0"],
       ...(keepalive && keepalive.toLowerCase() !== "off"
         ? {
+            /*
+             * AmneziaWG 3.x writes a range ("25-35"); the core takes
+             * a fixed interval, so the lower bound is used and the
+             * NAT mapping stays alive either way.
+             */
             persistent_keepalive_interval: integer(
-              keepalive,
+              range(keepalive).split("-")[0],
               0,
               65535,
               "Invalid WireGuard PersistentKeepalive",
@@ -402,11 +574,16 @@ export function wireguard(raw: string, name = ""): Obj | null {
     name
       .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
       .trim()
-      .slice(0, 60) || peers[0].address;
+      .slice(0, 60) ||
+    commentName
+      .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+      .trim()
+      .slice(0, 60) ||
+    peers[0].address;
   const mtu = one(iface, "mtu");
   const listenPort = one(iface, "listenport");
   return {
-    type: "wireguard",
+    type: amnezia ? "awg" : "wireguard",
     tag,
     address,
     private_key: key32(privateKey, "Invalid WireGuard private key"),
@@ -422,15 +599,16 @@ export function wireguard(raw: string, name = ""): Obj | null {
         }
       : {}),
     peers,
+    ...(amnezia ? { awg } : {}),
     ...(dns.length ? { dns } : {}),
   };
 }
 /*
- * Native sing-box JSON holding only WireGuard endpoints (e.g. an edited
- * or shared .conf import, whose endpoint carries the Interface `dns`
- * list) is kept local too, so the core never sees that extra field and
- * the DNS list survives the round trip. Anything else returns null and
- * keeps going through the core parser.
+ * Native sing-box JSON holding only WireGuard/AmneziaWG endpoints
+ * (e.g. an edited or shared .conf import, whose endpoint carries the
+ * Interface `dns` list) is kept local too, so the core never sees
+ * that extra field and the DNS list survives the round trip. Anything
+ * else returns null and keeps going through the core parser.
  */
 export function nativeWireGuard(raw: string): Obj | null {
   let parsed: any;
@@ -441,7 +619,7 @@ export function nativeWireGuard(raw: string): Obj | null {
   }
   const entries = Array.isArray(parsed)
     ? parsed
-    : parsed?.type === "wireguard"
+    : parsed?.type === "wireguard" || parsed?.type === "awg"
       ? [parsed]
       : Array.isArray(parsed?.endpoints) && !(parsed.outbounds?.length > 0)
         ? parsed.endpoints
@@ -450,7 +628,7 @@ export function nativeWireGuard(raw: string): Obj | null {
     !entries?.length ||
     !entries.every(
       (e: Obj) =>
-        e?.type === "wireguard" &&
+        (e?.type === "wireguard" || e?.type === "awg") &&
         typeof e.private_key === "string" &&
         Array.isArray(e.address) &&
         e.address.length &&
@@ -1306,11 +1484,13 @@ export function sip008(raw: string): Obj | null {
 /*
  * Content sniffing for File/Text import: the format is decided by
  * what is inside the file, never by its extension alone, so a
- * WireGuard .conf renamed to .txt (or an .ovpn named .json) still
+ * WireGuard/AmneziaWG .conf renamed to .txt (or an .ovpn named
+ * .json) still
  * imports correctly.
  */
 export function detectFormat(raw: string): string {
   const text = decodeLayers(raw);
+  if (isAmneziaWG(text)) return "amneziawg";
   if (isWireGuard(text)) return "wireguard";
   if (isOpenVPN(text)) return "openvpn";
   if (sip008(text)) return "sip008";
@@ -1357,7 +1537,7 @@ export function wireguardFields(raw: Obj): WireGuardFields {
     dns: list(raw?.dns),
     mtu: raw?.mtu ? String(raw.mtu) : "",
     publicKey: peer.public_key || "",
-    presharedKey: peer.pre_shared_key || "",
+    presharedKey: peer.pre_shared_key || peer.preshared_key || "",
     endpointHost: peer.address || "",
     endpointPort: peer.port ? String(peer.port) : "",
     allowedIps: list(peer.allowed_ips),
@@ -1461,7 +1641,7 @@ export const csvList = (value: string) =>
  */
 export function profileError(raw: Obj): string {
   if (!raw?.type) return "Invalid configuration";
-  if (raw.type === "wireguard") {
+  if (raw.type === "wireguard" || raw.type === "awg") {
     if (!raw.private_key)
       return "WireGuard configuration is missing PrivateKey";
     if (!Array.isArray(raw.address) || !raw.address.length)

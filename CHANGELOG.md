@@ -4,6 +4,34 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.21] - 2026-12-26
+
+### Fixed
+- **AmneziaWG `.conf` files import as AmneziaWG**: a WireGuard
+  `.conf` carrying AmneziaWG keys (Jc/Jmin/Jmax, S1-S4, H1-H4 as
+  values or ranges, I1-I5, HeaderProtectionKey in base64 or hex,
+  ContentPaddingAddition, the 3.0 timers and the 3.1
+  RandomTrailers/DisableCookies switches, in `[Interface]` or the
+  3.x `[Device]` section) now becomes an `awg` endpoint with every
+  obfuscation value kept, instead of silently dropping them and
+  importing as plain WireGuard. Plain WireGuard files are
+  unchanged, Interface DNS is consumed for AmneziaWG exactly as
+  for WireGuard, and a `# Name = ...` comment names the server
+  when the file has no name. A PersistentKeepalive range uses its
+  lower bound.
+
+### Added
+- The manual AmneziaWG form shows the full 3.1 field set:
+  Keepalive Timeout, Max Handshake Attempts, Random Trailers,
+  Disable Cookies and the masquerade fields, in all six languages.
+
+### Changed
+- Settings → About: the Aether Core subtitle now says **Embedded
+  Cloudflare WARP core by CluvexStudio · AGPL-3.0** in all six
+  languages.
+
+---
+
 ## [0.3.20] - 2026-12-25
 
 ### Added

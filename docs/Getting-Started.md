@@ -22,7 +22,7 @@ Veloce data, not OS-managed WebView caches.
 ## First connection
 
 1. Press `Ctrl/Cmd+N` and add your own trusted subscription, import share links or a file
-   (WireGuard `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64 and SIP008 are
+   (WireGuard/AmneziaWG `.conf`, OpenVPN `.ovpn`, `.txt`, sing-box JSON, Clash YAML, Base64 and SIP008 are
    detected from the contents), create a local subscription, or add a WireGuard/OpenConnect/
    OpenVPN/IKEv2/SSTP/MASQUE/Tailscale profile manually in the VPN tab, or a Tor profile. See [Profiles](Profiles.md).
 2. Select a server. Optionally run a delay test from **Servers** — URL test (default, Warm unified delay like Android/Hiddify: the request runs twice on the same connection and only the second is reported; real request

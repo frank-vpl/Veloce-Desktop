@@ -3091,7 +3091,7 @@ export function Settings({
                   </Label>
                   <Label
                     title={"Aether Core " + (info.aetherVersion || "2.5.0")}
-                    desc={t("Cloudflare WARP core by CluvexStudio · AGPL-3.0")}
+                    desc={t("Embedded Cloudflare WARP core by CluvexStudio · AGPL-3.0")}
                   >
                     <span>
                       {info.aether ? <Check size={16} /> : t("Missing core")}

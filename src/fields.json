@@ -430,6 +430,27 @@
   ],
   "reject_after_time": [
    "string"
+  ],
+  "keepalive_timeout": [
+   "string"
+  ],
+  "max_handshake_attempts": [
+   "string"
+  ],
+  "random_trailers": [
+   "boolean"
+  ],
+  "disable_cookies": [
+   "boolean"
+  ],
+  "ip": [
+   "string"
+  ],
+  "id": [
+   "string"
+  ],
+  "ib": [
+   "string"
   ]
  },
  "http_mask": {
