@@ -22,9 +22,14 @@ Desktop accepts:
 - **VPN** — manual WireGuard, OpenConnect, OpenVPN, IKEv2, SSTP, MASQUE
   and Tailscale forms, plus OpenVPN `.ovpn` file/paste import (below)
 - **Manual form** — full inputs for 16 outbound and 7 endpoint types,
-  including a dedicated WireGuard form; its Protocol list has a **VPN**
+  including a dedicated WireGuard form and a **DNS** section for **Smart DNS**
+  (normal DNS and DoH/DoH3/DoT/DoQ, with a masked credential path and IP
+  verification note); its Protocol list has a **VPN**
   section with WireGuard first (then OpenConnect, OpenVPN, IKEv2,
   Tailscale, SSTP and MASQUE), like Add profile → VPN
+- **Smart DNS (`dns://`)** — imported from subscription URLs, pasted text or
+  files (including Base64-encoded subscriptions alongside proxy links); see
+  [DNS](DNS.md#smart-dns-dns)
 - **Aether** — Add profile → Aether: a named Cloudflare WARP profile with no server,
   link or config file (see below)
 - **Psiphon** — Add profile → Psiphon: free Psiphon alone or chained with a

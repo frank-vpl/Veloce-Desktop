@@ -52,7 +52,11 @@ pub enum Plan {
 
 pub fn plan(req: &Request, probe: bool) -> Plan {
     let s = &req.settings;
-    if probe || s["mode"] != "tun" || s["webrtc"] == "direct" || crate::config::is_smart_dns(&req.node) {
+    if probe
+        || s["mode"] != "tun"
+        || s["webrtc"] == "direct"
+        || crate::config::is_smart_dns(&req.node)
+    {
         return Plan::Off;
     }
     Plan::On {

@@ -4,6 +4,22 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Smart DNS (`dns://`) support**: import `dns://` profiles (`https`, `h3`,
+  `tls`, `quic`, `tcp`, `udp`) from URL subscriptions, pasted text or files
+  (including Base64-encoded feeds, preferring `type=https` over `type=udp`),
+  or create/edit them manually under **Add profile → Manual → Protocol → DNS →
+  Smart DNS** with a masked credential path and IP-verification guidance.
+  Smart DNS runs in a minimal DNS-only `sing-box` TUN mode (`hijack-dns`,
+  `ipv4_only`, `direct` outbound, bootstrap domain resolution, anti-bypass
+  DoH/DoT reject rules, macOS DNS override/restore, WebRTC guard off), uses a
+  direct DNS round-trip probe for single-row latency tests while staying
+  excluded from proxy chaining, Bond legs, bulk proxy tests and LAN sharing,
+  and strips secret DoH `path` credentials from shared JSON/QR exports and
+  error messages.
+
 ## [0.3.30] - 2026-12-29
 
 ### Fixed

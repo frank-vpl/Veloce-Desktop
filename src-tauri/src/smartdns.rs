@@ -93,7 +93,9 @@ fn hex_val(b: u8) -> Option<u8> {
 fn sanitize_tag(input: &str) -> String {
     input
         .chars()
-        .filter(|c| !c.is_control() && !matches!(*c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+        .filter(|c| {
+            !c.is_control() && !matches!(*c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        })
         .collect::<String>()
         .trim()
         .chars()
@@ -253,9 +255,7 @@ pub fn split_subscription(input: &str) -> (String, Vec<Value>) {
         return (input.to_owned(), Vec::new());
     }
 
-    dns_entries.sort_by_key(|entry| {
-        transport_rank(entry["transport"].as_str().unwrap_or("udp"))
-    });
+    dns_entries.sort_by_key(|entry| transport_rank(entry["transport"].as_str().unwrap_or("udp")));
     let rest = other_lines
         .into_iter()
         .filter(|l| !l.trim().is_empty())
@@ -444,7 +444,9 @@ fn build_dns_query(txid: u16) -> Vec<u8> {
 }
 
 fn valid_dns_response(resp: &[u8], expected_txid: u16) -> bool {
-    resp.len() >= 12 && u16::from_be_bytes([resp[0], resp[1]]) == expected_txid && (resp[2] & 0x80) != 0
+    resp.len() >= 12
+        && u16::from_be_bytes([resp[0], resp[1]]) == expected_txid
+        && (resp[2] & 0x80) != 0
 }
 
 fn default_port(transport: &str) -> u16 {
@@ -474,7 +476,11 @@ pub fn measure_dns_latency(node: &Value, timeout: Duration, cancel: &AtomicBool)
                 .map_err(|_| "DNS resolver address lookup failed")?
                 .next()
                 .ok_or("DNS resolver address not found")?;
-            let bind_addr = if addr.is_ipv6() { "[::]:0" } else { "0.0.0.0:0" };
+            let bind_addr = if addr.is_ipv6() {
+                "[::]:0"
+            } else {
+                "0.0.0.0:0"
+            };
             let sock = UdpSocket::bind(bind_addr).map_err(err)?;
             sock.set_read_timeout(Some(timeout)).map_err(err)?;
             sock.set_write_timeout(Some(timeout)).map_err(err)?;
@@ -503,8 +509,8 @@ pub fn measure_dns_latency(node: &Value, timeout: Duration, cancel: &AtomicBool)
                 return Err(crate::delay::STOPPED.into());
             }
             let start = Instant::now();
-            let mut stream = TcpStream::connect_timeout(&addr, timeout)
-                .map_err(|_| "DNS TCP connect failed")?;
+            let mut stream =
+                TcpStream::connect_timeout(&addr, timeout).map_err(|_| "DNS TCP connect failed")?;
             stream.set_read_timeout(Some(timeout)).map_err(err)?;
             stream.set_write_timeout(Some(timeout)).map_err(err)?;
             let len = (query.len() as u16).to_be_bytes();
@@ -562,11 +568,12 @@ pub fn measure_dns_latency(node: &Value, timeout: Duration, cancel: &AtomicBool)
                     }
                 })?;
             if !res.status().is_success() {
-                return Err(format!("DoH server returned HTTP {}", res.status().as_u16()));
+                return Err(format!(
+                    "DoH server returned HTTP {}",
+                    res.status().as_u16()
+                ));
             }
-            let body = res
-                .bytes()
-                .map_err(|_| "DoH response read failed")?;
+            let body = res.bytes().map_err(|_| "DoH response read failed")?;
             if !valid_dns_response(&body, txid) {
                 return Err("Invalid DNS response".into());
             }
@@ -582,8 +589,7 @@ pub fn measure_dns_latency(node: &Value, timeout: Duration, cancel: &AtomicBool)
                 return Err(crate::delay::STOPPED.into());
             }
             let start = Instant::now();
-            let _ = TcpStream::connect_timeout(&addr, timeout)
-                .map_err(|_| "DoT connect failed")?;
+            let _ = TcpStream::connect_timeout(&addr, timeout).map_err(|_| "DoT connect failed")?;
             Ok(ms(start))
         }
         _ => Err("DNS latency test is not supported for this transport".into()),
@@ -791,7 +797,10 @@ mod tests {
         assert_eq!(cfg["inbounds"][0]["type"], "tun");
         assert_eq!(cfg["inbounds"][0]["strict_route"], false);
         assert_eq!(cfg["inbounds"][0]["stack"], "gvisor");
-        assert_eq!(cfg["outbounds"], json!([{"type": "direct", "tag": "direct"}]));
+        assert_eq!(
+            cfg["outbounds"],
+            json!([{"type": "direct", "tag": "direct"}])
+        );
         assert_eq!(cfg["route"]["final"], "direct");
         assert_eq!(cfg["route"]["auto_detect_interface"], true);
         assert_eq!(
@@ -859,7 +868,15 @@ mod tests {
             chain_port: None,
             data_dir: None,
         };
-        let cfg = crate::config::build(&req, std::path::Path::new("resources"), 12334, 12335, "s", false).unwrap();
+        let cfg = crate::config::build(
+            &req,
+            std::path::Path::new("resources"),
+            12334,
+            12335,
+            "s",
+            false,
+        )
+        .unwrap();
         assert_eq!(cfg["inbounds"][0]["type"], "tun");
         assert_eq!(cfg["outbounds"][0]["type"], "direct");
         assert_eq!(crate::guard::plan(&req, false), crate::guard::Plan::Off);
