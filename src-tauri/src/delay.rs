@@ -81,6 +81,11 @@ fn socket() -> Result<TcpListener> {
 }
 
 fn ordinary(node: &Value) -> bool {
+    // DNS-only Smart DNS profiles have no proxy outbound and never join
+    // the shared proxy probe core.
+    if config::is_smart_dns(node) {
+        return false;
+    }
     // A universally chained profile needs its partner hop too, so
     // it never joins the shared probe core; it uses the legacy
     // per-profile probe (Session::start) like Aether/Psiphon.

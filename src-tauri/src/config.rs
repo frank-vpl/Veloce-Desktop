@@ -130,6 +130,8 @@ pub fn check(v: &V) -> Result<()> {
     }
     Ok(())
 }
+pub use crate::smartdns::is_smart_dns;
+
 pub fn proxy_kind(kind: &str) -> bool {
     matches!(
         kind,
@@ -804,7 +806,7 @@ fn validate_endpoint(selected: &mut V, kind: &str) -> Result<()> {
             for leg in &legs {
                 let leg_kind = leg["outbound"]["type"].as_str().unwrap_or("");
                 if !proxy_kind(leg_kind)
-                    || matches!(leg_kind, "bond" | "tor" | "aether" | "psiphon")
+                    || matches!(leg_kind, "bond" | "tor" | "aether" | "psiphon" | "smartdns")
                 {
                     return Err("Bond legs must be supported server outbounds".into());
                 }
@@ -935,6 +937,9 @@ pub fn chain_info(req: &Request) -> Result<Option<ChainInfo>> {
     }
     let self_kind = node_kind(&req.node);
     let partner_kind = node_kind(&partner);
+    if is_smart_dns(&req.node) || is_smart_dns(&partner) {
+        return Err("Smart DNS cannot be chained".into());
+    }
     for kind in [&self_kind, &partner_kind] {
         if kind == "bond" {
             return Err("Bond cannot be chained: it has no detour field".into());
@@ -1145,6 +1150,9 @@ pub fn build(
     let tun = !probe && s["mode"] == "tun";
     let mut selected = n["raw"].clone();
     check(n)?;
+    if is_smart_dns(n) {
+        return crate::smartdns::build_config(req, api, secret);
+    }
     let kind = selected["type"]
         .as_str()
         .ok_or("Missing outbound")?

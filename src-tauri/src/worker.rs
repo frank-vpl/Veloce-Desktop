@@ -737,6 +737,8 @@ fn helper(port: &str, key: &str) -> Result<()> {
      * rules never outlive the TUN session.
      */
     let mut guard: Option<crate::guard::WebRtcGuard> = None;
+    #[cfg(target_os = "macos")]
+    let mut mac_dns: Option<crate::smartdns::MacDnsGuard> = None;
     loop {
         let command = match read_frame(&mut stream) {
             Ok(Some(command)) => command,
@@ -746,16 +748,28 @@ fn helper(port: &str, key: &str) -> Result<()> {
             Some("start") => {
                 core = None;
                 guard = None;
+                #[cfg(target_os = "macos")]
+                {
+                    mac_dns = None;
+                }
                 match serde_json::from_value::<(Request, u16, u16, String, bool, Option<u32>)>(
                     command["data"].clone(),
                 )
                 .map_err(err)
                 .and_then(|(req, port, api, secret, probe, exempt_pid)| {
                     let installed = crate::guard::install(&req, &root()?, probe, exempt_pid)?;
-                    match spawn_core(&req, port, api, &secret, probe) {
-                        Ok(started) => Ok((started, installed)),
-                        Err(e) => Err(e),
+                    #[cfg(target_os = "macos")]
+                    let dns_guard = if !probe && config::is_smart_dns(&req.node) {
+                        crate::smartdns::MacDnsGuard::install()?
+                    } else {
+                        None
+                    };
+                    let started = spawn_core(&req, port, api, &secret, probe)?;
+                    #[cfg(target_os = "macos")]
+                    {
+                        mac_dns = dns_guard;
                     }
+                    Ok((started, installed))
                 }) {
                     Ok((started, installed)) => {
                         core = Some(started);
@@ -768,6 +782,10 @@ fn helper(port: &str, key: &str) -> Result<()> {
             Some("stop") => {
                 core = None;
                 guard = None;
+                #[cfg(target_os = "macos")]
+                {
+                    mac_dns = None;
+                }
                 json!({"ok": true})
             }
             Some("logs") => {
@@ -1002,6 +1020,7 @@ pub struct Session {
     pub started: Instant,
     pub hold: bool,
     pub proxy: bool,
+    pub smart_dns: bool,
     /*
      * The bundled Aether core when the selected profile is Aether.
      * Owned here so disconnect, server switch and app exit all drop
@@ -1159,6 +1178,7 @@ impl Session {
             started: Instant::now(),
             hold: false,
             proxy: false,
+            smart_dns: false,
             aether: None,
             traffic: Mutex::new(TrafficTotals::default()),
         };
@@ -1203,14 +1223,16 @@ impl Session {
         let mut owned = req.clone();
         owned.normalize();
         let req = &mut owned;
-        let tun = !probe && req.settings["mode"] == "tun";
+        let smart_dns = config::is_smart_dns(&req.node);
+        // Smart DNS profiles are DNS-only TUN configs with no proxy outbound.
+        let tun = !probe && (smart_dns || req.settings["mode"] == "tun");
         // Proxy service mode serves the mixed inbound on its own
         // custom port and never touches the OS system proxy or TUN.
-        let proxy_mode = !probe && req.settings["mode"] == "proxy";
+        let proxy_mode = !probe && !smart_dns && req.settings["mode"] == "proxy";
         req.data_dir = Some(base.to_string_lossy().into_owned());
         let _ = std::fs::create_dir_all(base.join("tor"));
         let _ = std::fs::create_dir_all(base.join("tailscale"));
-        let port_socket = if probe {
+        let port_socket = if probe || smart_dns {
             bind()?
         } else {
             TcpListener::bind((
@@ -1425,10 +1447,11 @@ impl Session {
             api,
             secret,
             started: Instant::now(),
-            hold: req.settings["hold"] == true && !tun && !proxy_mode,
-            // Only System Proxy mode changes the OS proxy; VPN (TUN)
-            // and Proxy (local mixed inbound only) do not.
-            proxy: !tun && !proxy_mode && !probe,
+            hold: !smart_dns && req.settings["hold"] == true && !tun && !proxy_mode,
+            // Only System Proxy mode changes the OS proxy; VPN (TUN),
+            // Smart DNS (DNS-only TUN) and Proxy do not.
+            proxy: !smart_dns && !tun && !proxy_mode && !probe,
+            smart_dns,
             aether,
             traffic: Mutex::new(TrafficTotals::default()),
         };
@@ -1443,7 +1466,9 @@ impl Session {
                     )
                     .into());
             }
-            if session.stats().is_some() && TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            let ready = session.stats().is_some()
+                && (smart_dns || TcpStream::connect(("127.0.0.1", port)).is_ok());
+            if ready {
                 if let Some((kind, node)) = &after_child {
                     /*
                      * sing-box and its chain inbound are up; now

@@ -69,6 +69,8 @@ import {
   normalizeStoredNames,
   selectedSourceId,
   protocol,
+  isSmartDns,
+  smartDnsLabel,
   openvpnCredentialTarget,
   runSlidingWindow,
   withOpenVPNCredentials,
@@ -306,8 +308,9 @@ function App() {
   if (sorted)
     visible.sort(
       (a, b) =>
+        Number(isSmartDns(a)) - Number(isSmartDns(b)) ||
         (delays[a.id] > 0 ? delays[a.id] : 1e8) -
-        (delays[b.id] > 0 ? delays[b.id] : 1e8),
+          (delays[b.id] > 0 ? delays[b.id] : 1e8),
     );
   const quick = [...list]
     .sort(
@@ -421,7 +424,7 @@ function App() {
       d.sources
         .filter((source) => !group || source.id === group)
         .flatMap((source) => source.nodes)
-        .filter((n) => delayTestable(n, list))
+        .filter((n) => !isSmartDns(n) && delayTestable(n, list))
         .sort((a, b) => a.id.localeCompare(b.id)),
     [d.sources, group],
   );
@@ -526,8 +529,13 @@ function App() {
   }
 
   async function test(nodes: Server[]) {
+    const single = nodes.length === 1;
     const queue = [
-      ...new Map(nodes.filter((n) => delayTestable(n, list)).map((n) => [n.id, n])).values(),
+      ...new Map(
+        nodes
+          .filter((n) => delayTestable(n, list) && (single || !isSmartDns(n)))
+          .map((n) => [n.id, n]),
+      ).values(),
     ];
     if (!queue.length) return;
     const existing = activeTest.current;
@@ -995,11 +1003,11 @@ function App() {
       clearExitLocation();
       return;
     }
-    if (preview || !exitKey) return;
+    if (preview || !exitKey || (current && isSmartDns(current))) return;
     ensureExitLocation(exitKey, () =>
       invoke<ExitLocation | null>("exit_location"),
     );
-  }, [online, exitKey]);
+  }, [online, exitKey, current]);
   useEffect(() => {
     document.documentElement.dir = rtl ? "rtl" : "ltr";
     document.documentElement.lang = s.lang;
@@ -1109,6 +1117,9 @@ function App() {
         </button>
         <small className="type" dir="ltr">
           {protocol(n.raw.type)}
+          {isSmartDns(n) && smartDnsLabel(n.raw.transport)
+            ? " · " + smartDnsLabel(n.raw.transport)
+            : ""}
           {chainOf(n).mode !== "alone" &&
             " · " +
               t("Chain") +
@@ -1409,7 +1420,14 @@ function App() {
                   {t("Tap the power button again to cancel.")}
                 </small>
               )}
-              {s.mode === "tun" && !online && (
+              {current && isSmartDns(current) && !online && (
+                <small className="hint">
+                  {t(
+                    "Smart DNS runs in DNS-only TUN mode and requires administrator permission.",
+                  )}
+                </small>
+              )}
+              {s.mode === "tun" && !online && !(current && isSmartDns(current)) && (
                 <small className="hint">
                   {t("VPN requires administrator permission.")}
                 </small>
@@ -1481,7 +1499,11 @@ function App() {
                 </button>
                 <button
                   className="subtle"
-                  disabled={busy || (!testing && !visible.some((n) => delayTestable(n, list)))}
+                  disabled={
+                    busy ||
+                    (!testing &&
+                      !visible.some((n) => !isSmartDns(n) && delayTestable(n, list)))
+                  }
                   onClick={() => (testing ? cancel() : test(visible))}
                 >
                   <Activity size={17} />

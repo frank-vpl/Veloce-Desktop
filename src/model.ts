@@ -30,6 +30,7 @@ export interface Server {
   name: string;
   raw: Obj;
   endpoint: boolean;
+  isDnsOnly?: boolean;
   deps: Obj;
   chain?: ChainSettings;
 }
@@ -192,6 +193,11 @@ export const supported = [
    * its chain settings under `tor` like Aether/Psiphon profiles.
    */
   "tor",
+  /*
+   * Smart DNS (`dns://`) is a DNS-only TUN profile with no proxy
+   * outbound; it auto-registers the caller's IP on authenticated DoH.
+   */
+  "smartdns",
   ...endpoints,
 ];
 export const protocols: Record<string, string> = {
@@ -223,6 +229,7 @@ export const protocols: Record<string, string> = {
   "masque-client": "MASQUE",
   tailscale: "Tailscale",
   tor: "Tor",
+  smartdns: "Smart DNS",
 };
 export const protocol = (type: string) =>
   protocols[type] || type.replace("-client", "").toUpperCase();
@@ -672,6 +679,242 @@ export function nativeWireGuard(raw: string): Obj | null {
   return { endpoints: entries };
 }
 /*
+ * ---- Smart DNS (`dns://`) ----
+ * DNS-only profiles with no proxy outbound. Authenticated DoH (`type=https`)
+ * embeds a per-subscription credential in `path` (e.g. `/q/<id>/<token>`),
+ * so the server auto-registers the caller's IP on DNS queries without any
+ * client-side IP-registration API call. Treat `path` as a secret credential:
+ * never log it or include it in shared JSON.
+ */
+export const smartDnsTransports = [
+  "https",
+  "h3",
+  "tls",
+  "quic",
+  "tcp",
+  "udp",
+] as const;
+const smartDnsRank: Record<string, number> = {
+  https: 0,
+  h3: 1,
+  tls: 2,
+  quic: 3,
+  tcp: 4,
+  udp: 5,
+};
+export const isSmartDns = (
+  node?: Pick<Server, "raw" | "isDnsOnly"> | null,
+): boolean =>
+  !!node && (node.isDnsOnly === true || node.raw?.type === "smartdns");
+export function smartDnsLabel(transport: unknown): string {
+  switch (String(transport || "").toLowerCase()) {
+    case "https":
+      return "DoH";
+    case "h3":
+      return "DoH3";
+    case "tls":
+      return "DoT";
+    case "quic":
+      return "DoQ";
+    case "tcp":
+      return "TCP";
+    case "udp":
+      return "UDP";
+    default:
+      return "";
+  }
+}
+function percentDecodeStrict(input: string): string {
+  try {
+    return decodeURIComponent(input);
+  } catch {
+    return input;
+  }
+}
+/** Parse one `dns://` URI into a `smartdns` node object, or null if invalid. */
+export function parseDnsUri(line: string): Obj | null {
+  const trimmed = line.trim();
+  if (!/^dns:\/\//i.test(trimmed) || /[\u0000-\u001f]/.test(trimmed)) return null;
+  let u: URL;
+  try {
+    u = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "dns:" || u.username || u.password) return null;
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  if (!host || /\s/.test(host)) return null;
+  let port: number | undefined;
+  if (u.port) {
+    const parsed = Number(u.port);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) return null;
+    port = parsed;
+  }
+  let transport = "";
+  let path = "";
+  if (u.search) {
+    for (const pair of u.search.slice(1).split("&")) {
+      if (!pair) continue;
+      const eq = pair.indexOf("=");
+      const k = (eq === -1 ? pair : pair.slice(0, eq)).toLowerCase();
+      const v = eq === -1 ? "" : pair.slice(eq + 1);
+      if (k === "type") {
+        const t = percentDecodeStrict(v).trim().toLowerCase();
+        if (!(smartDnsTransports as readonly string[]).includes(t)) return null;
+        transport = t;
+      } else if (k === "path") {
+        path = percentDecodeStrict(v);
+      }
+    }
+  }
+  if (!transport) return null;
+  const frag = u.hash
+    ? percentDecodeStrict(u.hash.slice(1))
+        .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+        .trim()
+        .slice(0, 60)
+    : "";
+  const out: Obj = {
+    type: "smartdns",
+    tag: frag || host,
+    server: host,
+    transport,
+  };
+  if (port !== undefined) out.server_port = port;
+  // `path` is allowed ONLY for `https` and `h3`.
+  if (path && (transport === "https" || transport === "h3")) {
+    const normalized = path.startsWith("/") ? path : "/" + path;
+    if (/[\u0000-\u001f]/.test(normalized)) return null;
+    out.path = normalized;
+  }
+  return out;
+}
+/**
+ * Separate `dns://` lines from a (possibly Base64-encoded) subscription body.
+ * Returns `entries` sorted with `https` (DoH) first so auto-IP registration
+ * resolvers are preferred over plain UDP.
+ */
+export function extractSmartDns(raw: string): { rest: string; entries: Obj[] } {
+  const text = decodeLayers(raw);
+  const entries: Obj[] = [];
+  const other: string[] = [];
+  let sawDns = false;
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (/^dns:\/\//i.test(trimmed)) {
+      sawDns = true;
+      const parsed = parseDnsUri(trimmed);
+      if (parsed) entries.push(parsed);
+      continue;
+    }
+    if (trimmed) other.push(line);
+  }
+  if (!sawDns) return { rest: raw, entries: [] };
+  entries.sort(
+    (a, b) => (smartDnsRank[a.transport] ?? 9) - (smartDnsRank[b.transport] ?? 9),
+  );
+  return { rest: other.join("\n"), entries };
+}
+/** Recognize a native Smart DNS JSON export, or return null. */
+export function nativeSmartDns(raw: string): Obj | null {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw.trim());
+  } catch {
+    return null;
+  }
+  const entries = Array.isArray(parsed)
+    ? parsed
+    : parsed?.type === "smartdns"
+      ? [parsed]
+      : Array.isArray(parsed?.outbounds) && !(parsed.endpoints?.length > 0)
+        ? parsed.outbounds
+        : null;
+  if (
+    !entries?.length ||
+    !entries.every((e: Obj) => e?.type === "smartdns" && !profileError(e))
+  )
+    return null;
+  return { outbounds: entries };
+}
+/** Strip secret DoH/DoH3 `path` credentials before exporting/sharing JSON. */
+export function stripSmartDnsSecrets(nodes: Server[]): {
+  nodes: Server[];
+  stripped: boolean;
+} {
+  let stripped = false;
+  const cleaned = nodes.map((n) => {
+    if (!isSmartDns(n) || !n.raw?.path) return n;
+    stripped = true;
+    const { path: _secret, ...rest } = n.raw;
+    return { ...n, raw: rest };
+  });
+  return { nodes: cleaned, stripped };
+}
+/*
+ * Manual Smart DNS form fields -> `smartdns` node object (same shape as
+ * `parseDnsUri`). Accepts both plain DNS (UDP/TCP/DoT/DoQ) and DoH/DoH3.
+ */
+export interface SmartDnsFields {
+  tag: string;
+  transport: string; // udp | https | h3 | tls | quic | tcp
+  server: string;
+  port: string;
+  path: string;
+}
+export function smartDnsFields(raw: Obj): SmartDnsFields {
+  const transport = String(raw?.transport || "").toLowerCase();
+  return {
+    tag: String(raw?.tag || ""),
+    transport: (smartDnsTransports as readonly string[]).includes(transport)
+      ? transport
+      : "udp",
+    server: String(raw?.server || ""),
+    port: raw?.server_port ? String(raw.server_port) : "",
+    path: String(raw?.path || ""),
+  };
+}
+export function smartDnsManual(f: SmartDnsFields): {
+  raw?: Obj;
+  error: string;
+} {
+  const server = f.server.trim().replace(/^\[|\]$/g, "");
+  if (!server || /\s/.test(server))
+    return { error: "Missing Smart DNS server" };
+  const transport = f.transport.trim().toLowerCase();
+  if (!(smartDnsTransports as readonly string[]).includes(transport))
+    return { error: "Invalid Smart DNS transport" };
+  let port: number | undefined;
+  const portText = f.port.trim();
+  if (portText) {
+    if (!/^\d+$/.test(portText)) return { error: "Invalid server port" };
+    const n = Number(portText);
+    if (!Number.isInteger(n) || n < 1 || n > 65535)
+      return { error: "Invalid server port" };
+    port = n;
+  }
+  const raw: Obj = {
+    type: "smartdns",
+    tag:
+      f.tag
+        .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+        .trim()
+        .slice(0, 60) || server,
+    server,
+    transport,
+  };
+  if (port !== undefined) raw.server_port = port;
+  const rawPath = f.path.trim();
+  if (rawPath && (transport === "https" || transport === "h3")) {
+    const normalized = rawPath.startsWith("/") ? rawPath : "/" + rawPath;
+    if (/[\u0000-\u001f]/.test(normalized))
+      return { error: "Invalid Smart DNS path" };
+    raw.path = normalized;
+  }
+  return { raw, error: "" };
+}
+
+/*
  * Peel up to three Base64 layers (a subscription body, or a Base64
  * wrapped WireGuard/OpenVPN/SIP008 file) so content sniffing below
  * sees the real format, whatever the file name claimed.
@@ -857,6 +1100,7 @@ export function unpack(cfg: Obj, sourceId: string): Server[] {
       raw.type,
       raw.server,
       raw.server_port,
+      raw.type === "smartdns" ? raw.transport : undefined,
       /*
        * Aether profiles carry a stable id so renaming or editing the
        * settings keeps the node (and the selection) instead of
@@ -877,11 +1121,13 @@ export function unpack(cfg: Obj, sourceId: string): Server[] {
     const id = sourceId + "-" + (hash >>> 0).toString(36);
     let suffix = 0;
     while (nodes.some((x) => x.id === id + "-" + suffix)) suffix++;
+    const dnsOnly = raw.type === "smartdns";
     nodes.push({
       id: id + "-" + suffix,
       name,
       raw,
       endpoint: ep.includes(raw),
+      ...(dnsOnly ? { isDnsOnly: true } : {}),
       deps,
     });
     if (nodes.length > 1500) throw Error("Maximum 1,500 servers per source");
@@ -1875,10 +2121,27 @@ export function profileError(raw: Obj): string {
         (leg: Obj) =>
           !leg?.outbound?.type ||
           !supported.includes(leg.outbound.type) ||
-          ["bond", "aether", "psiphon", "tor"].includes(leg.outbound.type),
+          ["bond", "aether", "psiphon", "tor", "smartdns"].includes(leg.outbound.type),
       )
     )
       return "Bond legs must be supported server outbounds";
+  }
+  if (raw.type === "smartdns") {
+    const server = String(raw.server || "").trim();
+    if (!server || /\s/.test(server)) return "Missing Smart DNS server";
+    if (
+      !(smartDnsTransports as readonly string[]).includes(
+        String(raw.transport || "").toLowerCase(),
+      )
+    )
+      return "Invalid Smart DNS transport";
+    if (raw.path !== undefined && raw.path !== "") {
+      const t = String(raw.transport || "").toLowerCase();
+      if (t !== "https" && t !== "h3")
+        return "Smart DNS path is only allowed for https and h3";
+      if (!String(raw.path).startsWith("/") || /[\u0000-\u001f]/.test(String(raw.path)))
+        return "Invalid Smart DNS path";
+    }
   }
   if (
     raw.server_port !== undefined &&
@@ -1993,9 +2256,9 @@ export const chainable = (type: unknown): boolean =>
   supported.includes(String(type)) &&
   /*
    * Bond has no detour field, so it cannot be dialed through
-   * Psiphon/Tor; it is a standalone selected profile only.
+   * Psiphon/Tor; Smart DNS is DNS-only with no proxy outbound.
    */
-  !["aether", "psiphon", "tor", "bond"].includes(String(type));
+  !["aether", "psiphon", "tor", "bond", "smartdns"].includes(String(type));
 export function psiphonError(p: PsiphonSettings): string {
   if (!psiphonModes.includes(psiphonMode(p.mode)))
     return "Invalid Psiphon mode";
@@ -2365,6 +2628,7 @@ export function isAlone(node: Server): boolean {
 export function chainPartnerOk(node: Server): boolean {
   return (
     supported.includes(node.raw.type) &&
+    !isSmartDns(node) &&
     node.raw.type !== "bond" &&
     !node.raw.detour &&
     !hasDeps(node)
@@ -2408,6 +2672,8 @@ export function chainError(
     return "The chain partner no longer exists. Pick another partner or set the chain to Alone.";
   if (partner.id === self.id)
     return "A profile cannot chain with itself";
+  if (isSmartDns(self) || isSmartDns(partner))
+    return "Smart DNS cannot be chained";
   if (self.raw.type === "bond" || partner.raw.type === "bond")
     return "Bond cannot be chained: it has no detour field";
   if (!supported.includes(partner.raw.type) || partner.raw.detour || hasDeps(partner))

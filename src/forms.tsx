@@ -37,6 +37,12 @@ import {
   detectFormat,
   nativeWireGuard,
   nativeAether,
+  extractSmartDns,
+  nativeSmartDns,
+  stripSmartDnsSecrets,
+  smartDnsFields,
+  smartDnsManual,
+  type SmartDnsFields,
   wireguard,
   wireguardFields,
   wireguardManual,
@@ -272,6 +278,92 @@ function WireGuardForm({
     </>
   );
 }
+/*
+ * Manual Smart DNS creation/editing: supports plain DNS (UDP/TCP/DoT/DoQ)
+ * and DoH/DoH3. Emits the same `smartdns` node shape as `parseDnsUri`.
+ */
+function SmartDnsForm({
+  value,
+  set,
+  t,
+}: {
+  value: SmartDnsFields;
+  set: (v: SmartDnsFields) => void;
+  t: T;
+}) {
+  const [showPath, setShowPath] = useState(false);
+  const put = (k: keyof SmartDnsFields) => (e: any) =>
+    set({ ...value, [k]: e.target.value });
+  const isDoh = value.transport === "https" || value.transport === "h3";
+  const defaultPort =
+    isDoh ? "443" : value.transport === "tls" || value.transport === "quic" ? "853" : "53";
+  const error = smartDnsManual(value).error;
+  return (
+    <>
+      <Label title={t("DNS type")}>
+        <select dir="ltr" value={value.transport} onChange={put("transport")}>
+          <option value="https">{t("DoH (HTTPS)")}</option>
+          <option value="udp">{t("Normal DNS (UDP)")}</option>
+          <option value="h3">{t("DoH3 (HTTP/3)")}</option>
+          <option value="tls">{t("DoT (TLS)")}</option>
+          <option value="quic">{t("DoQ (QUIC)")}</option>
+          <option value="tcp">{t("TCP DNS")}</option>
+        </select>
+      </Label>
+      <Label title={t("Server")}>
+        <input
+          dir="ltr"
+          placeholder={isDoh ? "dns.example.com" : "81.12.80.6"}
+          value={value.server}
+          onChange={put("server")}
+        />
+      </Label>
+      <Label title={t("Port")}>
+        <input
+          dir="ltr"
+          type="number"
+          min={1}
+          max={65535}
+          placeholder={defaultPort}
+          value={value.port}
+          onChange={put("port")}
+        />
+      </Label>
+      {isDoh && (
+        <Label
+          title={t("Path")}
+          desc={t("Keep this path private — it acts as a subscription credential.")}
+        >
+          <input
+            dir="ltr"
+            type={showPath ? "text" : "password"}
+            autoComplete="off"
+            placeholder="/q/<id>/<token>"
+            value={value.path}
+            onChange={put("path")}
+          />
+          <button
+            type="button"
+            className="link"
+            onClick={() => setShowPath((v) => !v)}
+          >
+            {t(showPath ? "Hide path" : "Show path")}
+          </button>
+        </Label>
+      )}
+      <p className="hint">
+        {t(
+          isDoh
+            ? "Authenticated DoH with a personal path usually registers your IP automatically on DNS queries. If your provider does not use a personal path, you may still need to verify your IP on their website."
+            : "Normal DNS does not carry account credentials, so you may need to verify or register your current public IP on the provider's website (and update it again when your IP or network changes).",
+        )}
+      </p>
+      {error && (value.server || value.port || value.path) && (
+        <p className="error">{t(error)}</p>
+      )}
+    </>
+  );
+}
 
 function AlpnEditor({ value, set, t }: { value: string; set: (s: string) => void; t: T }) {
   const decoded = (() => {
@@ -401,13 +493,18 @@ function Manual({
   const [editorRevision, bumpEditor] = useState(0);
   const [all, more] = useState(false);
   const [type, select] = useState(
-    initial.type && schema[initial.type] ? initial.type : types?.[0] || "vless",
+    initial.type && (schema[initial.type] || initial.type === "smartdns")
+      ? initial.type
+      : types?.[0] || "vless",
   );
   const [wg, setWg] = useState<WireGuardFields>(() =>
     wireguardFields(initial.type === "wireguard" ? initial : {}),
   );
+  const [dnsForm, setDnsForm] = useState<SmartDnsFields>(() =>
+    smartDnsFields(initial.type === "smartdns" ? initial : { transport: "https" }),
+  );
   const defs: Record<string, string[]> = {
-    ...schema[type],
+    ...(schema[type] || {}),
     ...(all ? extra.dial : {}),
   };
   function form(items: Record<string, string[]>, prefix = ""): ReactNode {
@@ -554,9 +651,18 @@ function Manual({
             try {
               const parsed = parse(value);
               if (!value.trim()) parsed.type = type;
-              if (!schema[parsed.type] || (types && !types.includes(parsed.type))) throw new Error("Unsupported form");
+              if (
+                (!schema[parsed.type] && parsed.type !== "smartdns") ||
+                (types && !types.includes(parsed.type))
+              )
+                throw new Error("Unsupported form");
               setInitial(parsed); select(parsed.type); edit(flatten(parsed));
               setWg(wireguardFields(parsed.type === "wireguard" ? parsed : {}));
+              setDnsForm(
+                smartDnsFields(
+                  parsed.type === "smartdns" ? parsed : { transport: "https" },
+                ),
+              );
               bumpEditor((n) => n + 1);
             } catch { setViewError(true); return; }
           }
@@ -585,7 +691,14 @@ function Manual({
                 setInitial({}); bumpEditor((n) => n + 1);
                 edit({});
                 setWg(wireguardFields({}));
-                set(JSON.stringify({ type: e.target.value }));
+                setDnsForm(smartDnsFields({ transport: "https" }));
+                set(
+                  JSON.stringify(
+                    e.target.value === "smartdns"
+                      ? { type: "smartdns", transport: "https" }
+                      : { type: e.target.value },
+                  ),
+                );
               }}
             >
               {types ? (
@@ -611,6 +724,9 @@ function Manual({
                         {protocol(k)}
                       </option>
                     ))}
+                  </optgroup>
+                  <optgroup label={t("DNS")}>
+                    <option value="smartdns">{protocol("smartdns")}</option>
                   </optgroup>
                   <optgroup label={t("Other")}>
                     {Object.keys(schema)
@@ -647,16 +763,26 @@ function Manual({
                 set(built.raw ? JSON.stringify(built.raw, null, 2) : "");
               }}
             />
+          ) : type === "smartdns" ? (
+            <SmartDnsForm
+              t={t}
+              value={dnsForm}
+              set={(next) => {
+                setDnsForm(next);
+                const built = smartDnsManual(next);
+                set(built.raw ? JSON.stringify(built.raw, null, 2) : "");
+              }}
+            />
           ) : (
             form(defs)
           )}
-          {type !== "wireguard" && type !== "bond" && (
+          {type !== "wireguard" && type !== "bond" && type !== "smartdns" && (
             <details>
               <summary>FinalMask</summary>
               {form(extra.finalmask, "finalmask.")}
             </details>
           )}
-          {type !== "wireguard" && (
+          {type !== "wireguard" && type !== "smartdns" && (
             <button className="link" onClick={() => more(!all)}>
               {t(all ? "Hide optional fields" : "Show all optional fields")}
             </button>
@@ -1530,6 +1656,23 @@ export async function receive(
     if (psiphon) return unpack(psiphon, id);
     const tor = nativeTor(decoded);
     if (tor) return unpack(tor, id);
+    const smartDns = nativeSmartDns(decoded);
+    if (smartDns) return unpack(smartDns, id);
+    const extracted = extractSmartDns(decoded);
+    if (extracted.entries.length) {
+      if (!extracted.rest.trim()) {
+        return unpack({ outbounds: extracted.entries, endpoints: [] }, id);
+      }
+      const data = await invoke<Obj>("import_profiles", {
+        text: normalize(extracted.rest, name),
+        url: false,
+        allowHttp,
+      });
+      const outbounds = Array.isArray(data.outbounds)
+        ? [...data.outbounds, ...extracted.entries]
+        : extracted.entries;
+      return unpack({ ...data, outbounds }, id);
+    }
   }
   const data = await invoke<Obj>("import_profiles", {
     text: url ? text : normalize(text, name),
@@ -1970,7 +2113,18 @@ export function Import({
             if (vpnPass) n.raw.password = vpnPass;
             n.raw.auth_user_pass = true;
           }
-      if (tab === "manual" || tab === "vpn") nodes = attachChain(nodes);
+      if (tab === "manual" && !editingNode && name.trim()) {
+        for (const n of nodes)
+          if (n.raw.type === "smartdns") {
+            n.name = name.trim();
+            n.raw = { ...n.raw, tag: name.trim() };
+          }
+      }
+      if (
+        (tab === "manual" || tab === "vpn") &&
+        !nodes.some((n) => n.raw.type === "smartdns")
+      )
+        nodes = attachChain(nodes);
       if (editingNode && source) {
         /*
          * Replace only this node inside its profile, local
@@ -2235,13 +2389,20 @@ export function Import({
             ) : tab === "manual" ? (
               <>
                 <Manual t={t} value={manual} set={setManual} />
-                <ChainPicker
-                  t={t}
-                  value={chain}
-                  set={setChain}
-                  servers={servers}
-                  selfId={editingAny?.id}
-                />
+                {(() => {
+                  try {
+                    if (JSON.parse(manual || "{}")?.type === "smartdns") return false;
+                  } catch {}
+                  return true;
+                })() && (
+                  <ChainPicker
+                    t={t}
+                    value={chain}
+                    set={setChain}
+                    servers={servers}
+                    selfId={editingAny?.id}
+                  />
+                )}
               </>
             ) : tab === "vpn" ? (
               <>
@@ -2546,14 +2707,17 @@ export function Share({
   note: (x: string) => void;
 }) {
   const [qr, image] = useState("");
+  const sanitized = source.url
+    ? { nodes: source.nodes, stripped: false }
+    : stripSmartDnsSecrets(source.nodes);
   const value = source.url
     ? "veloce://import?url=" +
       encodeURIComponent(source.url) +
       "&name=" +
       encodeURIComponent(source.name)
     : JSON.stringify({
-        outbounds: source.nodes.filter((n) => !n.endpoint).map((n) => n.raw),
-        endpoints: source.nodes.filter((n) => n.endpoint).map((n) => n.raw),
+        outbounds: sanitized.nodes.filter((n) => !n.endpoint).map((n) => n.raw),
+        endpoints: sanitized.nodes.filter((n) => n.endpoint).map((n) => n.raw),
       });
   useEffect(() => {
     if (value.length < 2200)
@@ -2567,6 +2731,11 @@ export function Share({
       <p>
         {source.name} · {t("This contains private credentials.")}
       </p>
+      {sanitized.stripped && (
+        <p className="hint">
+          {t("Secret Smart DNS credentials were removed from the shared JSON.")}
+        </p>
+      )}
       {qr && <img className="qr" src={qr} alt="QR" />}
       <footer>
         <button onClick={close}>{t("Cancel")}</button>
