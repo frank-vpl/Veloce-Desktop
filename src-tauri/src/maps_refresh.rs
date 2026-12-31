@@ -210,7 +210,9 @@ mod tests {
             .unwrap();
         stream.write_all(text.as_bytes()).unwrap();
         let mut response = String::new();
-        stream.read_to_string(&mut response).unwrap();
+        // macOS may reset the connection when the server replies early
+        // (e.g. 431) with request bytes still unread; keep what arrived.
+        let _ = stream.read_to_string(&mut response);
         response
     }
 
