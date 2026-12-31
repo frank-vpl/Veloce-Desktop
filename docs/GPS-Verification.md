@@ -1,5 +1,11 @@
 # GPS verification report
 
+## 0.3.33 sign-in handoff
+
+Based on [0.3.32 at 029c4b4](https://github.com/frank-vpl/Veloce-Desktop/tree/029c4b4cafd23c2a142bb90a4d9389013426e812). The production frontend built and 54 Node tests passed. On Linux, Playwright and Chromium 158 exercised all seven languages, the fixed Google URLs, recovery from failure to launch the default browser and isolation of the GPS session. The opener was simulated at the Tauri IPC boundary. No account was used. No native OS handoff, Windows runtime or successful Google login was verified.
+
+To check on Windows, enable GPS, open the temporary window, then select **Google sign-in** in Veloce Settings. Confirm the default browser receives the request. **Maps in default browser** should use the same regular profile. Check that the GPS window remains separate when it is closed and reopened.
+
 ## 0.3.32 working build, 31 December 2026
 
 This revision starts from [0.3.31 at 627eabb](https://github.com/frank-vpl/Veloce-Desktop/tree/627eabbe775855c90d1a46c5a31175f9c02f14b4). The screenshot showed a valid exit and a generic setup error. Neither the underlying browser error nor the cause of the blank regular-browser page could be recovered from that message.

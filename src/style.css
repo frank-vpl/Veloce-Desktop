@@ -1511,6 +1511,18 @@ dialog .line select {
   gap: 8px;
   align-items: center;
 }
+.gpsExternalActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gpsExternalActions button {
+  max-width: 100%;
+  white-space: normal;
+}
+.gpsExternalActions svg {
+  flex-shrink: 0;
+}
 .gpsDetails .gpsConfirmed {
   color: var(--mint);
 }

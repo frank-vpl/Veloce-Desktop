@@ -12,6 +12,13 @@
 
 Veloce does not alter Windows Location Service, macOS Core Location, ordinary browser profiles, Safari or physical GNSS hardware. The Windows override API is a [Limited Access Feature](https://learn.microsoft.com/en-us/uwp/api/windows.devices.geolocation.provider.geolocationprovider.setoverrideposition) requiring Microsoft authorization. [Apple's documented test simulation](https://developer.apple.com/documentation/xcode/simulating-location-in-tests) applies to test code. This distribution carries no restricted entitlement or sensor driver.
 
+## Google sign-in
+
+[Google may reject sign-in in a software-controlled browser](https://support.google.com/accounts/answer/7675428?hl=en). Veloce controls the temporary window through the Chromium DevTools protocol to set location.
+
+- To use your account, choose **Google sign-in** under **Settings → General → GPS Spoofing**. Complete sign-in in the system browser. Select **Maps in default browser** and use the same browser profile. Its normal location permissions apply and may expose your actual position.
+- For the VPN exit position, choose **Open GPS browser**, then **Open Google Maps**. Use it signed out. A login in another profile does not transfer to this window.
+
 ## Google Maps and startup errors
 
 1. Wait for confirmation and check a sample in the temporary window. Select **Open Google Maps** there. The link opens in the same tab without coordinates or a referrer. The local check does not contact Google.

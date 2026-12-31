@@ -121,3 +121,20 @@ test("web QUIC compatibility is opt-in and independent from GPS", () => {
   assert.equal(isTunnelSetting("blockWebQuic"), true);
   assert.equal(normalizeSettings({ gpsSpoofing: true }).blockWebQuic, false);
 });
+
+test("Google handoff uses only the two approved pages and no login link inside GPS", () => {
+  const read = (name) =>
+    readFileSync(new URL("../" + name, import.meta.url), "utf8");
+  const permissions = JSON.parse(read("src-tauri/capabilities/default.json")).permissions;
+  const google = permissions
+    .filter((p) => p.identifier === "opener:allow-open-url")
+    .flatMap((p) => p.allow.map((a) => a.url))
+    .filter((s) => s.includes("google.com"));
+  assert.deepEqual(google.sort(), [
+    "https://accounts.google.com/",
+    "https://www.google.com/maps/",
+  ]);
+  const landing = read("src-tauri/src/gps/location.html");
+  assert.doesNotMatch(landing, /accounts\.google\.com|<form/i);
+  assert.match(landing, /id="signin"/);
+});

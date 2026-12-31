@@ -4,6 +4,14 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.33] - 2026-12-31
+
+### Changed
+
+- Settings now opens Google sign-in and signed-in Maps in the default browser.
+  The temporary GPS window remains available for signed-out Maps use.
+  Google sign-in and the location override stay in separate profiles.
+
 ## [0.3.32] - 2026-12-31
 
 ### Fixed

@@ -24,13 +24,19 @@ ROOT = Path(__file__).resolve().parents[1]
 I18N = json.loads((ROOT / "src/locales.json").read_text(encoding="utf-8"))
 IPC = """
 window.calls = [];
+window.externalLinks = [];
 window.gps = {state:'located',latitude:-33.875,longitude:151.2,port:10110,clients:1,browser:'idle'};
 window.__TAURI_INTERNALS__ = {
   metadata: {currentWindow:{label:'main'},currentWebview:{label:'main'}},
   transformCallback:()=>1, unregisterCallback:()=>{},
   invoke:async (cmd,args={})=>{
-    if(cmd==='load')return {data:null,platform:'linux',arch:'x86_64',version:'0.3.32',core:true};
+    if(cmd==='load')return {data:null,platform:'linux',arch:'x86_64',version:'0.3.33',core:true};
     if(cmd==='save')window.saved=args.data.settings;
+    if(cmd==='plugin:opener|open_url'){
+      window.externalLinks.push(JSON.parse(JSON.stringify(args)));
+      if(window.failOpen)throw new Error('opener failed');
+      return null;
+    }
     if(cmd==='gps_status')return {...window.gps};
     if(cmd==='gps_browser'){
       window.calls.push(args.open);
@@ -69,12 +75,32 @@ def exercise(browser, url):
         stop = t.get("Close GPS browser", "Close GPS browser")
         block.get_by_role("button", name=start).click()
         expect(block.locator(".gpsConfirmed")).to_contain_text("Chromium")
+        external = block.locator(".gpsExternal")
+        sign_in = t.get("Google sign-in", "Google sign-in")
+        maps = t.get("Maps in default browser", "Maps in default browser")
+        assert not page.evaluate("window.externalLinks")
+        external.get_by_role("button", name=sign_in, exact=True).click()
+        external.get_by_role("button", name=maps, exact=True).click()
+        assert page.evaluate("window.externalLinks.splice(0)") == [
+            {"url": "https://accounts.google.com/"},
+            {"url": "https://www.google.com/maps/"},
+        ]
+        expect(block.locator(".gpsConfirmed")).to_be_visible()
         assert block.evaluate("(el)=>el.scrollWidth <= el.clientWidth + 1")
         block.get_by_role("button", name=stop).click()
         expect(block.get_by_role("button", name=start)).to_be_visible()
         print(f"{lang} layout and browser commands passed")
     assert page.evaluate("window.calls") == [True, False] * 7
     lang_select.select_option("en")
+    page.evaluate("window.failOpen=true")
+    block.get_by_role("button", name="Google sign-in", exact=True).click()
+    expect(block.get_by_role("alert")).to_contain_text("Could not open")
+    page.evaluate("window.failOpen=false")
+    block.get_by_role("button", name="Google sign-in", exact=True).click()
+    expect(block.get_by_role("alert")).to_have_count(0)
+    assert page.evaluate("window.calls") == [True, False] * 7
+    assert page.evaluate("window.externalLinks") == [{"url": "https://accounts.google.com/"}] * 2
+    print("Default browser links, failed-open recovery and GPS session isolation passed")
     for state, text in [("launch", "Could not start"), ("timeout", "in time"),
                         ("rejected", "rejected GPS"), ("pipe", "Lost the browser"),
                         ("exited", "exited unexpectedly"), ("protocol", "Unexpected browser")]:
@@ -144,6 +170,8 @@ def exercise_landing(browser):
         expect(page.locator("html")).to_have_attribute("dir", "rtl" if lang in ("fa", "ar") else "ltr")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not hits
+        expect(page.locator("#signin")).to_contain_text("Veloce")
+        assert page.locator('a[href*="accounts.google.com"]').count() == 0
         anchor = page.get_by_role("link")
         expect(anchor).to_have_attribute("href", maps)
         assert anchor.inner_text().strip()

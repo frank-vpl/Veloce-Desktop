@@ -20,27 +20,29 @@ section{border-block-start:1px solid #373c58;margin-block-start:1.3rem;padding-b
   <output aria-live="polite"></output>
   <section>
     <p></p>
+    <p id="signin"></p>
     <a href="https://www.google.com/maps/" rel="noreferrer" referrerpolicy="no-referrer"></a>
   </section>
 </main>
 <script>
 const texts = {
- en:["Check this browser’s location","Allow location and compare the result with Veloce. If the check fails, your real location may be visible. This check stays on this device.","Check location","Location unavailable or permission denied.","Open Google Maps","In Maps, click Your location and allow location access. This window closes when GPS or the VPN stops."],
- fa:["بررسی موقعیت مرورگر","اجازهٔ دسترسی به موقعیت را بدهید و نتیجه را با Veloce مقایسه کنید. اگر شبیه‌سازی ناموفق باشد، ممکن است موقعیت واقعی دیده شود. این بررسی روی همین دستگاه انجام می‌شود.","بررسی موقعیت","موقعیت در دسترس نیست یا اجازه داده نشده است.","باز کردن Google Maps","در نقشه روی «موقعیت شما» بزنید و به سایت اجازهٔ دسترسی به موقعیت بدهید. با توقف GPS یا VPN این پنجره بسته می‌شود."],
- ar:["تحقق من موقع المتصفح","اسمح بتحديد الموقع وقارنه بإحداثيات Veloce. إذا فشلت المحاكاة فقد يظهر موقعك الحقيقي. يبقى الفحص على جهازك.","تحقق من الموقع","الموقع غير متاح أو لم تمنح الإذن.","فتح خرائط Google","في الخرائط اضغط على «موقعك» واسمح بالوصول إلى الموقع. تغلق النافذة عند إيقاف GPS أو VPN."],
- de:["Browserstandort prüfen","Erlaube die Ortung und vergleiche das Ergebnis mit Veloce. Falls die Simulation fehlschlägt, kann dein echter Standort erscheinen. Die Prüfung bleibt auf deinem Gerät.","Standort prüfen","Standort nicht verfügbar oder Zugriff verweigert.","Google Maps öffnen","Klicke in Maps auf „Mein Standort“ und erlaube den Standortzugriff. Das Fenster schließt sich, sobald VPN oder GPS stoppt."],
- ru:["Местоположение браузера","Разрешите определение местоположения и сравните результат с Veloce. При сбое может отобразиться ваше реальное местоположение. Проверка выполняется на устройстве.","Проверить местоположение","Нет данных или доступ запрещён.","Открыть Google Карты","Нажмите «Моё местоположение» на карте и разрешите доступ к геоданным. При отключении VPN или GPS окно закроется."],
- tr:["Tarayıcı konumunu kontrol et","Konuma izin verip sonucu Veloce ile karşılaştırın. Simülasyon başarısız olursa gerçek konumunuz görünebilir. Bu kontrol cihazınızda yapılır.","Konumu kontrol et","Konum kullanılamıyor veya izin verilmedi.","Google Haritalar’ı aç","Haritada Konumunuz düğmesine basın ve konum erişimine izin verin. VPN veya GPS durduğunda bu pencere kapanır."],
- zh:["检查浏览器位置","请允许定位并与 Veloce 的坐标对比。模拟失败时可能显示真实位置。检查仅在本机进行。","检查位置","位置不可用或权限被拒绝。","打开 Google 地图","在地图中点击“我的位置”并允许访问位置。关闭 GPS 或 VPN 后，此窗口将自动关闭。"]
+ en:["Check this browser’s location","Allow location and compare the result with Veloce. If the check fails, your real location may be visible. This check stays on this device.","Check location","Location unavailable or permission denied.","Open Google Maps","In Maps, click Your location and allow location access. This window closes when GPS or the VPN stops.","Use Maps here signed out. To sign in, go to GPS Spoofing in Veloce and choose Google sign-in. Your default browser uses its own location."],
+ fa:["بررسی موقعیت مرورگر","اجازهٔ دسترسی به موقعیت را بدهید و نتیجه را با Veloce مقایسه کنید. اگر شبیه‌سازی ناموفق باشد، ممکن است موقعیت واقعی دیده شود. این بررسی روی همین دستگاه انجام می‌شود.","بررسی موقعیت","موقعیت در دسترس نیست یا اجازه داده نشده است.","باز کردن Google Maps","در نقشه روی «موقعیت شما» بزنید و به سایت اجازهٔ دسترسی به موقعیت بدهید. با توقف GPS یا VPN این پنجره بسته می‌شود.","در این پنجره بدون ورود از نقشه استفاده کنید. برای ورود، در بخش GPS برنامهٔ Veloce روی «ورود به گوگل» بزنید. مرورگر پیش‌فرض از موقعیت خودش استفاده می‌کند."],
+ ar:["تحقق من موقع المتصفح","اسمح بتحديد الموقع وقارنه بإحداثيات Veloce. إذا فشلت المحاكاة فقد يظهر موقعك الحقيقي. يبقى الفحص على جهازك.","تحقق من الموقع","الموقع غير متاح أو لم تمنح الإذن.","فتح خرائط Google","في الخرائط اضغط على «موقعك» واسمح بالوصول إلى الموقع. تغلق النافذة عند إيقاف GPS أو VPN.","استخدم الخرائط هنا دون تسجيل الدخول. لتسجيل الدخول، اختر «تسجيل الدخول إلى Google» في قسم GPS في Veloce. يستخدم المتصفح الافتراضي موقعه الخاص."],
+ de:["Browserstandort prüfen","Erlaube die Ortung und vergleiche das Ergebnis mit Veloce. Falls die Simulation fehlschlägt, kann dein echter Standort erscheinen. Die Prüfung bleibt auf deinem Gerät.","Standort prüfen","Standort nicht verfügbar oder Zugriff verweigert.","Google Maps öffnen","Klicke in Maps auf „Mein Standort“ und erlaube den Standortzugriff. Das Fenster schließt sich, sobald VPN oder GPS stoppt.","Nutze Maps hier ohne Anmeldung. Wähle für die Anmeldung im GPS-Bereich von Veloce „Bei Google anmelden“. Der Standardbrowser verwendet seinen eigenen Standort."],
+ ru:["Местоположение браузера","Разрешите определение местоположения и сравните результат с Veloce. При сбое может отобразиться ваше реальное местоположение. Проверка выполняется на устройстве.","Проверить местоположение","Нет данных или доступ запрещён.","Открыть Google Карты","Нажмите «Моё местоположение» на карте и разрешите доступ к геоданным. При отключении VPN или GPS окно закроется.","Здесь используйте карты без входа. Чтобы войти в аккаунт, выберите «Войти в Google» в разделе GPS в Veloce. Браузер по умолчанию определяет местоположение самостоятельно."],
+ tr:["Tarayıcı konumunu kontrol et","Konuma izin verip sonucu Veloce ile karşılaştırın. Simülasyon başarısız olursa gerçek konumunuz görünebilir. Bu kontrol cihazınızda yapılır.","Konumu kontrol et","Konum kullanılamıyor veya izin verilmedi.","Google Haritalar’ı aç","Haritada Konumunuz düğmesine basın ve konum erişimine izin verin. VPN veya GPS durduğunda bu pencere kapanır.","Burada Haritalar’ı oturum açmadan kullanın. Giriş için Veloce GPS bölümünde «Google’da oturum aç» seçeneğine dokunun. Varsayılan tarayıcı kendi konumunu kullanır."],
+ zh:["检查浏览器位置","请允许定位并与 Veloce 的坐标对比。模拟失败时可能显示真实位置。检查仅在本机进行。","检查位置","位置不可用或权限被拒绝。","打开 Google 地图","在地图中点击“我的位置”并允许访问位置。关闭 GPS 或 VPN 后，此窗口将自动关闭。","在此窗口中请免登录使用地图。要登录，请在 Veloce 的 GPS 设置中选择“登录 Google”。默认浏览器使用自己的定位。"]
 };
 const lang = location.hash.slice(1);
-const [title, info, label, error, maps, hint] = Object.prototype.hasOwnProperty.call(texts,lang) ? texts[lang] : texts.en;
+const [title, info, label, error, maps, hint, signin] = Object.prototype.hasOwnProperty.call(texts,lang) ? texts[lang] : texts.en;
 document.documentElement.lang = lang;
 document.documentElement.dir = ["fa","ar"].includes(lang) ? "rtl" : "ltr";
 const button = document.querySelector("button"), output = document.querySelector("output");
 document.querySelector("h1").textContent=title;
 document.querySelector("p").textContent=info;
 document.querySelector("section p").textContent=hint;
+document.querySelector("#signin").textContent=signin;
 document.querySelector("a").textContent=maps;
 button.textContent=label;
 button.onclick=()=>{

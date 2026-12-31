@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Globe2, MapPin, RefreshCw, X } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { ExternalLink, Globe2, MapPin, RefreshCw, X } from "lucide-react";
 import { type T } from "./i18n";
 import { preview } from "./preview";
 
@@ -152,6 +153,55 @@ export function GpsDetails({
         )}
         {t(browserMessages[status.browser])}
       </p>
+    </div>
+  );
+}
+
+// Always start from a fixed HTTPS entry point. Never copy a login URL,
+// account identifier, cookies or the GPS coordinates into another profile.
+const googlePages = {
+  signIn: "https://accounts.google.com/",
+  maps: "https://www.google.com/maps/",
+} as const;
+
+export function GoogleBrowserActions({ t }: { t: T }) {
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (preview) return null;
+  const open = async (key: keyof typeof googlePages) => {
+    if (opening) return;
+    setOpening(true);
+    setFailed(false);
+    try {
+      await openUrl(googlePages[key]);
+    } catch {
+      setFailed(true);
+    } finally {
+      setOpening(false);
+    }
+  };
+  return (
+    <div className="gpsDetails gpsExternal">
+      <p>
+        {t(
+          "Google may block sign-in in the GPS window. These links use your default browser without the GPS override. Allowing location there can reveal your real position.",
+        )}
+      </p>
+      <div className="gpsExternalActions">
+        <button type="button" className="subtle" disabled={opening} onClick={() => open("signIn")}>
+          <ExternalLink size={16} aria-hidden />
+          {t("Google sign-in")}
+        </button>
+        <button type="button" className="subtle" disabled={opening} onClick={() => open("maps")}>
+          <ExternalLink size={16} aria-hidden />
+          {t("Maps in default browser")}
+        </button>
+      </div>
+      {failed && (
+        <p className="error" role="alert">
+          {t("Could not open your default browser. Check your system browser settings and retry.")}
+        </p>
+      )}
     </div>
   );
 }
