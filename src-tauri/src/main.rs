@@ -163,10 +163,11 @@ fn fetch_with_info(text: &str, allow: bool) -> Result<(String, Value)> {
         return Err("Maximum size is 4 MiB".into());
     }
     let body = String::from_utf8(buf).map_err(|_| "Not a UTF-8 document")?;
-    let comments: Vec<&str> = body
+    let comments: Vec<String> = body
         .lines()
         .take(40)
         .filter(|l| l.trim_start().starts_with('#'))
+        .map(str::to_string)
         .collect();
     Ok((
         body,
