@@ -25,6 +25,7 @@ I18N = json.loads((ROOT / "src/locales.json").read_text(encoding="utf-8"))
 IPC = """
 window.calls = [];
 window.externalLinks = [];
+window.refreshCalls = [];
 window.gps = {state:'located',latitude:-33.875,longitude:151.2,port:10110,clients:1,browser:'idle'};
 window.__TAURI_INTERNALS__ = {
   metadata: {currentWindow:{label:'main'},currentWebview:{label:'main'}},
@@ -32,6 +33,11 @@ window.__TAURI_INTERNALS__ = {
   invoke:async (cmd,args={})=>{
     if(cmd==='load')return {data:null,platform:'linux',arch:'x86_64',version:'0.3.33',core:true};
     if(cmd==='save')window.saved=args.data.settings;
+    if(cmd==='refresh_maps_location'){
+      window.refreshCalls.push(args.lang);
+      if(window.failRefresh)throw new Error('location page failed');
+      return null;
+    }
     if(cmd==='plugin:opener|open_url'){
       window.externalLinks.push(JSON.parse(JSON.stringify(args)));
       if(window.failOpen)throw new Error('opener failed');
@@ -62,6 +68,9 @@ def exercise(browser, url):
     block = page.locator(".prefs .options").filter(has=page.locator("h3", has_text="GPS"))
     switch = block.get_by_role("checkbox")
     expect(switch).not_to_be_checked()
+    block.get_by_role("button", name="Refresh Maps location", exact=True).click()
+    assert page.evaluate("window.refreshCalls") == ["en"]
+    expect(switch).not_to_be_checked()
     switch.check()
     page.wait_for_function("window.saved?.gpsSpoofing === true")
     expect(block.locator(".gpsFix")).to_contain_text("-33.87500, 151.20000")
@@ -71,6 +80,8 @@ def exercise(browser, url):
         expect(page.locator("html")).to_have_attribute("lang", lang)
         expect(page.locator("html")).to_have_attribute("dir", "rtl" if lang in ("fa", "ar") else "ltr")
         t = I18N.get(lang, {})
+        block.get_by_role("button", name=t.get("Refresh Maps location", "Refresh Maps location"), exact=True).click()
+        assert page.evaluate("window.refreshCalls.at(-1)") == lang
         start = t.get("Open GPS browser", "Open GPS browser")
         stop = t.get("Close GPS browser", "Close GPS browser")
         block.get_by_role("button", name=start).click()
@@ -92,6 +103,12 @@ def exercise(browser, url):
         print(f"{lang} layout and browser commands passed")
     assert page.evaluate("window.calls") == [True, False] * 7
     lang_select.select_option("en")
+    page.evaluate("window.failRefresh=true")
+    block.get_by_role("button", name="Refresh Maps location", exact=True).click()
+    expect(block.get_by_role("alert")).to_contain_text("Could not open the location refresh page")
+    page.evaluate("window.failRefresh=false")
+    block.get_by_role("button", name="Refresh Maps location", exact=True).click()
+    expect(block.get_by_role("alert")).to_have_count(0)
     page.evaluate("window.failOpen=true")
     block.get_by_role("button", name="Google sign-in", exact=True).click()
     expect(block.get_by_role("alert")).to_contain_text("Could not open")

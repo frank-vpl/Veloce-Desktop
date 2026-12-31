@@ -849,7 +849,11 @@
   "Traffic goes through Psiphon first, then Tor, so the exit is Tor's. Use this when Tor itself is filtered.": "ترافیک اول از Psiphon و بعد از Tor می‌گذرد، پس خروجی Tor است. وقتی خود Tor فیلتر است از این استفاده کنید.",
   "Traffic goes through Tor first, then Psiphon, so the exit is Psiphon's. Use this when Psiphon itself is filtered.": "ترافیک اول از Tor و بعد از Psiphon می‌گذرد، پس خروجی Psiphon است. وقتی خود Psiphon فیلتر است از این استفاده کنید.",
   "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's.": "ترافیک اول از Aether WARP و بعد از Tor می‌گذرد، پس خروجی Tor است.",
-  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "ترافیک اول از Tor و بعد از Aether WARP (MASQUE روی HTTP/2) می‌گذرد، پس خروجی WARP است. WireGuard نمی‌تواند از Tor عبور کند."
+  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "ترافیک اول از Tor و بعد از Aether WARP (MASQUE روی HTTP/2) می‌گذرد، پس خروجی WARP است. WireGuard نمی‌تواند از Tor عبور کند.",
+  "Maps stuck on an old place? Request a fresh position in your normal browser. To restore your real location, disconnect the VPN first.": "Maps روی مکان قبلی مانده است؟ در مرورگر اصلی موقعیت تازه درخواست کنید. برای برگشت به موقعیت واقعی، ابتدا VPN را قطع کنید.",
+  "Refresh Maps location": "تازه‌سازی موقعیت Maps",
+  "This opens a local page. Location is read only after you choose to allow it. It does not erase Google site data or change the browser's GPS source.": "یک صفحهٔ محلی باز می‌شود. موقعیت فقط با انتخاب و اجازهٔ شما خوانده می‌شود. داده‌های سایت گوگل پاک نمی‌شود و منبع GPS مرورگر تغییر نمی‌کند.",
+  "Could not open the location refresh page. Retry or check your default browser settings.": "صفحهٔ تازه‌سازی موقعیت باز نشد. دوباره تلاش کنید یا تنظیمات مرورگر پیش‌فرض را بررسی کنید."
  },
  "ar": {
   "Google sign-in": "تسجيل الدخول إلى Google",
@@ -1701,7 +1705,11 @@
   "Traffic goes through Psiphon first, then Tor, so the exit is Tor's. Use this when Tor itself is filtered.": "تمر الحركة عبر Psiphon أولًا ثم Tor، فالمخرج Tor. استخدم هذا عندما يكون Tor نفسه محجوبًا.",
   "Traffic goes through Tor first, then Psiphon, so the exit is Psiphon's. Use this when Psiphon itself is filtered.": "تمر الحركة عبر Tor أولًا ثم Psiphon، فالمخرج Psiphon. استخدم هذا عندما يكون Psiphon نفسه محجوبًا.",
   "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's.": "تمر الحركة عبر Aether WARP أولًا ثم Tor، فالمخرج Tor.",
-  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "تمر الحركة عبر Tor أولًا ثم Aether WARP (MASQUE عبر HTTP/2)، فالمخرج WARP. لا يمكن لـ WireGuard عبور Tor."
+  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "تمر الحركة عبر Tor أولًا ثم Aether WARP (MASQUE عبر HTTP/2)، فالمخرج WARP. لا يمكن لـ WireGuard عبور Tor.",
+  "Maps stuck on an old place? Request a fresh position in your normal browser. To restore your real location, disconnect the VPN first.": "هل بقي Maps على مكان قديم؟ اطلب موقعاً جديداً في متصفحك العادي. للعودة إلى موقعك الحقيقي افصل VPN أولاً.",
+  "Refresh Maps location": "تحديث موقع Maps",
+  "This opens a local page. Location is read only after you choose to allow it. It does not erase Google site data or change the browser's GPS source.": "تُفتح صفحة محلية. لا يُقرأ الموقع إلا بعد اختيارك والسماح به. لا تُحذف بيانات موقع Google ولا يتغير مصدر GPS للمتصفح.",
+  "Could not open the location refresh page. Retry or check your default browser settings.": "تعذر فتح صفحة تحديث الموقع. أعد المحاولة أو تحقق من إعدادات المتصفح الافتراضي."
  },
  "zh": {
   "Google sign-in": "登录 Google",
@@ -2553,7 +2561,11 @@
   "Traffic goes through Psiphon first, then Tor, so the exit is Tor's. Use this when Tor itself is filtered.": "流量先经 Psiphon，再经 Tor，出口为 Tor。当 Tor 本身被过滤时使用此模式。",
   "Traffic goes through Tor first, then Psiphon, so the exit is Psiphon's. Use this when Psiphon itself is filtered.": "流量先经 Tor，再经 Psiphon，出口为 Psiphon。当 Psiphon 本身被过滤时使用此模式。",
   "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's.": "流量先经 Aether WARP，再经 Tor，出口为 Tor。",
-  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "流量先经 Tor，再经 Aether WARP（HTTP/2 上的 MASQUE），出口为 WARP。WireGuard 无法通过 Tor。"
+  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "流量先经 Tor，再经 Aether WARP（HTTP/2 上的 MASQUE），出口为 WARP。WireGuard 无法通过 Tor。",
+  "Maps stuck on an old place? Request a fresh position in your normal browser. To restore your real location, disconnect the VPN first.": "Maps 仍停留在旧位置？请在常规浏览器中请求新位置。要恢复真实位置，请先断开 VPN。",
+  "Refresh Maps location": "刷新 Maps 位置",
+  "This opens a local page. Location is read only after you choose to allow it. It does not erase Google site data or change the browser's GPS source.": "将打开本地页面。仅在您选择并允许后读取位置。不会清除 Google 网站数据或更改浏览器的 GPS 来源。",
+  "Could not open the location refresh page. Retry or check your default browser settings.": "无法打开位置刷新页面。请重试或检查默认浏览器设置。"
  },
  "ru": {
   "Google sign-in": "Войти в Google",
@@ -3405,7 +3417,11 @@
   "Traffic goes through Psiphon first, then Tor, so the exit is Tor's. Use this when Tor itself is filtered.": "Трафик идёт сначала через Psiphon, затем через Tor, выход — Tor. Используйте, когда фильтруется сам Tor.",
   "Traffic goes through Tor first, then Psiphon, so the exit is Psiphon's. Use this when Psiphon itself is filtered.": "Трафик идёт сначала через Tor, затем через Psiphon, выход — Psiphon. Используйте, когда фильтруется сам Psiphon.",
   "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's.": "Трафик идёт сначала через Aether WARP, затем через Tor, выход — Tor.",
-  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "Трафик идёт сначала через Tor, затем через Aether WARP (MASQUE поверх HTTP/2), выход — WARP. WireGuard не может идти через Tor."
+  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "Трафик идёт сначала через Tor, затем через Aether WARP (MASQUE поверх HTTP/2), выход — WARP. WireGuard не может идти через Tor.",
+  "Maps stuck on an old place? Request a fresh position in your normal browser. To restore your real location, disconnect the VPN first.": "Maps показывает старое место? Запросите новую позицию в обычном браузере. Для возврата к реальному местоположению сначала отключите VPN.",
+  "Refresh Maps location": "Обновить местоположение Maps",
+  "This opens a local page. Location is read only after you choose to allow it. It does not erase Google site data or change the browser's GPS source.": "Откроется локальная страница. Геолокация запрашивается только по вашему выбору и с разрешения. Данные сайта Google не удаляются, источник GPS браузера не меняется.",
+  "Could not open the location refresh page. Retry or check your default browser settings.": "Не удалось открыть страницу обновления местоположения. Повторите попытку или проверьте настройки браузера по умолчанию."
  },
  "de": {
   "Google sign-in": "Bei Google anmelden",
@@ -4257,7 +4273,11 @@
   "Traffic goes through Psiphon first, then Tor, so the exit is Tor's. Use this when Tor itself is filtered.": "Der Verkehr geht zuerst durch Psiphon, dann durch Tor; der Ausgang ist Tor. Verwende dies, wenn Tor selbst gefiltert wird.",
   "Traffic goes through Tor first, then Psiphon, so the exit is Psiphon's. Use this when Psiphon itself is filtered.": "Der Verkehr geht zuerst durch Tor, dann durch Psiphon; der Ausgang ist Psiphon. Verwende dies, wenn Psiphon selbst gefiltert wird.",
   "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's.": "Der Verkehr geht zuerst durch Aether WARP, dann durch Tor; der Ausgang ist Tor.",
-  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "Der Verkehr geht zuerst durch Tor, dann durch Aether WARP (MASQUE über HTTP/2); der Ausgang ist WARP. WireGuard kann nicht durch Tor laufen."
+  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "Der Verkehr geht zuerst durch Tor, dann durch Aether WARP (MASQUE über HTTP/2); der Ausgang ist WARP. WireGuard kann nicht durch Tor laufen.",
+  "Maps stuck on an old place? Request a fresh position in your normal browser. To restore your real location, disconnect the VPN first.": "Maps zeigt noch den alten Ort? Fordere im normalen Browser eine neue Position an. Trenne für deinen echten Standort zuerst das VPN.",
+  "Refresh Maps location": "Maps-Standort aktualisieren",
+  "This opens a local page. Location is read only after you choose to allow it. It does not erase Google site data or change the browser's GPS source.": "Eine lokale Seite wird geöffnet. Der Standort wird nur nach deiner Auswahl und Erlaubnis gelesen. Google-Websitedaten und die GPS-Quelle des Browsers werden nicht geändert.",
+  "Could not open the location refresh page. Retry or check your default browser settings.": "Die Standortseite konnte nicht geöffnet werden. Versuche es erneut oder prüfe den Standardbrowser."
  },
  "tr": {
   "Google sign-in": "Google’da oturum aç",
@@ -5109,6 +5129,10 @@
   "Traffic goes through Psiphon first, then Tor, so the exit is Tor's. Use this when Tor itself is filtered.": "Trafik önce Psiphon'dan, sonra Tor'dan geçer; çıkış Tor'undur. Tor'un kendisi filtrelendiğinde bunu kullanın.",
   "Traffic goes through Tor first, then Psiphon, so the exit is Psiphon's. Use this when Psiphon itself is filtered.": "Trafik önce Tor'dan, sonra Psiphon'dan geçer; çıkış Psiphon'undur. Psiphon'un kendisi filtrelendiğinde bunu kullanın.",
   "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's.": "Trafik önce Aether WARP'tan, sonra Tor'dan geçer; çıkış Tor'undur.",
-  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "Trafik önce Tor'dan, sonra Aether WARP'tan (HTTP/2 üzerinden MASQUE) geçer; çıkış WARP'ındır. WireGuard Tor üzerinden geçemez."
+  "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "Trafik önce Tor'dan, sonra Aether WARP'tan (HTTP/2 üzerinden MASQUE) geçer; çıkış WARP'ındır. WireGuard Tor üzerinden geçemez.",
+  "Maps stuck on an old place? Request a fresh position in your normal browser. To restore your real location, disconnect the VPN first.": "Maps eski bir yerde mi kaldı? Normal tarayıcınızda yeni konum isteyin. Gerçek konuma dönmek için önce VPN bağlantısını kesin.",
+  "Refresh Maps location": "Maps konumunu yenile",
+  "This opens a local page. Location is read only after you choose to allow it. It does not erase Google site data or change the browser's GPS source.": "Yerel bir sayfa açılır. Konum yalnızca seçiminiz ve izninizle okunur. Google site verileri silinmez ve tarayıcının GPS kaynağı değişmez.",
+  "Could not open the location refresh page. Retry or check your default browser settings.": "Konum yenileme sayfası açılamadı. Tekrar deneyin veya varsayılan tarayıcı ayarlarını kontrol edin."
  }
 }

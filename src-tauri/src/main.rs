@@ -16,6 +16,7 @@ mod exit_tests;
 mod gps;
 mod guard;
 mod lan;
+mod maps_refresh;
 mod proxy;
 mod smartdns;
 mod vault;
@@ -44,6 +45,7 @@ struct App {
     vault: Vault,
     session: Mutex<Option<Session>>,
     gps: Mutex<gps::Controller>,
+    maps_refresh: Mutex<Option<maps_refresh::Page>>,
     portable: bool,
     /*
      * Set by disconnect while a connect is still in flight (Aether's
@@ -904,6 +906,30 @@ async fn gps_status(state: State<'_, Shared>) -> Result<Value> {
     blocking(move || Ok(app.gps.lock().map_err(err)?.status())).await
 }
 #[tauri::command]
+async fn refresh_maps_location(
+    state: State<'_, Shared>,
+    app: tauri::AppHandle,
+    lang: String,
+) -> Result<()> {
+    let shared = state.inner().clone();
+    blocking(move || {
+        use tauri_plugin_opener::OpenerExt;
+        let mut page = shared.maps_refresh.lock().map_err(err)?;
+        if !page.as_ref().is_some_and(maps_refresh::Page::alive) {
+            *page = Some(maps_refresh::Page::start().map_err(err)?);
+        }
+        // The frontend supplies only a language. The backend constructs the
+        // complete loopback URL; arbitrary URLs and paths are never accepted.
+        let url = page.as_ref().ok_or("location page unavailable")?.url(&lang);
+        if let Err(error) = app.opener().open_url(url, None::<&str>) {
+            *page = None;
+            return Err(err(error));
+        }
+        Ok(())
+    })
+    .await
+}
+#[tauri::command]
 async fn gps_browser(state: State<'_, Shared>, open: bool, lang: String) -> Result<Value> {
     let app = state.inner().clone();
     blocking(move || {
@@ -1276,6 +1302,7 @@ fn main() {
             let shared = Arc::new(App {
                 session: Mutex::new(None),
                 gps: Mutex::new(gps::Controller::default()),
+                maps_refresh: Mutex::new(None),
                 cancel: Arc::new(AtomicBool::new(false)),
                 op_cancel: Arc::new(AtomicBool::new(false)),
                 probes: delay::Manager::default(),
@@ -1363,6 +1390,7 @@ fn main() {
             lan_status,
             exit_location,
             gps_status,
+            refresh_maps_location,
             gps_browser,
             prepare_probes,
             cancel_probes,

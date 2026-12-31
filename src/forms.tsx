@@ -92,7 +92,7 @@ import protocolData from "./protocols.json";
 import extra from "./fields.json";
 import { languages, type T } from "./i18n";
 import { preview } from "./preview";
-import { GoogleBrowserActions, GpsDetails } from "./gps";
+import { GoogleBrowserActions, GpsDetails, MapsLocationRefresh } from "./gps";
 const schema: Record<string, Record<string, string[]>> = protocolData;
 /** Modal shell shared by every editor and dialog. */
 export function Modal({
@@ -3426,6 +3426,7 @@ export function Settings({
                       <GoogleBrowserActions t={t} />
                     </>
                   )}
+                  <MapsLocationRefresh t={t} lang={s.lang} />
                 </>,
               )}
               {resetGroup}

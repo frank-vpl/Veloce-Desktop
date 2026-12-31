@@ -38,10 +38,13 @@ const browserMessages = {
   idle: "",
   starting: "Waiting for browser confirmation…",
   ready: "Location override confirmed in the temporary browser.",
-  launch: "Could not start the browser. Check the installation and temporary folder.",
-  timeout: "The browser did not confirm the location in time. Close it and retry.",
+  launch:
+    "Could not start the browser. Check the installation and temporary folder.",
+  timeout:
+    "The browser did not confirm the location in time. Close it and retry.",
   pipe: "Lost the browser connection. Check whether browser policy allows DevTools.",
-  rejected: "The browser rejected GPS setup. Check its version and DevTools policy.",
+  rejected:
+    "The browser rejected GPS setup. Check its version and DevTools policy.",
   protocol: "Unexpected browser response. Update the browser and retry.",
   exited: "The GPS browser exited unexpectedly. Reopen it to try again.",
   unavailable: "Install Chrome, Chromium or Edge in its standard location.",
@@ -188,18 +191,79 @@ export function GoogleBrowserActions({ t }: { t: T }) {
         )}
       </p>
       <div className="gpsExternalActions">
-        <button type="button" className="subtle" disabled={opening} onClick={() => open("signIn")}>
+        <button
+          type="button"
+          className="subtle"
+          disabled={opening}
+          onClick={() => open("signIn")}
+        >
           <ExternalLink size={16} aria-hidden />
           {t("Google sign-in")}
         </button>
-        <button type="button" className="subtle" disabled={opening} onClick={() => open("maps")}>
+        <button
+          type="button"
+          className="subtle"
+          disabled={opening}
+          onClick={() => open("maps")}
+        >
           <ExternalLink size={16} aria-hidden />
           {t("Maps in default browser")}
         </button>
       </div>
       {failed && (
         <p className="error" role="alert">
-          {t("Could not open your default browser. Check your system browser settings and retry.")}
+          {t(
+            "Could not open your default browser. Check your system browser settings and retry.",
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Available with GPS off too: recovery never enables the location override. */
+export function MapsLocationRefresh({ t, lang }: { t: T; lang: string }) {
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (preview) return null;
+  const refresh = async () => {
+    if (opening) return;
+    setOpening(true);
+    setFailed(false);
+    try {
+      await invoke("refresh_maps_location", { lang });
+    } catch {
+      setFailed(true);
+    } finally {
+      setOpening(false);
+    }
+  };
+  return (
+    <div className="gpsDetails gpsExternal">
+      <p>
+        {t(
+          "Maps stuck on an old place? Request a fresh position in your normal browser. To restore your real location, disconnect the VPN first.",
+        )}
+      </p>
+      <button
+        type="button"
+        className="subtle"
+        disabled={opening}
+        onClick={refresh}
+      >
+        <RefreshCw size={16} aria-hidden />
+        {t("Refresh Maps location")}
+      </button>
+      <p>
+        {t(
+          "This opens a local page. Location is read only after you choose to allow it. It does not erase Google site data or change the browser's GPS source.",
+        )}
+      </p>
+      {failed && (
+        <p className="error" role="alert">
+          {t(
+            "Could not open the location refresh page. Retry or check your default browser settings.",
+          )}
         </p>
       )}
     </div>

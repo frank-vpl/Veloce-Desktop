@@ -21,6 +21,14 @@ Veloce does not alter Windows Location Service, macOS Core Location, ordinary br
 
 ## Google Maps and startup errors
 
+For an old location in your **ordinary browser**, use **Settings → General →
+GPS Spoofing → Refresh Maps location**, even with GPS Spoofing off. The local
+page requests a fresh browser position and lets you open a new Maps view at
+that position. Disconnect the VPN first if you want to restore the real
+position. No extension is needed. This cannot erase Google's site data,
+reset Maps' blue dot or correct an inaccurate browser/OS location provider.
+See the [recovery guide in Persian](Maps-Location-Recovery.fa.md).
+
 1. Wait for confirmation and check a sample in the temporary window. Select **Open Google Maps** there. The link opens in the same tab without coordinates or a referrer. The local check does not contact Google.
 2. Select **Your location** on the map and decide whether to allow that site's own request. The initial viewport can differ from a fresh position. The NMEA client counter is independent of browser GPS.
 3. If sites stall in regular browsers, try **Settings → Network → Tunnel → Block web QUIC in VPN mode**, wait for the VPN to reconnect and reload the site. This optional setting rejects detected QUIC on UDP 443 entering the TUN, across sites. It lets clients retry with TCP. Turn it off again if it makes no difference. Server reachability, DNS and rendering problems have separate causes.

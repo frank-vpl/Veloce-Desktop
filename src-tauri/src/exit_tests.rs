@@ -109,6 +109,7 @@ fn watchdog_revokes_a_fix_if_the_core_is_gone_without_a_ui_poll() {
     let app = Arc::new(App {
         session: Mutex::new(None),
         gps: Mutex::new(gps),
+        maps_refresh: Mutex::new(None),
         cancel: Arc::new(AtomicBool::new(false)),
         op_cancel: Arc::new(AtomicBool::new(false)),
         probes: delay::Manager::default(),

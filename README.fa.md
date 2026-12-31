@@ -23,6 +23,8 @@
 
 ## معرفی
 
+این نسخهٔ سورس، دکمهٔ منتشرنشدهٔ **تازه‌سازی موقعیت Maps** را برای مرورگر اصلی و بدون افزونه اضافه می‌کند. این مسیر موقعیت تازه درخواست می‌کند؛ کش داخلی گوگل یا نقطهٔ آبی Maps را خودکار پاک نمی‌کند. [راهنمای استفاده و ساخت](docs/Maps-Location-Recovery.fa.md) و [محدودیت‌های آزمون](docs/GPS-Verification.md) را ببینید.
+
 ولوچهٔ دسکتاپ همراهِ [ولوچهٔ اندروید](https://github.com/frank-vpl/Veloce) است؛ با **Tauri 2 و Rust**
 و رابط **React 19 و TypeScript** ساخته شده و هستهٔ [Hiddify (x-ray, sing-box)](https://github.com/hiddify/hiddify-core)
 نسخهٔ **6.2.1** را در فرایندی جدا و هستهٔ [Aether](https://github.com/CluvexStudio/Aether)

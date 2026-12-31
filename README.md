@@ -23,6 +23,12 @@
 
 ## Overview
 
+This source copy includes an unreleased **Refresh Maps location** recovery
+action for the ordinary browser, without an extension. It requests a fresh
+position; it does not erase Google's cache or reset Maps' blue dot.
+See the [Persian usage and build guide](docs/Maps-Location-Recovery.fa.md)
+and the [verification limits](docs/GPS-Verification.md).
+
 Veloce Desktop is the desktop companion to [Veloce for Android](https://github.com/frank-vpl/Veloce).
 It is built with **Tauri 2 + Rust** and a **React 19 + TypeScript** interface, and runs the
 [Hiddify (x-ray, sing-box) core](https://github.com/hiddify/hiddify-core) **v6.2.1** in a dedicated worker process,

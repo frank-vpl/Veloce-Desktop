@@ -4,6 +4,17 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.35] - 2026-12-31
+
+### Added
+
+- **Refresh Maps location** under Settings → General → GPS Spoofing,
+  available even when GPS Spoofing is off. A short-lived local page in
+  the ordinary browser requests a new position with zero cache age,
+  rejects stale samples and offers an explicit Maps link at that position.
+  This recovery flow requires no extension. It does not erase Google's
+  site data, reset Maps' blue dot or change the browser/OS location source.
+
 ## [0.3.34] - 2026-12-31
 
 ### Fixed

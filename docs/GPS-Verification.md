@@ -1,5 +1,46 @@
 # GPS verification report
 
+## Ordinary-browser Maps recovery — local source patch, 31 December 2026
+
+Based on 0.3.34 at `9e67def4d064723b5132fd7c88829344e5a22bf5`.
+This adds a recovery action, not a confirmed fix for the reporting user's
+Google Maps cache. No extension is included. The local page requests a fresh
+browser position and opens a new map view only after an explicit user action.
+It cannot clear google.com site data, reset Maps' blue dot or correct the
+browser/OS location provider. See [the Persian guide](Maps-Location-Recovery.fa.md).
+
+| Check in this Linux workspace | Observed outcome |
+| --- | --- |
+| JavaScript | All 65 Node tests passed, including six recovery tests covering zero cache age, stale samples, permission/provider/timeout errors, late callbacks, retry, validated Maps URLs and seven-language coverage. |
+| Frontend | TypeScript checking and the production Vite build passed. The existing large-chunk warning remains. |
+| New native module | The actual `maps_refresh.rs` compiled as a standalone test crate with Debian Rust 1.85.1; all three socket/lifecycle tests passed. Its standalone production-page host compiled too. This does not lower the full application's Rust 1.88 minimum. |
+| Python test scripts | Both updated/new browser test scripts passed Python syntax compilation. |
+| Browser UI | Not executed successfully: the selected environment has no usable Chromium binary and its default temporary directory was absent. The native-page test and updated settings IPC test are included for a supported host/CI. No browser layout or Geolocation API runtime result is claimed here. |
+| Complete Tauri application | Not built or tested natively in this workspace: Cargo, GTK/WebKit development prerequisites and a Windows toolchain were unavailable. The new Tauri command and default-browser OS handoff still require native integration testing. |
+| Real Windows/VPN/Google account | Not tested. No account credentials or the user's real coordinates were used. |
+
+The host disk was nearly full. For frontend validation, dependencies were
+materialized from the unchanged package-lock.json and their integrity hashes
+verified, omitting unneeded files and optional binaries. The successful
+production build used the pinned dependencies; dependency versions and the
+lockfile were not changed. The isolated compiler libraries were held in RAM.
+
+To reproduce the browser checks on an equipped host:
+
+```sh
+npm ci
+npm test
+npm run build
+python -m pip install playwright
+python -m playwright install chromium
+python scripts/maps_refresh_ui.py
+python scripts/gps_ui.py
+```
+
+For `gps_ui.py`, set `VELOCE_GPS_TEST_BROWSER` to a valid Chrome/Chromium
+executable when needed. The new page test uses a fixture location provider
+and intercepts Google navigation; it does not demonstrate a real VPN/GPS fix.
+
 ## 0.3.33 sign-in handoff
 
 Based on [0.3.32 at 029c4b4](https://github.com/frank-vpl/Veloce-Desktop/tree/029c4b4cafd23c2a142bb90a4d9389013426e812). The production frontend built and 54 Node tests passed. On Linux, Playwright and Chromium 158 exercised all seven languages, the fixed Google URLs, recovery from failure to launch the default browser and isolation of the GPS session. The opener was simulated at the Tauri IPC boundary. No account was used. No native OS handoff, Windows runtime or successful Google login was verified.
