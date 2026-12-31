@@ -15,6 +15,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
   This recovery flow requires no extension. It does not erase Google's
   site data, reset Maps' blue dot or change the browser/OS location source.
 
+### Fixed
+
+- Linux AppImage TUN elevation now passes the AppImage file itself to
+  `pkexec` instead of the FUSE-mounted executable root cannot access,
+  and helper stderr is reported (session key redacted) when elevation
+  fails. Thanks to @actually-genius (PR #15).
+
 ## [0.3.34] - 2026-12-31
 
 ### Fixed

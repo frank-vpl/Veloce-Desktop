@@ -23,12 +23,6 @@
 
 ## Overview
 
-This source copy includes an unreleased **Refresh Maps location** recovery
-action for the ordinary browser, without an extension. It requests a fresh
-position; it does not erase Google's cache or reset Maps' blue dot.
-See the [Persian usage and build guide](docs/Maps-Location-Recovery.fa.md)
-and the [verification limits](docs/GPS-Verification.md).
-
 Veloce Desktop is the desktop companion to [Veloce for Android](https://github.com/frank-vpl/Veloce).
 It is built with **Tauri 2 + Rust** and a **React 19 + TypeScript** interface, and runs the
 [Hiddify (x-ray, sing-box) core](https://github.com/hiddify/hiddify-core) **v6.2.1** in a dedicated worker process,
@@ -42,7 +36,6 @@ packages include all cores.
 
 ## Features
 
-- **[GPS Spoofing](docs/GPS-Spoofing.md)** — off by default. In Settings → General, publish the approximate TUN exit to a temporary Chromium-based browser and local NMEA receivers. Linux supports an optional administrator-configured GeoClue socket. The switch leaves the VPN connected. [Verification status](docs/GPS-Verification.md)
 - **Universal chain (all protocols)** — every Manual, VPN, Aether, Psiphon and Tor profile has a **Chain** select, default **Alone (no chain)**: **After partner** goes through the partner first and exits here, **Before partner** exits through the partner; the partner picker lists every other profile (any generic/endpoint protocol, Aether, Psiphon, Tor — including chained ones, labeled and used as a single alone hop, their own chain neither used nor changed) and the partner is resolved by id at connect time, so editing it updates the chain. Aether as the exit dials through the first hop (MASQUE/Gool/MASQUE-in-MASQUE over HTTP/2; WireGuard/Gool classic cannot ride an upstream proxy), Psiphon ↔ Aether runs inside the one bundled core, and Tor can sit on either side. Honest limits: Bond cannot chain (no detour field), two Aether or two Psiphon profiles cannot chain together, chains are exactly two hops with no cycles, and a Psiphon/Tor profile uses either its built-in chain mode or the universal chain, not both (picking one in the form visibly resets the other to Alone). Routing/settings changes that affect the tunnel now reconnect automatically while connected, Reset is also on the Routing page and works while connected (reconnecting with the defaults), and editing the connected profile or its chain partner reconnects with the edit
 - **Free Psiphon + chaining** — the official [Psiphon tunnel core](https://github.com/psiphon-labs/psiphon-tunnel-core) (GPL-3.0) runs inside the bundled Aether core; chaining is chosen only in the Psiphon profile (Add profile → Psiphon, or its pencil) — any config (every protocol), Aether or Tor behind or before Psiphon (**Tor after Psiphon** / **Psiphon after Tor**), or Psiphon alone, for networks that filter one side, with a selectable exit region; connecting never asks about Psiphon
 - **Embedded Hiddify (x-ray, sing-box) core v6.2.1 and Aether core v2.5.0** — downloaded and SHA-256-verified at build time, shipped in packages
@@ -66,6 +59,8 @@ packages include all cores.
 - **Tray, autostart, update check** — system tray icon, optional start on login, manual/automatic update check against GitHub releases
 - **Connection status icon** — while connected, the tray (notification area / menu bar) and taskbar/window icon show a colored dot per service mode (green VPN/TUN, sky System Proxy, violet Proxy) with the mode in the tray tooltip; disconnected shows the plain icon (macOS: menu-bar icon; Dock keeps the bundle icon)
 - **Portable mode** — `portable.flag` / `Veloce.portable` / matching `.portable` file next to the AppImage
+- **Refresh Maps location** — Settings → General → GPS Spoofing: a short-lived local page in the ordinary browser requests a fresh position (zero cache age, stale samples rejected) and offers an explicit Maps link at that position, no extension needed. It does not erase Google site data or reset Maps' blue dot. [Guide (Persian)](docs/Maps-Location-Recovery.fa.md)
+- **[GPS Spoofing](docs/GPS-Spoofing.md)** — off by default. In Settings → General, publish the approximate TUN exit to a temporary Chromium-based browser and local NMEA receivers. Linux supports an optional administrator-configured GeoClue socket. The switch leaves the VPN connected. [Verification status](docs/GPS-Verification.md)
 
 ## Protocols
 
