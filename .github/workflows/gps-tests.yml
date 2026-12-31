@@ -62,6 +62,8 @@ jobs:
                   print("VELOCE_GPS_TEST_BROWSER=" + str(browser), file=f)
       - name: Exercise all seven UI languages with fixture IPC
         run: python scripts/gps_ui.py
+      - name: Exercise ordinary-browser Maps recovery without a VPN or Google account
+        run: python scripts/maps_refresh_ui.py
       - name: Run native tests including the real browser and Linux socket
         run: |
           cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
