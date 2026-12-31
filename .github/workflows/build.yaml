@@ -5,7 +5,7 @@ on:
     inputs:
       version:
         description: Version such as 0.3.30 or v0.3.30
-        default: "0.3.32"
+        default: "0.3.33"
         required: true
         type: string
       publish:
