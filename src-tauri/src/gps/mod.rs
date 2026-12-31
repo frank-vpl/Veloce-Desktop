@@ -158,6 +158,17 @@ impl Controller {
                 }
             }
         }
+        if point.is_none() {
+            // No coordinates for this tunnel: stop serving readers
+            // rather than holding them on a dead feed. The browser
+            // stays open with a cleared override and follows a
+            // later successful retry.
+            self.feed = None;
+            #[cfg(target_os = "linux")]
+            {
+                self.geoclue = None;
+            }
+        }
         self.start_feed();
         if point.is_some()
             && self.browser_wanted
