@@ -857,6 +857,13 @@ fn ensure_helper() -> Result<()> {
     let exe = env::current_exe().map_err(err)?;
     listener.set_nonblocking(true).map_err(err)?;
     let mut child = elevate(&exe, &control, &key)?;
+    let stderr_logs = child.as_mut().and_then(|c| {
+        c.stderr.take().map(|stderr| {
+            let logs = LogBuffer::default();
+            let _ = drain_logs(stderr, logs.clone());
+            logs
+        })
+    });
     let start = Instant::now();
     let stream = loop {
         if start.elapsed() > Duration::from_secs(60) {
@@ -864,7 +871,7 @@ fn ensure_helper() -> Result<()> {
         }
         if let Some(h) = child.as_mut() {
             if h.try_wait().map_err(err)?.is_some() {
-                return Err("Core could not start. Check permissions.".into());
+                return Err(format_helper_error(stderr_logs.as_ref(), &key));
             }
         }
         if let Ok((mut conn, _)) = listener.accept() {
@@ -928,18 +935,81 @@ fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
         Ok(None)
     }
 }
+fn format_helper_error(logs: Option<&LogBuffer>, secret: &str) -> String {
+    let base = "Core could not start. Check permissions.";
+    let Some(logs) = logs else {
+        return base.to_owned();
+    };
+    let deadline = Instant::now() + Duration::from_millis(200);
+    loop {
+        if let Some(line) = log_tail(logs, false)
+            .into_iter()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+        {
+            let line = line.trim().replace(secret, "[redacted]");
+            let line = if line.chars().count() > 300 {
+                line.chars().take(300).collect::<String>() + "..."
+            } else {
+                line
+            };
+            return format!("{base} {line}");
+        }
+        if Instant::now() >= deadline {
+            return base.to_owned();
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+}
+#[cfg(any(target_os = "linux", test))]
+fn appimage_matches_exe(exe: &Path, appdir: &Path, appimage: &Path) -> bool {
+    if appdir.as_os_str().is_empty()
+        || !appdir.is_absolute()
+        || !appimage.is_absolute()
+        || !appimage.is_file()
+    {
+        return false;
+    }
+    exe.starts_with(appdir)
+        || std::fs::canonicalize(appdir)
+            .map(|canon| exe.starts_with(canon))
+            .unwrap_or(false)
+}
+#[cfg(target_os = "linux")]
+fn helper_exe(exe: &Path) -> PathBuf {
+    // Inside an AppImage, current_exe() lives on a user-owned FUSE mount
+    // without allow_other, which root/pkexec cannot access. Elevating the
+    // AppImage file itself lets root mount it cleanly, and AppRun forwards
+    // --helper <port> <key> to usr/bin/veloce.
+    if let (Some(appimage), Some(appdir)) = (env::var_os("APPIMAGE"), env::var_os("APPDIR")) {
+        let appimage = PathBuf::from(appimage);
+        let appdir = PathBuf::from(appdir);
+        if appimage_matches_exe(exe, &appdir, &appimage) {
+            return appimage;
+        }
+    }
+    exe.to_path_buf()
+}
 #[cfg(target_os = "linux")]
 fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
     Command::new("/usr/bin/pkexec")
-        .arg(exe)
+        .arg(helper_exe(exe))
         .args(["--helper", port, key])
+        .stderr(Stdio::piped())
         .spawn()
         .map(Some)
         .map_err(|_| "TUN requires polkit (pkexec)".into())
 }
 #[cfg(target_os = "macos")]
 fn elevate(exe: &Path, port: &str, key: &str) -> Result<Option<Child>> {
-    Command::new("/usr/bin/osascript").args(["-e","on run argv","-e","do shell script (quoted form of (item 1 of argv) & \" --helper \" & item 2 of argv & \" \" & item 3 of argv) with administrator privileges","-e","end run"]).arg(exe).args([port,key]).spawn().map(Some).map_err(err)
+    Command::new("/usr/bin/osascript")
+        .args(["-e","on run argv","-e","do shell script (quoted form of (item 1 of argv) & \" --helper \" & item 2 of argv & \" \" & item 3 of argv) with administrator privileges","-e","end run"])
+        .arg(exe)
+        .args([port, key])
+        .stderr(Stdio::piped())
+        .spawn()
+        .map(Some)
+        .map_err(err)
 }
 
 /*
@@ -1702,4 +1772,66 @@ fn traffic_totals_clamp_malformed_and_inconsistent_snapshots() {
     let reset = json!({"downloadTotal": 1, "uploadTotal": 1, "connections": []});
     assert_eq!(totals.adjust(&reset), Some((0, 5)));
     assert_eq!(totals.adjust(&json!({"downloadTotal": 1})), None);
+}
+#[test]
+fn appimage_helper_selection_requires_matching_appdir_and_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let appdir = dir.path().join("mount");
+    let exe = appdir.join("usr/bin/veloce");
+    let other_exe = dir.path().join("bin/veloce");
+    let appimage = dir.path().join("Veloce-linux-x86_64.AppImage");
+    std::fs::write(&appimage, b"stub").unwrap();
+
+    assert!(appimage_matches_exe(&exe, &appdir, &appimage));
+    assert!(!appimage_matches_exe(&other_exe, &appdir, &appimage));
+    assert!(!appimage_matches_exe(
+        &exe,
+        Path::new("relative/mount"),
+        &appimage
+    ));
+    assert!(!appimage_matches_exe(
+        &exe,
+        &appdir,
+        Path::new("rel.AppImage")
+    ));
+    assert!(!appimage_matches_exe(
+        &exe,
+        &appdir,
+        &dir.path().join("missing")
+    ));
+    assert!(!appimage_matches_exe(&exe, &appdir, dir.path()));
+}
+#[test]
+fn format_helper_error_includes_redacted_stderr_tail() {
+    let base = "Core could not start. Check permissions.";
+    assert_eq!(format_helper_error(None, "secret"), base);
+
+    let logs = LogBuffer::default();
+    assert_eq!(format_helper_error(Some(&logs), "secret"), base);
+
+    drain_logs(
+        std::io::Cursor::new(
+            b"first line\nError accessing /tmp/.mount_x/usr/bin/veloce: Permission denied\n"
+                .to_vec(),
+        ),
+        logs.clone(),
+    )
+    .join()
+    .unwrap();
+    assert_eq!(
+        format_helper_error(Some(&logs), "secret"),
+        format!("{base} Error accessing /tmp/.mount_x/usr/bin/veloce: Permission denied")
+    );
+
+    let secret_logs = LogBuffer::default();
+    drain_logs(
+        std::io::Cursor::new(b"failed with deadbeef1234\n".to_vec()),
+        secret_logs.clone(),
+    )
+    .join()
+    .unwrap();
+    assert_eq!(
+        format_helper_error(Some(&secret_logs), "deadbeef1234"),
+        format!("{base} failed with [redacted]")
+    );
 }
