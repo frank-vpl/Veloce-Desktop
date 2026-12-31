@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
@@ -81,6 +82,8 @@ import {
   isTunnelSetting,
   bytes,
   clock,
+  formatSubBytes,
+  subscriptionDaysLeft,
   type Store,
   type Server,
   type Source,
@@ -93,6 +96,7 @@ import {
   Share,
   Settings,
   receive,
+  receiveWithInfo,
   OpenVPNCredentials,
 } from "./forms";
 import { preview, fixture } from "./preview";
@@ -760,7 +764,7 @@ function App() {
     for (const x of items.filter((x) => x.url)) {
       try {
         if (preview) throw Error(t("Use desktop build to connect."));
-        const nodes = await receive(
+        const { nodes, info } = await receiveWithInfo(
           x.url,
           true,
           x.url.startsWith("http:"),
@@ -774,7 +778,12 @@ function App() {
         )
           throw Error(t("Please disconnect first"));
         save(
-          replaceSource(previous.current, { ...x, nodes, updated: Date.now() }),
+          replaceSource(previous.current, {
+            ...x,
+            nodes,
+            updated: Date.now(),
+            ...(info ? { info } : {}),
+          }),
         );
         note(t("Updated") + " · " + x.name);
       } catch (e) {
@@ -1529,6 +1538,7 @@ function App() {
               )}
               {d.sources.map((x) => (
                 <section className="panel profile" key={x.id}>
+                 <div className="profileRow">
                   <button className="info" onClick={() => go(1, x.id)}>
                     <Layers3 />
                     <span className="truncate">
@@ -1594,6 +1604,103 @@ function App() {
                   >
                     <Trash2 size={16} />
                   </button>
+                 </div>
+                  {x.info && (
+                    <div className="subInfo">
+                      {x.info.total > 0 && (
+                        <>
+                          <div
+                            className="subBar"
+                            role="progressbar"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={Math.round(
+                              Math.min(
+                                1,
+                                (x.info.upload + x.info.download) /
+                                  x.info.total,
+                              ) * 100,
+                            )}
+                          >
+                            <span
+                              style={{
+                                width:
+                                  Math.min(
+                                    100,
+                                    ((x.info.upload + x.info.download) /
+                                      x.info.total) *
+                                      100,
+                                  ) + "%",
+                              }}
+                            />
+                          </div>
+                          <small>
+                            {formatSubBytes(x.info.upload + x.info.download)}{" "}
+                            {t("of")} {formatSubBytes(x.info.total)}{" "}
+                            {t("used")}
+                            {subscriptionDaysLeft(x.info) !== null &&
+                              " · " +
+                                subscriptionDaysLeft(x.info) +
+                                " " +
+                                t("days left")}
+                          </small>
+                        </>
+                      )}
+                      {x.info.total <= 0 &&
+                        subscriptionDaysLeft(x.info) !== null && (
+                          <small>
+                            {subscriptionDaysLeft(x.info)} {t("days left")}
+                          </small>
+                        )}
+                      {x.info.announce && <small>{x.info.announce}</small>}
+                      {(x.info.supportUrl || x.info.webPageUrl) && (
+                        <div className="subLinks">
+                          {x.info.supportUrl && (
+                            <button
+                              className="subtle"
+                              onClick={() =>
+                                preview
+                                  ? window.open(
+                                      x.info!.supportUrl,
+                                      "_blank",
+                                      "noopener",
+                                    )
+                                  : openUrl(x.info!.supportUrl).catch((e) =>
+                                      fail(e),
+                                    )
+                              }
+                            >
+                              {t("Support")}
+                            </button>
+                          )}
+                          {x.info.webPageUrl && (
+                            <button
+                              className="subtle"
+                              onClick={() =>
+                                preview
+                                  ? window.open(
+                                      x.info!.webPageUrl,
+                                      "_blank",
+                                      "noopener",
+                                    )
+                                  : openUrl(x.info!.webPageUrl).catch((e) =>
+                                      fail(e),
+                                    )
+                              }
+                            >
+                              {t("Website")}
+                            </button>
+                          )}
+                          <button
+                            className="subtle"
+                            onClick={() => go(1, x.id)}
+                          >
+                            {t("Subscriptions")}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </section>
               ))}
               {!list.length && (

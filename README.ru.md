@@ -30,7 +30,7 @@ Veloce Desktop — настольный спутник [Veloce для Android](h
 Cloudflare WARP, ядро Psiphon и встроенное ядро Tor **0.4.9.18** (официальный демон Tor,
 expert bundle) для профилей Tor. Отдельная установка ядер не нужна: все ядра входят в пакеты.
 
-> **Статус:** версия **0.3.36** опубликована как official release в GitHub Releases. Сборки Windows не подписаны,
+> **Статус:** версия **0.3.37** опубликована как official release в GitHub Releases. Сборки Windows не подписаны,
 > сборки macOS подписаны ad-hoc и не нотаризованы.
 
 ## Возможности

@@ -4,6 +4,18 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.37] - 2026-12-31
+
+### Added
+
+- Subscription account info on the Profiles page, like Android and
+  Hiddify: used/total volume with a progress bar, days left and
+  Support / Website / Subscriptions buttons, read from the
+  `subscription-userinfo`, `profile-title`, `support-url` and
+  `profile-web-page-url` response headers (or the same keys as body
+  comments) when a subscription is added or refreshed. Existing
+  subscriptions pick it up on their next refresh.
+
 ## [0.3.36] - 2026-12-31
 
 ### Removed

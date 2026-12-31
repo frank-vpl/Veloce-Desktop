@@ -115,6 +115,16 @@ fn checked_url(text: &str, allow_http: bool) -> Result<url::Url> {
     Ok(u)
 }
 fn fetch(text: &str, allow: bool) -> Result<String> {
+    Ok(fetch_with_info(text, allow)?.0)
+}
+/*
+ * Fetch a subscription and also return the provider account-info
+ * headers (subscription-userinfo and friends) plus the body's
+ * leading `#key: value` comment lines, so the UI can show usage,
+ * expiry and support links like the Android app. Only those known
+ * headers are forwarded, never cookies or credentials.
+ */
+fn fetch_with_info(text: &str, allow: bool) -> Result<(String, Value)> {
     let url = checked_url(text, allow)?;
     let client = reqwest::blocking::Client::builder()
         .user_agent(concat!("Veloce/", env!("CARGO_PKG_VERSION")))
@@ -135,34 +145,67 @@ fn fetch(text: &str, allow: bool) -> Result<String> {
     if !res.status().is_success() {
         return Err(format!("HTTP {}", res.status()));
     }
+    let mut headers = serde_json::Map::new();
+    for key in [
+        "subscription-userinfo",
+        "profile-title",
+        "support-url",
+        "profile-web-page-url",
+        "announce",
+    ] {
+        if let Some(v) = res.headers().get(key).and_then(|v| v.to_str().ok()) {
+            headers.insert(
+                key.into(),
+                json!(v.chars().take(2048).collect::<String>()),
+            );
+        }
+    }
     let mut buf = vec![];
     res.take(4194305).read_to_end(&mut buf).map_err(err)?;
     if buf.len() > 4194304 {
         return Err("Maximum size is 4 MiB".into());
     }
-    String::from_utf8(buf).map_err(|_| "Not a UTF-8 document".into())
+    let body = String::from_utf8(buf).map_err(|_| "Not a UTF-8 document")?;
+    let comments: Vec<&str> = body
+        .lines()
+        .take(40)
+        .filter(|l| l.trim_start().starts_with('#'))
+        .collect();
+    Ok((
+        body,
+        json!({ "headers": headers, "comments": comments.join("\n") }),
+    ))
 }
 /// Parse imported text or a subscription URL into server nodes.
 #[tauri::command]
 async fn import_profiles(text: String, url: bool, allow_http: bool) -> Result<Value> {
     blocking(move || {
-        let content = if url { fetch(&text, allow_http)? } else { text };
+        let (content, info) = if url {
+            let (body, info) = fetch_with_info(&text, allow_http)?;
+            (body, Some(info))
+        } else {
+            (text, None)
+        };
         let (rest, dns_nodes) = smartdns::split_subscription(&content);
-        if dns_nodes.is_empty() {
-            return worker::parse(rest);
-        }
-        if rest.trim().is_empty() {
-            return Ok(json!({
+        let mut parsed = if dns_nodes.is_empty() {
+            worker::parse(rest)?
+        } else if rest.trim().is_empty() {
+            json!({
                 "outbounds": dns_nodes,
                 "endpoints": [],
                 "dns": {"servers": []},
-            }));
-        }
-        let mut parsed = worker::parse(rest)?;
-        if let Some(outbounds) = parsed["outbounds"].as_array_mut() {
-            outbounds.extend(dns_nodes);
+            })
         } else {
-            parsed["outbounds"] = json!(dns_nodes);
+            let mut parsed = worker::parse(rest)?;
+            if let Some(outbounds) = parsed["outbounds"].as_array_mut() {
+                outbounds.extend(dns_nodes);
+            } else {
+                parsed["outbounds"] = json!(dns_nodes);
+            }
+            parsed
+        };
+        if let Some(info) = info {
+            parsed["_subscription"] = info;
         }
         Ok(parsed)
     })

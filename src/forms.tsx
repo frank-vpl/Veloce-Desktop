@@ -32,6 +32,8 @@ import {
   type Server,
   incoming,
   unpack,
+  parseSubscriptionInfo,
+  type SubscriptionInfo,
   normalize,
   decodeLayers,
   detectFormat,
@@ -1626,6 +1628,25 @@ export async function receive(
   id: string,
   name = "",
 ) {
+  return (await receiveWithInfo(text, url, allowHttp, id, name)).nodes;
+}
+/*
+ * Same as receive(), plus the provider subscription account info
+ * (usage/expiry/support links) when the source carries it: response
+ * headers forwarded by Rust for URLs, `#key: value` comments for
+ * pasted text.
+ */
+export async function receiveWithInfo(
+  text: string,
+  url: boolean,
+  allowHttp: boolean,
+  id: string,
+  name = "",
+): Promise<{ nodes: Server[]; info?: SubscriptionInfo }> {
+  const wrap = (nodes: Server[], info?: SubscriptionInfo) => ({
+    nodes,
+    info,
+  });
   /*
    * WireGuard .conf, OpenVPN .ovpn and SIP008 are converted locally
    * to sing-box endpoints/outbounds; every other format (share
@@ -1636,32 +1657,32 @@ export async function receive(
   if (!url) {
     const decoded = decodeLayers(text);
     const wg = wireguard(decoded, name);
-    if (wg) return unpack({ endpoints: [wg] }, id);
+    if (wg) return wrap(unpack({ endpoints: [wg] }, id), parseSubscriptionInfo({}, text));
     const ovpn = openvpn(decoded, name);
-    if (ovpn) return unpack({ endpoints: [ovpn] }, id);
+    if (ovpn) return wrap(unpack({ endpoints: [ovpn] }, id), parseSubscriptionInfo({}, text));
     /*
      * An edited/shared OpenVPN endpoint JSON stays local so its
      * app-only auth_user_pass flag and dns list survive the round
      * trip instead of going through the core parser.
      */
     const nativeOvpn = nativeOpenVPN(decoded);
-    if (nativeOvpn) return unpack(nativeOvpn, id);
+    if (nativeOvpn) return wrap(unpack(nativeOvpn, id), parseSubscriptionInfo({}, text));
     const sip = sip008(decoded);
-    if (sip) return unpack(sip, id);
+    if (sip) return wrap(unpack(sip, id), parseSubscriptionInfo({}, text));
     const native = nativeWireGuard(decoded);
-    if (native) return unpack(native, id);
+    if (native) return wrap(unpack(native, id), parseSubscriptionInfo({}, text));
     const aether = nativeAether(decoded);
-    if (aether) return unpack(aether, id);
+    if (aether) return wrap(unpack(aether, id), parseSubscriptionInfo({}, text));
     const psiphon = nativePsiphon(decoded);
-    if (psiphon) return unpack(psiphon, id);
+    if (psiphon) return wrap(unpack(psiphon, id), parseSubscriptionInfo({}, text));
     const tor = nativeTor(decoded);
-    if (tor) return unpack(tor, id);
+    if (tor) return wrap(unpack(tor, id), parseSubscriptionInfo({}, text));
     const smartDns = nativeSmartDns(decoded);
-    if (smartDns) return unpack(smartDns, id);
+    if (smartDns) return wrap(unpack(smartDns, id), parseSubscriptionInfo({}, text));
     const extracted = extractSmartDns(decoded);
     if (extracted.entries.length) {
       if (!extracted.rest.trim()) {
-        return unpack({ outbounds: extracted.entries, endpoints: [] }, id);
+        return wrap(unpack({ outbounds: extracted.entries, endpoints: [] }, id), parseSubscriptionInfo({}, text));
       }
       const data = await invoke<Obj>("import_profiles", {
         text: normalize(extracted.rest, name),
@@ -1671,7 +1692,7 @@ export async function receive(
       const outbounds = Array.isArray(data.outbounds)
         ? [...data.outbounds, ...extracted.entries]
         : extracted.entries;
-      return unpack({ ...data, outbounds }, id);
+      return wrap(unpack({ ...data, outbounds }, id), parseSubscriptionInfo({}, text));
     }
   }
   const data = await invoke<Obj>("import_profiles", {
@@ -1679,7 +1700,13 @@ export async function receive(
     url,
     allowHttp,
   });
-  return unpack(data, id);
+  const sub = data._subscription;
+  return wrap(
+    unpack(data, id),
+    url
+      ? parseSubscriptionInfo(sub?.headers || {}, sub?.comments || "")
+      : parseSubscriptionInfo({}, text),
+  );
 }
 /** Import dialog: link, file, QR scan and manual protocol forms. */
 export function Import({
@@ -2061,6 +2088,7 @@ export function Import({
         return;
       }
       let nodes: Server[];
+      let subInfo: SubscriptionInfo | undefined;
       if (tab === "file" && files.length) {
         nodes = [];
         for (const f of files) {
@@ -2096,13 +2124,15 @@ export function Import({
             throw e;
           }
         }
-        nodes = await receive(
+        const received = await receiveWithInfo(
           content,
           isUrl,
           allow,
           id,
           name.trim() || ovpnFile,
         );
+        nodes = received.nodes;
+        subInfo = received.info;
       }
       // Credentials typed in the VPN tab fill an .ovpn that carries
       // none of its own (auth-user-pass without an inline block).
@@ -2149,10 +2179,11 @@ export function Import({
       } else if (isUrl)
         submit({
           id,
-          name: name.trim() || a?.name || nodes[0].name,
+          name: name.trim() || subInfo?.title || a?.name || nodes[0].name,
           url: a?.url || "",
           nodes,
           updated: Date.now(),
+          ...(subInfo ? { info: subInfo } : {}),
         });
       else submit(destination(nodes, nodes[0].name, id), !!existing);
     } catch (e) {

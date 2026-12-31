@@ -1563,3 +1563,39 @@ test("routing settings reconnect set and reset clones customRules", () => {
   assert.deepEqual(defaults.customRules, []);
   assert.deepEqual(resetSettings({ lang: "fa" }).customRules, []);
 });
+
+import {
+  parseSubscriptionInfo,
+  subscriptionDaysLeft,
+  formatSubBytes,
+} from "../src/model.ts";
+test("subscription info from headers and body comments", () => {
+  const info = parseSubscriptionInfo(
+    {
+      "Subscription-Userinfo":
+        "upload=1073741824; download=9663676416; total=150323855360; expire=1893456000",
+      "support-url": "https://t.me/example",
+      "profile-web-page-url": "https://example.org/account",
+      "profile-title": "base64:" + Buffer.from("all-84654").toString("base64"),
+    },
+    "#announce: هر روز بروزرسانی کنید\nvless://x",
+  );
+  assert.equal(info.title, "all-84654");
+  assert.equal(formatSubBytes(info.upload + info.download), "10.00 GB");
+  assert.equal(formatSubBytes(info.total), "140.00 GB");
+  assert.equal(info.supportUrl, "https://t.me/example");
+  assert.equal(info.announce, "هر روز بروزرسانی کنید");
+  assert.equal(
+    subscriptionDaysLeft(info, (1893456000 - 23 * 86400) * 1000),
+    23,
+  );
+  // Body comments work alone; unsafe URLs are dropped; empty is undefined.
+  const bodyOnly = parseSubscriptionInfo(
+    {},
+    "#subscription-userinfo: upload=0; download=5; total=10; expire=0\n#support-url: javascript:alert(1)",
+  );
+  assert.equal(bodyOnly.total, 10);
+  assert.equal(bodyOnly.supportUrl, "");
+  assert.equal(parseSubscriptionInfo({}, "vless://x"), undefined);
+  assert.equal(subscriptionDaysLeft({ expire: 0 }), null);
+});

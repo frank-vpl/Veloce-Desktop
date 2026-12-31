@@ -47,6 +47,113 @@ export interface Source {
    * have it undefined and keep working as standalone profiles.
    */
   local?: boolean;
+  /* Subscription account info from the provider, when present. */
+  info?: SubscriptionInfo;
+}
+/*
+ * Subscription account info (Hiddify-style, same as Android): usage,
+ * expiry and provider links from `subscription-userinfo`,
+ * `profile-title`, `support-url` and `profile-web-page-url` response
+ * headers, or the same keys as `#key: value` body comment lines.
+ */
+export interface SubscriptionInfo {
+  upload: number;
+  download: number;
+  total: number;
+  /** Unix seconds; 0 = no expiry given. */
+  expire: number;
+  title: string;
+  supportUrl: string;
+  webPageUrl: string;
+  announce: string;
+}
+const subKeys = [
+  "subscription-userinfo",
+  "profile-title",
+  "support-url",
+  "profile-web-page-url",
+  "announce",
+];
+function cleanSubUrl(value: string): string {
+  const v = value.trim();
+  return /^(https?:\/\/|tg:\/\/|t\.me\/)/i.test(v) ? v : "";
+}
+function decodeSubTitle(value: string): string {
+  let v = value.trim();
+  if (/^base64:/i.test(v)) {
+    try {
+      const bin = atob(v.slice(7).trim());
+      v = new TextDecoder().decode(
+        Uint8Array.from(bin, (c) => c.charCodeAt(0)),
+      );
+    } catch {
+      v = "";
+    }
+  }
+  return v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80);
+}
+export function parseSubscriptionInfo(
+  headers: Record<string, string> = {},
+  body = "",
+): SubscriptionInfo | undefined {
+  const map: Record<string, string> = {};
+  for (const [k, v] of Object.entries(headers))
+    if (subKeys.includes(k.toLowerCase())) map[k.toLowerCase()] = v;
+  for (const line of body.split(/\r?\n/).slice(0, 40)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("#")) continue;
+    const kv = trimmed.slice(1).trim();
+    const key = kv.split(":")[0].trim().toLowerCase();
+    const value = kv.slice(kv.indexOf(":") + 1).trim();
+    if (subKeys.includes(key) && value && !(key in map)) map[key] = value;
+  }
+  const info: SubscriptionInfo = {
+    upload: 0,
+    download: 0,
+    total: 0,
+    expire: 0,
+    title: decodeSubTitle(map["profile-title"] || ""),
+    supportUrl: cleanSubUrl(map["support-url"] || ""),
+    webPageUrl: cleanSubUrl(map["profile-web-page-url"] || ""),
+    announce: decodeSubTitle(map["announce"] || ""),
+  };
+  for (const part of (map["subscription-userinfo"] || "").split(";")) {
+    const key = part.split("=")[0].trim().toLowerCase();
+    const value = Math.max(0, parseInt(part.split("=")[1]) || 0);
+    if (key === "upload") info.upload = value;
+    else if (key === "download") info.download = value;
+    else if (key === "total") info.total = value;
+    else if (key === "expire") info.expire = value;
+  }
+  const empty =
+    info.total <= 0 &&
+    info.expire <= 0 &&
+    !info.supportUrl &&
+    !info.webPageUrl &&
+    !info.announce &&
+    !info.title;
+  return empty ? undefined : info;
+}
+/** Whole days left, or null when no expiry is known. */
+export function subscriptionDaysLeft(
+  info: SubscriptionInfo,
+  now = Date.now(),
+): number | null {
+  if (info.expire <= 0) return null;
+  const millis = info.expire * 1000 - now;
+  return millis <= 0 ? 0 : Math.ceil(millis / 86400000);
+}
+/** "9.42 GB" style, binary units like Hiddify/Android. */
+export function formatSubBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  let value = bytes;
+  let unit = "B";
+  for (const u of ["KB", "MB", "GB", "TB", "PB"]) {
+    value /= 1024;
+    unit = u;
+    if (value < 1024) break;
+  }
+  return `${value.toFixed(2)} ${unit}`;
 }
 export type Store = {
   sources: Source[];

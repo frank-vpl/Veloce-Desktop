@@ -24,6 +24,26 @@ const extra: Record<string, string[]> = {
     "概览",
     "Genel bakış",
   ],
+  Support: ["پشتیبانی", "الدعم", "Support", "Поддержка", "支持", "Destek"],
+  Website: ["وب‌سایت", "الموقع", "Website", "Сайт", "网站", "Web sitesi"],
+  Subscriptions: [
+    "اشتراک‌ها",
+    "الاشتراكات",
+    "Abonnements",
+    "Подписки",
+    "订阅",
+    "Abonelikler",
+  ],
+  of: ["از", "من", "von", "из", "/", "/"],
+  used: ["مصرف شده", "مستخدم", "verbraucht", "использовано", "已用", "kullanıldı"],
+  "days left": [
+    "روز باقی مانده",
+    "يوم متبقٍ",
+    "Tage übrig",
+    "дней осталось",
+    "天剩余",
+    "gün kaldı",
+  ],
   Profiles: [
     "پروفایل‌ها",
     "الملفات",
@@ -676,6 +696,12 @@ const fa: Record<string, string> = {
   "Traffic goes through Tor first, then Psiphon, so the exit is Psiphon's. Use this when Psiphon itself is filtered.": "ترافیک اول از Tor و بعد از Psiphon می‌گذرد، پس خروجی Psiphon است. وقتی خود Psiphon فیلتر است از این استفاده کنید.",
   "Traffic goes through Aether WARP first, then Tor, so the exit is Tor's.": "ترافیک اول از Aether WARP و بعد از Tor می‌گذرد، پس خروجی Tor است.",
   "Traffic goes through Tor first, then Aether WARP (MASQUE over HTTP/2), so the exit is WARP's. WireGuard cannot ride Tor.": "ترافیک اول از Tor و بعد از Aether WARP (MASQUE روی HTTP/2) می‌گذرد، پس خروجی WARP است. WireGuard نمی‌تواند از Tor عبور کند.",
+  Support: "پشتیبانی",
+  Website: "وب‌سایت",
+  Subscriptions: "اشتراک‌ها",
+  of: "از",
+  used: "مصرف شده",
+  "days left": "روز باقی مانده",
 };
 /** Build the string lookup for a language, falling back to English. */
 export function translate(lang: string) {

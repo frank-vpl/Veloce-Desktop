@@ -1507,3 +1507,23 @@ dialog .line select {
 .header-editor > textarea { width: 100%; }
 .header-editor > button { justify-self: start; }
 
+
+/* Subscription account info card (usage bar, days left, links). */
+.profile { flex-direction: column; align-items: stretch; }
+.profileRow { display: flex; align-items: center; gap: 6px; }
+.subInfo { display: grid; gap: 8px; margin-top: 12px; }
+.subInfo small { color: var(--muted); font-size: 12.5px; }
+.subBar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.subBar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.subLinks { display: flex; gap: 8px; flex-wrap: wrap; }
+.subLinks .subtle { padding: 6px 14px; font-size: 12.5px; }
