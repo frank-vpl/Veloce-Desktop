@@ -1863,7 +1863,7 @@ pub fn build(
         webrtc_action(&mut by_port);
         rules.push(by_port);
         // A tunnel that silently loses QUIC can leave HTTP/3 sites
-        // waiting for a long time. Opt in separately from GPS. Reject
+        // waiting for a long time. Opt-in. Reject
         // recognised QUIC on the TUN only, without rerouting TCP, DNS,
         // other UDP, the core's own transport, or changing the leak guard.
         if tun && s["blockWebQuic"] == true {
@@ -2043,7 +2043,6 @@ mod tests {
             let mut r = request();
             r.settings["mode"] = json!(mode);
             r.settings["regional"] = json!("off");
-            r.settings["gpsSpoofing"] = json!(!active);
             r.settings["blockWebQuic"] = enabled;
             let cfg = build(&r, Path::new("resources"), 12334, 12335, "secret", probe).unwrap();
             let rules = cfg["route"]["rules"].as_array().unwrap();

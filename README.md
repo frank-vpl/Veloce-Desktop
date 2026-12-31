@@ -31,7 +31,7 @@ Cloudflare WARP profiles, the Psiphon core, and the bundled Tor core **0.4.9.18*
 Tor daemon, expert bundle) for Tor profiles. No separate core installation is needed; release
 packages include all cores.
 
-> **Status:** version **0.3.35** is published as a pre-release on GitHub Releases. Windows builds are unsigned and
+> **Status:** version **0.3.36** is published as an official release on GitHub Releases. Windows builds are unsigned and
 > macOS builds are ad-hoc signed, not notarized.
 
 ## Features
@@ -59,8 +59,6 @@ packages include all cores.
 - **Tray, autostart, update check** — system tray icon, optional start on login, manual/automatic update check against GitHub releases
 - **Connection status icon** — while connected, the tray (notification area / menu bar) and taskbar/window icon show a colored dot per service mode (green VPN/TUN, sky System Proxy, violet Proxy) with the mode in the tray tooltip; disconnected shows the plain icon (macOS: menu-bar icon; Dock keeps the bundle icon)
 - **Portable mode** — `portable.flag` / `Veloce.portable` / matching `.portable` file next to the AppImage
-- **Refresh Maps location** — Settings → General → GPS Spoofing: a short-lived local page in the ordinary browser requests a fresh position (zero cache age, stale samples rejected) and offers an explicit Maps link at that position, no extension needed. It does not erase Google site data or reset Maps' blue dot. [Guide (Persian)](docs/Maps-Location-Recovery.fa.md)
-- **[GPS Spoofing](docs/GPS-Spoofing.md)** — off by default. In Settings → General, publish the approximate TUN exit to a temporary Chromium-based browser and local NMEA receivers. Linux supports an optional administrator-configured GeoClue socket. The switch leaves the VPN connected. [Verification status](docs/GPS-Verification.md)
 
 ## Protocols
 

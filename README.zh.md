@@ -30,7 +30,7 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 配置，并内置 Psiphon 核心与 Tor 核心 **0.4.9.18**（官方 Tor 守护进程，expert bundle）
 用于 Tor 配置。无需单独安装任何核心，发布包内含全部核心。
 
-> **状态：** **0.3.35** 版已作为 pre-release 在 GitHub Releases 发布。
+> **状态：** **0.3.36** 版已作为 official release 在 GitHub Releases 发布。
 > Windows 构建未签名，macOS 构建为 ad-hoc 签名且未公证。
 
 ## 功能
@@ -57,8 +57,6 @@ Veloce Desktop 是 [Veloce Android 版](https://github.com/frank-vpl/Veloce) 的
 - **7 种界面语言** — 英语、波斯语、阿拉伯语、中文、俄语、德语、土耳其语；波斯语与阿拉伯语为 RTL
 - **托盘、开机自启与更新检查**
 - **连接状态图标** — 连接时，托盘（通知区域/菜单栏）与任务栏/窗口图标会按服务模式显示彩色圆点（绿色 VPN/TUN、天蓝系统代理、紫色 Proxy），托盘提示显示模式名称；断开后恢复普通图标（macOS：菜单栏图标变化，Dock 保持应用图标）
-- **刷新 Maps 位置** — 设置 → 通用 → GPS 模拟：普通浏览器中的短时本地页面请求新鲜位置（零缓存、拒绝过期样本），并给出该位置的明确 Maps 链接，无需扩展。不会清除 Google 站点数据或重置 Maps 蓝点。
-- **[GPS 模拟](docs/GPS-Spoofing.md)** — 默认关闭。在设置 → 通用中，将近似 TUN 出口发布到临时 Chromium 浏览器和本地 NMEA 接收端。Linux 支持可选的管理员配置 GeoClue 套接字。开关不会断开 VPN。
 
 ## 协议
 

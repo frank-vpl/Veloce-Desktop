@@ -1613,13 +1613,6 @@ function App() {
               updates={updates}
               note={note}
               online={online}
-              retryExit={() => {
-                if (preview || !exitKey || busyRef.current) return;
-                clearExitLocation(exitKey);
-                ensureExitLocation(exitKey, () =>
-                  invoke<ExitLocation | null>("exit_location"),
-                );
-              }}
               resetAll={() => {
                 save({ ...d, settings: resetSettings(s) });
                 note(t("Settings reset to default"));

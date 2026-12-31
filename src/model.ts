@@ -106,7 +106,6 @@ export const defaults: Obj = {
    * rejects it. Persisted with the other settings.
    */
   webrtc: "proxy",
-  gpsSpoofing: false,
   blockWebQuic: false,
   target: DEFAULT_TEST_URL,
   timeout: 8,
@@ -2909,20 +2908,6 @@ export interface ExitLocation {
   countryCode: string;
   city: string;
   region: string;
-  latitude?: number;
-  longitude?: number;
-}
-function exitCoordinates(j: Obj) {
-  function number(value: unknown): number {
-    if (typeof value === "number") return value;
-    if (typeof value === "string" && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()))
-      return Number(value);
-    return NaN;
-  }
-  const latitude = number(j.latitude), longitude = number(j.longitude);
-  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
-    ? { latitude, longitude }
-    : {};
 }
 export const exitLabel = (x: ExitLocation) =>
   [x.city, x.country].filter(Boolean).join(", ");
@@ -2931,7 +2916,6 @@ export function parseIpWho(j: Obj): ExitLocation | null {
   const code = String(j.country_code || "").trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(code)) return null;
   return {
-    ...exitCoordinates(j),
     ip: String(j.ip || ""),
     country: String(j.country || ""),
     countryCode: code,
@@ -2944,7 +2928,6 @@ export function parseFreeIpApi(j: Obj): ExitLocation | null {
   const code = String(j.countryCode || "").trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(code)) return null;
   return {
-    ...exitCoordinates(j),
     ip: String(j.ipAddress || ""),
     country: String(j.countryName || ""),
     countryCode: code,
@@ -3042,10 +3025,9 @@ export function ensureExitLocation(
         /*
          * One confirmation re-lookup: a first answer can still
          * describe the previous exit if it raced the server
-         * switch, and settling on it would pin GPS to the old
-         * city (e.g. Berlin after switching away). If the
-         * confirmation disagrees, it replaces the location and
-         * the native GPS outputs follow it live.
+         * switch, and settling on it would pin the card to the
+         * old city. If the confirmation disagrees, it replaces
+         * the location.
          */
         session.timer = setTimeout(async () => {
           if (exitSession !== session) return;
@@ -3056,8 +3038,8 @@ export function ensureExitLocation(
           if (exitSession !== session || !again?.countryCode) return;
           const moved =
             again.countryCode !== found.countryCode ||
-            Math.abs((again.latitude ?? 0) - (found.latitude ?? 0)) > 0.01 ||
-            Math.abs((again.longitude ?? 0) - (found.longitude ?? 0)) > 0.01;
+            again.city !== found.city ||
+            again.ip !== found.ip;
           if (moved) {
             session.location = again;
             notifyExit();
@@ -3091,8 +3073,6 @@ export function clearExitLocation(key?: string): void {
  */
 export function normalizeSettings(stored: Obj | undefined): Obj {
   const settings = { ...defaults, ...(stored || {}) };
-  // Only an explicit boolean in the local vault counts as opt-in.
-  settings.gpsSpoofing = stored?.gpsSpoofing === true;
   settings.blockWebQuic = stored?.blockWebQuic === true;
   if (!settings.target || settings.target === LEGACY_TEST_URL) {
     settings.target = DEFAULT_TEST_URL;

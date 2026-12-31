@@ -92,7 +92,6 @@ import protocolData from "./protocols.json";
 import extra from "./fields.json";
 import { languages, type T } from "./i18n";
 import { preview } from "./preview";
-import { GoogleBrowserActions, GpsDetails, MapsLocationRefresh } from "./gps";
 const schema: Record<string, Record<string, string[]>> = protocolData;
 /** Modal shell shared by every editor and dialog. */
 export function Modal({
@@ -3125,7 +3124,6 @@ export function Settings({
   note,
   online,
   resetAll,
-  retryExit,
 }: {
   s: Obj;
   set: (k: string, v: any) => void;
@@ -3137,7 +3135,6 @@ export function Settings({
   note: (s: string) => void;
   online: boolean;
   resetAll: () => void;
-  retryExit: () => void;
 }) {
   const [tab, go] = useState("general"),
     [pass, key] = useState(""),
@@ -3412,23 +3409,6 @@ export function Settings({
                   )}
                 </>,
               )}
-              {group(
-                "GPS Spoofing",
-                <>
-                  {toggle(
-                    "gpsSpoofing",
-                    "Use VPN exit location",
-                    "Use the temporary browser or a local NMEA receiver. Any local app can read this approximate position. System location requires separate GeoClue setup on Linux.",
-                  )}
-                  {s.gpsSpoofing && (
-                    <>
-                      <GpsDetails t={t} lang={s.lang} retry={retryExit} />
-                      <GoogleBrowserActions t={t} />
-                    </>
-                  )}
-                  <MapsLocationRefresh t={t} lang={s.lang} />
-                </>,
-              )}
               {resetGroup}
             </>
           )}
@@ -3468,7 +3448,7 @@ export function Settings({
                   {toggle(
                     "blockWebQuic",
                     "Block web QUIC in VPN mode",
-                    "Try this if Maps or other sites keep loading. Rejects QUIC on UDP port 443 in the tunnel so browsers can retry over TCP. Reconnects the VPN.",
+                    "Try this if sites keep loading. Rejects QUIC on UDP port 443 in the tunnel so browsers can retry over TCP. Reconnects the VPN.",
                   )}
                   {input("mtu", "VPN MTU · 1280–9000", 1280, 9000)}
                   {input("port", "Mixed port", 1024, 65535)}

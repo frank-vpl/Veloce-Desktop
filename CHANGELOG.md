@@ -4,6 +4,16 @@ All notable changes to Veloce Desktop are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.36] - 2026-12-31
+
+### Removed
+
+- GPS Spoofing entirely: the temporary location browser, local NMEA
+  stream, Linux GeoClue socket, Refresh Maps location, the Google
+  sign-in/Maps handoff buttons, their settings, documentation and
+  tests. The exit country/city card and the independent Block web
+  QUIC option remain.
+
 ## [0.3.35] - 2026-12-31
 
 ### Added

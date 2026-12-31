@@ -15,8 +15,7 @@ Keep the `resources`, `licenses`, `portable.flag` and any supplied WebView2 load
 together. Installed x86 files go into `%LOCALAPPDATA%\Programs\Veloce (x86)`.
 Separate shortcuts and uninstall keys protect the x64 installation. The installed
 editions share user data. Close Veloce before switching editions or upgrading.
-Use different directories for the two portable copies. GPS simulation stays off
-until the user enables it.
+Use different directories for the two portable copies.
 
 The x86 build has **no NaiveProxy support**. The revision of cronet-go pinned
 by Hiddify v6.2.1 lacks a Windows x86 library. Win32 uses Hiddify's upstream
@@ -100,7 +99,6 @@ Before certifying a release, also test the following on native 32-bit Windows 10
 - Verify both package hashes, install, launch the UI and check WebView2.
 - Import a local profile. Connect and disconnect in system proxy and TUN
   modes and verify proxy and route cleanup.
-- Exercise Aether, Psiphon, Tor with a bridge, and GPS on/off after connecting.
 - Upgrade and uninstall. Verify shortcuts, retained profiles, portable data
   isolation and the absence of leftover helper processes.
 - On a separate 64-bit Windows machine, also check an x64 installation before

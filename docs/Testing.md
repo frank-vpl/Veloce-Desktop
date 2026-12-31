@@ -2,7 +2,6 @@
 
 ## Automated checks
 
-For the separate native browser, socket and localized settings checks see the [GPS verification report](GPS-Verification.md).
 
 ```sh
 npm test

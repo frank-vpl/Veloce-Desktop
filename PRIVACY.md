@@ -40,15 +40,10 @@ computer. Network activity, including exit lookup and optional checks, is descri
 - Exit location while connected: once per connection, the app asks ipwho.is (falling
   back to freeipapi.com) through the tunnel/proxy which country/city your exit IP is
   in, to show the flag on the Home card; the result is kept for that connection and
-  is not re-asked on tab switches or window focus changes. The same responses provide approximate coordinates. GPS Settings offers an explicit retry if they are missing. Those services see the exit IP, like any site you visit through the tunnel.
+  is not re-asked on tab switches or window focus changes. Those services see the exit IP, like any site you visit through the tunnel.
 - Tor, Psiphon and Aether profiles contact their respective networks when you connect
   with them; Tailscale contacts your coordination server.
 
-## GPS Spoofing
-
-The switch is off by default. While enabled with a valid VPN exit, the local NMEA stream is readable by other processes on this computer. An optional Linux GeoClue socket can feed the system location service when separately configured. The local browser check reads location only on request, may display a real position if emulation fails, and does not transmit the sample. Sites you grant permission can read location. The temporary browser may make its own network requests and cache browsing data on disk. A forced exit can leave temporary files behind. Veloce does not store coordinates in the vault or forward the check result to its own server. Selecting **Open Google Maps** in the temporary window requests Google Maps. The link includes neither the check result nor a referrer. The site can request its own location permission. See [GPS and cleanup](docs/GPS-Spoofing.md).
-
-The **Google sign-in** and **Maps in default browser** controls open fixed Google HTTPS pages through the system URL handler only on a click. Veloce does not pass credentials, cookies, redirect URLs or coordinates. The regular browser uses its own account, network settings and location permissions. Permitting location there may reveal your real position.
 
 ## Caveats
 
