@@ -154,10 +154,7 @@ fn fetch_with_info(text: &str, allow: bool) -> Result<(String, Value)> {
         "announce",
     ] {
         if let Some(v) = res.headers().get(key).and_then(|v| v.to_str().ok()) {
-            headers.insert(
-                key.into(),
-                json!(v.chars().take(2048).collect::<String>()),
-            );
+            headers.insert(key.into(), json!(v.chars().take(2048).collect::<String>()));
         }
     }
     let mut buf = vec![];
